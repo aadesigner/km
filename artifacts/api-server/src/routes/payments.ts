@@ -30,6 +30,7 @@ import { creditPackAmountValue, getCreditPack, isCreditPackId } from "../lib/cre
 import { completeCreditPackPayment } from "../lib/creditRedemption.js";
 import { invalidateAdminStatsCache } from "../lib/adminStatsInvalidation.js";
 import { vinReportPaymentLabel } from "../lib/vinReportPaymentLabel.js";
+import { resolveLoyaltySingleReportPrice } from "../lib/loyalty.js";
 import {
   POK_ORDER_ID_RE,
   createPokSdkOrder,
@@ -382,7 +383,9 @@ router.post("/payments/validate-coupon", requireAuth, couponLimiter, async (req,
   }
 
   const pricing = await getActivePricing();
-  const basePrice = pricing.discountEnabled ? pricing.discountPrice : pricing.basePrice;
+  const catalogSale = pricing.discountEnabled ? pricing.discountPrice : pricing.basePrice;
+  const userId = req.userId!;
+  const { basePrice } = await resolveLoyaltySingleReportPrice(userId, catalogSale);
   const result = await resolveCoupon(code, basePrice);
 
   if ("error" in result) {
@@ -424,7 +427,8 @@ router.post("/payments/create-paypal-order", paypalOrderCreateLimiter, requireAu
   if (await rejectVinLookupIfDisabled(req, res)) return;
 
   const pricing = await getActivePricing();
-  const basePrice = pricing.discountEnabled ? pricing.discountPrice : pricing.basePrice;
+  const catalogSale = pricing.discountEnabled ? pricing.discountPrice : pricing.basePrice;
+  const { basePrice } = await resolveLoyaltySingleReportPrice(userId, catalogSale);
   const currency = pricing.currency;
 
   let finalPrice = basePrice;
@@ -1199,7 +1203,8 @@ router.post("/payments/create-pok-order", pokOrderCreateLimiter, requireAuth, as
 
     void recaptchaToken;
 
-    const basePrice = Number(pricing.discountEnabled ? pricing.discountPrice : pricing.basePrice);
+    const catalogSale = Number(pricing.discountEnabled ? pricing.discountPrice : pricing.basePrice);
+    const { basePrice } = await resolveLoyaltySingleReportPrice(userId, catalogSale);
     const currency = String(pricing.currency || "EUR").trim() || "EUR";
     currencyLog = currency;
 

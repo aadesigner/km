@@ -29,6 +29,8 @@ import type {
   AdminGetPendingVinChecksCount200,
   AdminGetTransactionsParams,
   AdminGetUserCreditPurchasesParams,
+  AdminGetUserEmailDomains200,
+  AdminGetUserReferChannels200,
   AdminGetUsersParams,
   AdminGetVinCatalogByVinParams,
   AdminGetVinCatalogParams,
@@ -62,6 +64,7 @@ import type {
   GetUserPaymentsParams,
   HealthStatus,
   LogPage,
+  LoyaltySnapshot,
   PatchUserProfileBody,
   PaymentHistoryPage,
   PricingConfig,
@@ -1034,6 +1037,83 @@ export function useGetUserStats<TData = Awaited<ReturnType<typeof getUserStats>>
 
 
 
+export const getGetUserLoyaltyUrl = () => {
+
+
+
+
+  return `/api/user/loyalty`
+}
+
+/**
+ * @summary Get the current user's loyalty ladder progress and next single-report price
+ */
+export const getUserLoyalty = async ( options?: RequestInit): Promise<LoyaltySnapshot> => {
+
+  return customFetch<LoyaltySnapshot>(getGetUserLoyaltyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetUserLoyaltyQueryKey = () => {
+    return [
+    `/api/user/loyalty`
+    ] as const;
+    }
+
+
+export const getGetUserLoyaltyQueryOptions = <TData = Awaited<ReturnType<typeof getUserLoyalty>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUserLoyalty>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetUserLoyaltyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getUserLoyalty>>> = ({ signal }) => getUserLoyalty({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUserLoyalty>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetUserLoyaltyQueryResult = NonNullable<Awaited<ReturnType<typeof getUserLoyalty>>>
+export type GetUserLoyaltyQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the current user's loyalty ladder progress and next single-report price
+ */
+
+export function useGetUserLoyalty<TData = Awaited<ReturnType<typeof getUserLoyalty>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUserLoyalty>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetUserLoyaltyQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getDeleteUserVinLookupUrl = (id: number,) => {
 
 
@@ -1619,6 +1699,160 @@ export function useAdminGetUsers<TData = Awaited<ReturnType<typeof adminGetUsers
 
 
 
+export const getAdminGetUserReferChannelsUrl = () => {
+
+
+
+
+  return `/api/admin/users/refer-channels`
+}
+
+/**
+ * @summary List distinct acquisition / refer channels among users
+ */
+export const adminGetUserReferChannels = async ( options?: RequestInit): Promise<AdminGetUserReferChannels200> => {
+
+  return customFetch<AdminGetUserReferChannels200>(getAdminGetUserReferChannelsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetUserReferChannelsQueryKey = () => {
+    return [
+    `/api/admin/users/refer-channels`
+    ] as const;
+    }
+
+
+export const getAdminGetUserReferChannelsQueryOptions = <TData = Awaited<ReturnType<typeof adminGetUserReferChannels>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetUserReferChannels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetUserReferChannelsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetUserReferChannels>>> = ({ signal }) => adminGetUserReferChannels({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetUserReferChannels>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminGetUserReferChannelsQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetUserReferChannels>>>
+export type AdminGetUserReferChannelsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List distinct acquisition / refer channels among users
+ */
+
+export function useAdminGetUserReferChannels<TData = Awaited<ReturnType<typeof adminGetUserReferChannels>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetUserReferChannels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminGetUserReferChannelsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAdminGetUserEmailDomainsUrl = () => {
+
+
+
+
+  return `/api/admin/users/email-domains`
+}
+
+/**
+ * @summary List distinct email domains among users
+ */
+export const adminGetUserEmailDomains = async ( options?: RequestInit): Promise<AdminGetUserEmailDomains200> => {
+
+  return customFetch<AdminGetUserEmailDomains200>(getAdminGetUserEmailDomainsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getAdminGetUserEmailDomainsQueryKey = () => {
+    return [
+    `/api/admin/users/email-domains`
+    ] as const;
+    }
+
+
+export const getAdminGetUserEmailDomainsQueryOptions = <TData = Awaited<ReturnType<typeof adminGetUserEmailDomains>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetUserEmailDomains>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAdminGetUserEmailDomainsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof adminGetUserEmailDomains>>> = ({ signal }) => adminGetUserEmailDomains({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof adminGetUserEmailDomains>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type AdminGetUserEmailDomainsQueryResult = NonNullable<Awaited<ReturnType<typeof adminGetUserEmailDomains>>>
+export type AdminGetUserEmailDomainsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List distinct email domains among users
+ */
+
+export function useAdminGetUserEmailDomains<TData = Awaited<ReturnType<typeof adminGetUserEmailDomains>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof adminGetUserEmailDomains>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getAdminGetUserEmailDomainsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getAdminExportUsersUrl = (params?: AdminExportUsersParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -2155,7 +2389,7 @@ export const getAdminAdjustUserCreditsUrl = (userId: string,) => {
 }
 
 /**
- * @summary Add or remove prepaid credits for a user (clamped at 0)
+ * @summary Set or adjust prepaid credits for a user (clamped at 0)
  */
 export const adminAdjustUserCredits = async (userId: string,
     adminAdjustCreditsInput: AdminAdjustCreditsInput, options?: RequestInit): Promise<AdminUser> => {
@@ -2205,7 +2439,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AdminAdjustUserCreditsMutationError = ErrorType<void>
 
     /**
- * @summary Add or remove prepaid credits for a user (clamped at 0)
+ * @summary Set or adjust prepaid credits for a user (clamped at 0)
  */
 export const useAdminAdjustUserCredits = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminAdjustUserCredits>>, TError,{userId: string;data: BodyType<AdminAdjustCreditsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}

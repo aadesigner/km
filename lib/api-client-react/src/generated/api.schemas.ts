@@ -240,6 +240,7 @@ export interface UserProfile {
   avatarUrl?: string | null;
   isBanned?: boolean;
   isAdmin?: boolean;
+  /** Limited staff role — overview, analytics, users, transactions, VIN tools */
   isEditor?: boolean;
   /**
      * ISO 3166-1 alpha-2 profile country (AL = Albania / Kosovo)
@@ -268,6 +269,32 @@ export interface UserStats {
   totalSpent: number;
   checksThisMonth: number;
   recentChecks: VinLookup[];
+}
+
+export type LoyaltyTimelineStepStatus = typeof LoyaltyTimelineStepStatus[keyof typeof LoyaltyTimelineStepStatus];
+
+
+export const LoyaltyTimelineStepStatus = {
+  done: 'done',
+  current: 'current',
+  upcoming: 'upcoming',
+} as const;
+
+export interface LoyaltyTimelineStep {
+  level: number;
+  price: number;
+  status: LoyaltyTimelineStepStatus;
+}
+
+export interface LoyaltySnapshot {
+  progress: number;
+  level: number;
+  levelLabel: string;
+  nextPrice: number;
+  catalogSalePrice: number;
+  currency: string;
+  timeline: LoyaltyTimelineStep[];
+  atFloor: boolean;
 }
 
 export interface CheckoutInput {
@@ -393,7 +420,10 @@ export interface CreditPurchasePage {
 }
 
 export interface AdminAdjustCreditsInput {
-  /** Absolute credit balance to set */
+  /**
+     * Absolute credit balance to set
+     * @minimum 0
+     */
   creditBalance?: number;
   /** Optional relative change when creditBalance is omitted */
   delta?: number;
@@ -541,6 +571,7 @@ export interface AdminUser {
   name?: string | null;
   isBanned: boolean;
   isAdmin: boolean;
+  /** Limited staff role — overview, analytics, users, transactions, VIN tools */
   isEditor?: boolean;
   /** @nullable */
   banReason?: string | null;
@@ -557,20 +588,17 @@ export interface AdminUser {
   creditBalance?: number;
   totalChecks: number;
   totalSpent?: number;
+  /** Loyalty badge level 1–6 */
+  loyaltyLevel?: number;
+  /** What this user pays for the next single VIN report */
+  loyaltyNextPrice?: number;
+  /** Units counted toward the loyalty ladder */
+  loyaltyProgress?: number;
   /** @nullable */
   lastLoginAt?: string | null;
   createdAt: string;
   /** Present on credit adjust responses — credits actually applied */
   appliedDelta?: number;
-  /** First-touch acquisition (nullable for legacy users) */
-  acquisitionBucket?: string | null;
-  acquisitionChannel?: string | null;
-  acquisitionSource?: string | null;
-  acquisitionMedium?: string | null;
-  acquisitionCampaign?: string | null;
-  acquisitionClickId?: string | null;
-  acquisitionReferrer?: string | null;
-  acquisitionCapturedAt?: string | null;
 }
 
 export interface AdminUserPage {
@@ -806,8 +834,6 @@ export interface SystemSettings {
   emailSendAbandonedCart?: boolean;
   /** Customer email when admin closes a pending VIN with no data and grants 1 credit */
   emailSendNoinfo?: boolean;
-  /** Customer email when admin removes pending VIN and marks payment refunded */
-  emailSendNoinforefund?: boolean;
   /** Admin alert when a customer pays for a manual-pending VIN (off by default) */
   emailSendAdminPendingVin?: boolean;
   /** Auto-delete email logs older than 7 days */
@@ -855,8 +881,6 @@ export interface SystemSettingsUpdate {
   emailSendAbandonedCart?: boolean;
   /** Customer email when admin closes a pending VIN with no data and grants 1 credit */
   emailSendNoinfo?: boolean;
-  /** Customer email when admin removes pending VIN and marks payment refunded */
-  emailSendNoinforefund?: boolean;
   /** Admin alert when a customer pays for a manual-pending VIN (off by default) */
   emailSendAdminPendingVin?: boolean;
   /** Auto-delete email logs older than 7 days */
@@ -950,15 +974,18 @@ checks?: AdminGetUsersChecks;
  */
 country?: string;
 /**
- * Filter by complete phone number (yes/no). Combines with other filters (AND).
+ * Filter by whether the user has a complete phone number (both phone_prefix and phone_national). Combines with other filters (AND).
+
  */
 hasPhone?: AdminGetUsersHasPhone;
 /**
- * Filter by email domain (e.g. gmail.com). Combines with other filters (AND).
+ * Filter by email domain (e.g. gmail.com, yahoo.com). Case-insensitive. Combines with other filters (AND).
+
  */
 emailDomain?: string;
 /**
- * Filter by first-touch acquisition / refer channel (e.g. instagram_social). Combines with other filters (AND).
+ * Filter by first-touch acquisition channel (e.g. instagram_social, google_organic, unknown). Combines with other filters (AND).
+
  */
 refer?: string;
 };
@@ -987,6 +1014,24 @@ export const AdminGetUsersHasPhone = {
   no: 'no',
 } as const;
 
+export type AdminGetUserReferChannels200ChannelsItem = {
+  channel: string;
+  count: number;
+};
+
+export type AdminGetUserReferChannels200 = {
+  channels: AdminGetUserReferChannels200ChannelsItem[];
+};
+
+export type AdminGetUserEmailDomains200DomainsItem = {
+  domain: string;
+  count: number;
+};
+
+export type AdminGetUserEmailDomains200 = {
+  domains: AdminGetUserEmailDomains200DomainsItem[];
+};
+
 export type AdminExportUsersParams = {
 search?: string;
 status?: AdminExportUsersStatus;
@@ -997,15 +1042,18 @@ checks?: AdminExportUsersChecks;
  */
 country?: string;
 /**
- * Filter by complete phone number (yes/no). Combines with other filters (AND).
+ * Filter by whether the user has a complete phone number (both phone_prefix and phone_national). Combines with other filters (AND).
+
  */
 hasPhone?: AdminExportUsersHasPhone;
 /**
- * Filter by email domain (e.g. gmail.com). Combines with other filters (AND).
+ * Filter by email domain (e.g. gmail.com, yahoo.com). Case-insensitive. Combines with other filters (AND).
+
  */
 emailDomain?: string;
 /**
- * Filter by first-touch acquisition / refer channel (e.g. instagram_social). Combines with other filters (AND).
+ * Filter by first-touch acquisition channel (e.g. instagram_social, google_organic, unknown). Combines with other filters (AND).
+
  */
 refer?: string;
 };

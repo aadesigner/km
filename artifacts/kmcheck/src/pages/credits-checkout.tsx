@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "@/i18n/context";
 import { useAuth } from "@/lib/auth-context";
+import { refreshClientAreaAfterUnlock } from "@/lib/client-area-queries";
 import { getCreditPack, isCreditPackId } from "@/lib/creditPacks";
 import { DEFAULT_PRICING } from "@/lib/pricing-defaults";
 import { useDisplayPrice } from "@/hooks/use-display-price";
@@ -58,6 +59,7 @@ const PACK_FEATURES = [
 export default function CreditsCheckout({ params }: Props) {
   const { t, language } = useTranslation();
   const { isSignedIn, isLoaded, user, refreshUser } = useAuth();
+  const queryClient = useQueryClient();
   const { displayPrice: rawDisplayPrice, currencySymbol } = useDisplayPrice();
   const [, setLocation] = useLocation();
   const { resolvedTheme } = useTheme();
@@ -179,12 +181,13 @@ export default function CreditsCheckout({ params }: Props) {
       }
       clearPaypalCreditPackSession();
       setStatus("success");
+      refreshClientAreaAfterUnlock(queryClient);
       await refreshUser();
     } catch {
       setErrorMsg(t("checkout_error_capture"));
       setStatus("error");
     }
-  }, [basePath, refreshUser, t]);
+  }, [basePath, queryClient, refreshUser, t]);
 
   const finalizePokCapture = useCallback(async (orderId: string) => {
     if (pokConfirmingRef.current) return;
@@ -209,6 +212,7 @@ export default function CreditsCheckout({ params }: Props) {
       }
       clearPokCheckoutSession();
       setStatus("success");
+      refreshClientAreaAfterUnlock(queryClient);
       await refreshUser();
     } catch {
       setErrorMsg(t("checkout_error_capture"));
@@ -216,7 +220,7 @@ export default function CreditsCheckout({ params }: Props) {
     } finally {
       pokConfirmingRef.current = false;
     }
-  }, [basePath, refreshUser, t]);
+  }, [basePath, queryClient, refreshUser, t]);
 
   useLayoutEffect(() => {
     finalizeRef.current = finalizeCapture;

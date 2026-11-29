@@ -464,6 +464,8 @@ export default function AdminUsers() {
                     <th className="text-left p-4 font-medium text-muted-foreground">Country</th>
                     <th className="text-left p-4 font-medium text-muted-foreground">Phone number</th>
                     <th className="text-left p-4 font-medium text-muted-foreground">Status</th>
+                    <th className="text-left p-4 font-medium text-muted-foreground">Level</th>
+                    <th className="text-left p-4 font-medium text-muted-foreground">Pays</th>
                     <th className="text-left p-4 font-medium text-muted-foreground">Checks</th>
                     <th className="text-left p-4 font-medium text-muted-foreground">Joined</th>
                     <th className="text-right p-4 font-medium text-muted-foreground">Actions</th>
@@ -519,6 +521,23 @@ export default function AdminUsers() {
                             {user.isBanned ? "Banned" : "Active"}
                           </Badge>
                         )}
+                      </td>
+                      <td className="p-4">
+                        <Badge
+                          variant="secondary"
+                          className={
+                            (user.loyaltyLevel ?? 1) >= 6
+                              ? "bg-amber-100 text-amber-900 border-0"
+                              : "bg-emerald-100 text-emerald-800 border-0"
+                          }
+                        >
+                          L{user.loyaltyLevel ?? 1}
+                        </Badge>
+                      </td>
+                      <td className="p-4 text-muted-foreground tabular-nums">
+                        {user.loyaltyNextPrice != null
+                          ? `€${Number(user.loyaltyNextPrice).toFixed(2)}`
+                          : "—"}
                       </td>
                       <td className="p-4 text-muted-foreground">{user.totalChecks ?? 0}</td>
                       <td className="p-4 text-muted-foreground">

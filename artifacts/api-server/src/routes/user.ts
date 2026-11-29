@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, usersTable, vinLookupsTable, paymentsTable } from "@workspace/db";
+import { db, usersTable, vinLookupsTable, paymentsTable, pricingTable, DEFAULT_PRICING, normalizePricingAmounts } from "@workspace/db";
 import { eq, desc, count, sum, and, gte, ne, type SQL } from "drizzle-orm";
 import { requireAuth } from "../lib/auth.js";
 import { authSessionUserSelect } from "../lib/authUserSelect.js";
@@ -23,6 +23,7 @@ import {
   phoneChangesRemaining,
   nextPhoneChangeCount,
 } from "../lib/phoneChangeLimit.js";
+import { getUserLoyaltySnapshot } from "../lib/loyalty.js";
 
 /** Safe positive int from query; rejects NaN / Infinity / junk. */
 function parsePositiveInt(raw: unknown, fallback: number): number {
@@ -376,6 +377,17 @@ router.get("/user/credit-purchases", requireAuth, async (req, res) => {
 
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ items, total, page, limit });
+});
+
+// GET /user/loyalty — loyalty ladder progress + next single-report price
+router.get("/user/loyalty", requireAuth, async (req, res) => {
+  const userId = req.userId!;
+  const [pricing] = await db.select().from(pricingTable).orderBy(desc(pricingTable.id)).limit(1);
+  const active = normalizePricingAmounts(pricing ?? DEFAULT_PRICING);
+  const catalogSale = active.discountEnabled ? active.discountPrice : active.basePrice;
+  const snapshot = await getUserLoyaltySnapshot(userId, catalogSale, active.currency || "EUR");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json(snapshot);
 });
 
 // GET /user/stats

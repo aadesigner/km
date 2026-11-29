@@ -79,6 +79,9 @@ export interface UserRow {
   totalChecks?: number;
   totalSpent?: number;
   creditBalance?: number;
+  loyaltyLevel?: number;
+  loyaltyNextPrice?: number;
+  loyaltyProgress?: number;
   acquisitionBucket?: string | null;
   acquisitionChannel?: string | null;
   acquisitionSource?: string | null;
@@ -115,6 +118,8 @@ interface VinLookup {
 
 interface Msg { ok: boolean; text: string }
 
+type UserPaymentMethod = "paypal" | "pok" | "credit" | "free" | null;
+
 type UserPaymentRow = {
   id: number;
   vin?: string | null;
@@ -127,8 +132,50 @@ type UserPaymentRow = {
   paypalOrderId?: string | null;
   pokOrderId?: string | null;
   providerOrderId?: string | null;
+  paymentMethod?: UserPaymentMethod;
   createdAt: string;
 };
+
+function resolveUserPaymentMethod(row: UserPaymentRow): UserPaymentMethod {
+  if (row.paymentMethod) return row.paymentMethod;
+  if (row.pokOrderId) return "pok";
+  if (row.paypalOrderId) return "paypal";
+  if (row.kind === "credit_redemption") return "credit";
+  if (row.amount === 0) return "free";
+  return "paypal";
+}
+
+function UserPaymentMethodBadge({ method }: { method: UserPaymentMethod }) {
+  if (method === "pok") {
+    return (
+      <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-semibold border-violet-400/70 text-violet-700 dark:text-violet-300">
+        POK
+      </Badge>
+    );
+  }
+  if (method === "paypal") {
+    return (
+      <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-semibold border-sky-400/70 text-sky-700 dark:text-sky-300">
+        PayPal
+      </Badge>
+    );
+  }
+  if (method === "credit") {
+    return (
+      <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-semibold">
+        Credit
+      </Badge>
+    );
+  }
+  if (method === "free") {
+    return (
+      <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-semibold">
+        Free
+      </Badge>
+    );
+  }
+  return <span className="text-muted-foreground">—</span>;
+}
 
 type UserPaymentsPage = {
   items: UserPaymentRow[];
@@ -641,7 +688,7 @@ export default function AdminUserDetail({ params }: { params: { userId: string }
         </div>
       </Panel>
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 md:gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-2.5 md:gap-3">
         <Panel className="px-3.5 py-3 md:px-4 md:py-4">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-[11px] md:text-xs text-muted-foreground uppercase tracking-wide">VIN checks</span>
@@ -665,6 +712,19 @@ export default function AdminUserDetail({ params }: { params: { userId: string }
         </Panel>
         <Panel className="px-3.5 py-3 md:px-4 md:py-4">
           <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-[11px] md:text-xs text-muted-foreground uppercase tracking-wide">Loyalty</span>
+            <Shield className="h-3.5 w-3.5 text-primary/60" />
+          </div>
+          <p className="text-xl md:text-2xl font-bold tabular-nums">
+            L{user.loyaltyLevel ?? 1}
+          </p>
+          <p className="text-[11px] text-muted-foreground mt-1 tabular-nums">
+            Pays €{Number(user.loyaltyNextPrice ?? 15.99).toFixed(2)} / report
+            {(user.loyaltyProgress ?? 0) > 0 ? ` · ${user.loyaltyProgress} units` : ""}
+          </p>
+        </Panel>
+        <Panel className="px-3.5 py-3 md:px-4 md:py-4">
+          <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-[11px] md:text-xs text-muted-foreground uppercase tracking-wide">Joined</span>
             <Calendar className="h-3.5 w-3.5 text-primary/60" />
           </div>
@@ -675,7 +735,7 @@ export default function AdminUserDetail({ params }: { params: { userId: string }
             {user.signupIp || "IP unknown"}
           </p>
         </Panel>
-        <Panel className="px-3.5 py-3 md:px-4 md:py-4 col-span-2 lg:col-span-1">
+        <Panel className="px-3.5 py-3 md:px-4 md:py-4">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-[11px] md:text-xs text-muted-foreground uppercase tracking-wide">Last active</span>
             <Clock className="h-3.5 w-3.5 text-primary/60" />
@@ -959,6 +1019,7 @@ export default function AdminUserDetail({ params }: { params: { userId: string }
                         <th className="px-3 py-2 font-medium">ID</th>
                         <th className="px-3 py-2 font-medium">Date</th>
                         <th className="px-3 py-2 font-medium">Type</th>
+                        <th className="px-3 py-2 font-medium">Method</th>
                         <th className="px-3 py-2 font-medium">VIN</th>
                         <th className="px-3 py-2 font-medium">Amount</th>
                         <th className="px-3 py-2 font-medium">Order ID</th>
@@ -968,6 +1029,7 @@ export default function AdminUserDetail({ params }: { params: { userId: string }
                     <tbody className="divide-y divide-border/40">
                       {userTransactions!.items.map((row) => {
                         const orderId = row.providerOrderId ?? row.pokOrderId ?? row.paypalOrderId ?? null;
+                        const method = resolveUserPaymentMethod(row);
                         return (
                           <tr key={row.id}>
                             <td className="px-3 py-2 font-mono tabular-nums text-muted-foreground">
@@ -987,6 +1049,9 @@ export default function AdminUserDetail({ params }: { params: { userId: string }
                               {row.credits != null && row.kind === "credit_pack" && (
                                 <span className="text-muted-foreground"> · {row.credits} cr</span>
                               )}
+                            </td>
+                            <td className="px-3 py-2">
+                              <UserPaymentMethodBadge method={method} />
                             </td>
                             <td className="px-3 py-2 font-mono text-[11px]">
                               {row.vin ? (

@@ -7,11 +7,14 @@ import { prefetchVinPageChunk, seedVinLookupsFromHistory } from "@/lib/prefetch-
 import { warmVinImages } from "@/lib/vin-image-cache";
 import {
   useGetUserStats,
+  useGetUserLoyalty,
   useDeleteUserVinLookup,
 } from "@workspace/api-client-react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { CLIENT_AREA_QUERY_OPTIONS, orvalQuery } from "@/lib/query-options";
-import type { UserStats } from "@workspace/api-client-react";
+import type { UserStats, LoyaltySnapshot } from "@workspace/api-client-react";
+import { LoyaltyTimelineCard } from "@/components/loyalty-timeline";
+import { formatDisplayPrice } from "@/lib/format-display-price";
 import {
   fetchUserHistory,
   userHistoryQueryKey,
@@ -255,6 +258,13 @@ export default function Dashboard() {
   }, [historyFetching]);
   const { data: stats, isLoading: statsLoading, isError: statsError, error: statsErr, refetch: refetchStats, isFetching: statsFetching } = useGetUserStats(
     { query: { enabled: authReady, ...orvalQuery<UserStats>(CLIENT_AREA_QUERY_OPTIONS) } },
+  );
+  const { data: loyalty } = useGetUserLoyalty({
+    query: { enabled: authReady, ...orvalQuery<LoyaltySnapshot>(CLIENT_AREA_QUERY_OPTIONS) },
+  });
+  const loyaltyFmtPrice = useCallback(
+    (amount: number) => formatDisplayPrice(amount, "€"),
+    [],
   );
 
   const deleteLookup = useDeleteUserVinLookup({
@@ -889,6 +899,10 @@ export default function Dashboard() {
               custom={1}
               className="space-y-6"
             >
+              {loyalty && (
+                <LoyaltyTimelineCard loyalty={loyalty} fmtPrice={loyaltyFmtPrice} />
+              )}
+
               <div className={cn(
                 "grid gap-2 sm:gap-2.5",
                 isLoaded && (user?.creditBalance ?? 0) > 0

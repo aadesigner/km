@@ -297,6 +297,7 @@ export default function Checkout({ params }: Props) {
     fmtPrice,
     currency,
     currencySymbol,
+    loyalty,
   } = useDisplayPrice();
   const promoDiscountAmount =
     isDiscount && standardPrice != null && salePrice != null
@@ -2062,7 +2063,11 @@ export default function Checkout({ params }: Props) {
                         )}
                       </div>
                       <div className="flex justify-between items-baseline gap-3 text-green-600 dark:text-green-400 font-medium">
-                        <span>{t("pricing_limited_time")}</span>
+                        <span>
+                          {loyalty
+                            ? t("loyalty_member_price").replace("{level}", String(loyalty.level))
+                            : t("pricing_limited_time")}
+                        </span>
                         {pricingLoading ? (
                           <Skeleton className="h-4 w-14 rounded" />
                         ) : (

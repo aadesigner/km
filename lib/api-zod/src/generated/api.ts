@@ -254,7 +254,7 @@ export const GetUserProfileResponse = zod.object({
   "avatarUrl": zod.string().nullish(),
   "isBanned": zod.boolean().optional(),
   "isAdmin": zod.boolean().optional(),
-  "isEditor": zod.boolean().optional(),
+  "isEditor": zod.boolean().optional().describe('Limited staff role — overview, analytics, users, transactions, VIN tools'),
   "countryCode": zod.string().nullish().describe('ISO 3166-1 alpha-2 profile country (AL = Albania \/ Kosovo)'),
   "countryChangesRemaining": zod.number().optional().describe('Remaining country\/nationality changes allowed today (UTC)'),
   "countryChangesLimit": zod.number().optional().describe('Max country\/nationality changes per UTC day'),
@@ -285,7 +285,7 @@ export const PatchUserProfileResponse = zod.object({
   "avatarUrl": zod.string().nullish(),
   "isBanned": zod.boolean().optional(),
   "isAdmin": zod.boolean().optional(),
-  "isEditor": zod.boolean().optional(),
+  "isEditor": zod.boolean().optional().describe('Limited staff role — overview, analytics, users, transactions, VIN tools'),
   "countryCode": zod.string().nullish().describe('ISO 3166-1 alpha-2 profile country (AL = Albania \/ Kosovo)'),
   "countryChangesRemaining": zod.number().optional().describe('Remaining country\/nationality changes allowed today (UTC)'),
   "countryChangesLimit": zod.number().optional().describe('Max country\/nationality changes per UTC day'),
@@ -521,6 +521,25 @@ export const GetUserStatsResponse = zod.object({
 
 
 /**
+ * @summary Get the current user's loyalty ladder progress and next single-report price
+ */
+export const GetUserLoyaltyResponse = zod.object({
+  "progress": zod.number(),
+  "level": zod.number(),
+  "levelLabel": zod.string(),
+  "nextPrice": zod.number(),
+  "catalogSalePrice": zod.number(),
+  "currency": zod.string(),
+  "timeline": zod.array(zod.object({
+  "level": zod.number(),
+  "price": zod.number(),
+  "status": zod.enum(['done', 'current', 'upcoming'])
+})),
+  "atFloor": zod.boolean()
+})
+
+
+/**
  * @summary Delete a failed VIN lookup (user's own only)
  */
 export const DeleteUserVinLookupParams = zod.object({
@@ -612,7 +631,10 @@ export const AdminGetUsersQueryParams = zod.object({
   "search": zod.coerce.string().optional(),
   "status": zod.enum(['active', 'banned']).optional(),
   "checks": zod.enum(['checked', 'unchecked']).optional(),
-  "country": zod.coerce.string().optional().describe('ISO 3166-1 alpha-2 profile country (AL = Albania \/ Kosovo), or unset\/none for users with no country. Combines with status and checks (AND).\n')
+  "country": zod.coerce.string().optional().describe('ISO 3166-1 alpha-2 profile country (AL = Albania \/ Kosovo), or unset\/none for users with no country. Combines with status and checks (AND).\n'),
+  "hasPhone": zod.enum(['yes', 'no']).optional().describe('Filter by whether the user has a complete phone number (both phone_prefix and phone_national). Combines with other filters (AND).\n'),
+  "emailDomain": zod.coerce.string().optional().describe('Filter by email domain (e.g. gmail.com, yahoo.com). Case-insensitive. Combines with other filters (AND).\n'),
+  "refer": zod.coerce.string().optional().describe('Filter by first-touch acquisition channel (e.g. instagram_social, google_organic, unknown). Combines with other filters (AND).\n')
 })
 
 export const AdminGetUsersResponse = zod.object({
@@ -622,7 +644,7 @@ export const AdminGetUsersResponse = zod.object({
   "name": zod.string().nullish(),
   "isBanned": zod.boolean(),
   "isAdmin": zod.boolean(),
-  "isEditor": zod.boolean().optional(),
+  "isEditor": zod.boolean().optional().describe('Limited staff role — overview, analytics, users, transactions, VIN tools'),
   "banReason": zod.string().nullish(),
   "countryCode": zod.string().nullish().describe('ISO 3166-1 alpha-2 profile country (AL = Albania \/ Kosovo)'),
   "phonePrefix": zod.string().nullish(),
@@ -630,6 +652,9 @@ export const AdminGetUsersResponse = zod.object({
   "creditBalance": zod.number().optional().describe('Prepaid report credits remaining'),
   "totalChecks": zod.number(),
   "totalSpent": zod.number().optional(),
+  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 1–6'),
+  "loyaltyNextPrice": zod.number().optional().describe('What this user pays for the next single VIN report'),
+  "loyaltyProgress": zod.number().optional().describe('Units counted toward the loyalty ladder'),
   "lastLoginAt": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "appliedDelta": zod.number().optional().describe('Present on credit adjust responses — credits actually applied')
@@ -641,13 +666,38 @@ export const AdminGetUsersResponse = zod.object({
 
 
 /**
+ * @summary List distinct acquisition / refer channels among users
+ */
+export const AdminGetUserReferChannelsResponse = zod.object({
+  "channels": zod.array(zod.object({
+  "channel": zod.string(),
+  "count": zod.number()
+}))
+})
+
+
+/**
+ * @summary List distinct email domains among users
+ */
+export const AdminGetUserEmailDomainsResponse = zod.object({
+  "domains": zod.array(zod.object({
+  "domain": zod.string(),
+  "count": zod.number()
+}))
+})
+
+
+/**
  * @summary Download all users as a CSV file
  */
 export const AdminExportUsersQueryParams = zod.object({
   "search": zod.coerce.string().optional(),
   "status": zod.enum(['active', 'banned']).optional(),
   "checks": zod.enum(['checked', 'unchecked']).optional(),
-  "country": zod.coerce.string().optional().describe('ISO 3166-1 alpha-2 profile country (AL = Albania \/ Kosovo), or unset\/none for users with no country. Combines with other filters (AND).\n')
+  "country": zod.coerce.string().optional().describe('ISO 3166-1 alpha-2 profile country (AL = Albania \/ Kosovo), or unset\/none for users with no country. Combines with other filters (AND).\n'),
+  "hasPhone": zod.enum(['yes', 'no']).optional().describe('Filter by whether the user has a complete phone number (both phone_prefix and phone_national). Combines with other filters (AND).\n'),
+  "emailDomain": zod.coerce.string().optional().describe('Filter by email domain (e.g. gmail.com, yahoo.com). Case-insensitive. Combines with other filters (AND).\n'),
+  "refer": zod.coerce.string().optional().describe('Filter by first-touch acquisition channel (e.g. instagram_social, google_organic, unknown). Combines with other filters (AND).\n')
 })
 
 
@@ -668,7 +718,7 @@ export const AdminBanUserResponse = zod.object({
   "name": zod.string().nullish(),
   "isBanned": zod.boolean(),
   "isAdmin": zod.boolean(),
-  "isEditor": zod.boolean().optional(),
+  "isEditor": zod.boolean().optional().describe('Limited staff role — overview, analytics, users, transactions, VIN tools'),
   "banReason": zod.string().nullish(),
   "countryCode": zod.string().nullish().describe('ISO 3166-1 alpha-2 profile country (AL = Albania \/ Kosovo)'),
   "phonePrefix": zod.string().nullish(),
@@ -676,6 +726,9 @@ export const AdminBanUserResponse = zod.object({
   "creditBalance": zod.number().optional().describe('Prepaid report credits remaining'),
   "totalChecks": zod.number(),
   "totalSpent": zod.number().optional(),
+  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 1–6'),
+  "loyaltyNextPrice": zod.number().optional().describe('What this user pays for the next single VIN report'),
+  "loyaltyProgress": zod.number().optional().describe('Units counted toward the loyalty ladder'),
   "lastLoginAt": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "appliedDelta": zod.number().optional().describe('Present on credit adjust responses — credits actually applied')
@@ -695,7 +748,7 @@ export const AdminUnbanUserResponse = zod.object({
   "name": zod.string().nullish(),
   "isBanned": zod.boolean(),
   "isAdmin": zod.boolean(),
-  "isEditor": zod.boolean().optional(),
+  "isEditor": zod.boolean().optional().describe('Limited staff role — overview, analytics, users, transactions, VIN tools'),
   "banReason": zod.string().nullish(),
   "countryCode": zod.string().nullish().describe('ISO 3166-1 alpha-2 profile country (AL = Albania \/ Kosovo)'),
   "phonePrefix": zod.string().nullish(),
@@ -703,6 +756,9 @@ export const AdminUnbanUserResponse = zod.object({
   "creditBalance": zod.number().optional().describe('Prepaid report credits remaining'),
   "totalChecks": zod.number(),
   "totalSpent": zod.number().optional(),
+  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 1–6'),
+  "loyaltyNextPrice": zod.number().optional().describe('What this user pays for the next single VIN report'),
+  "loyaltyProgress": zod.number().optional().describe('Units counted toward the loyalty ladder'),
   "lastLoginAt": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "appliedDelta": zod.number().optional().describe('Present on credit adjust responses — credits actually applied')
@@ -722,7 +778,7 @@ export const AdminGetUserResponse = zod.object({
   "name": zod.string().nullish(),
   "isBanned": zod.boolean(),
   "isAdmin": zod.boolean(),
-  "isEditor": zod.boolean().optional(),
+  "isEditor": zod.boolean().optional().describe('Limited staff role — overview, analytics, users, transactions, VIN tools'),
   "banReason": zod.string().nullish(),
   "countryCode": zod.string().nullish().describe('ISO 3166-1 alpha-2 profile country (AL = Albania \/ Kosovo)'),
   "phonePrefix": zod.string().nullish(),
@@ -730,6 +786,9 @@ export const AdminGetUserResponse = zod.object({
   "creditBalance": zod.number().optional().describe('Prepaid report credits remaining'),
   "totalChecks": zod.number(),
   "totalSpent": zod.number().optional(),
+  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 1–6'),
+  "loyaltyNextPrice": zod.number().optional().describe('What this user pays for the next single VIN report'),
+  "loyaltyProgress": zod.number().optional().describe('Units counted toward the loyalty ladder'),
   "lastLoginAt": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "appliedDelta": zod.number().optional().describe('Present on credit adjust responses — credits actually applied')
@@ -838,15 +897,19 @@ export const AdminGetUserHistoryResponse = zod.object({
 
 
 /**
- * @summary Add or remove prepaid credits for a user (clamped at 0)
+ * @summary Set or adjust prepaid credits for a user (clamped at 0)
  */
 export const AdminAdjustUserCreditsParams = zod.object({
   "userId": zod.coerce.string()
 })
 
+export const adminAdjustUserCreditsBodyCreditBalanceMin = 0;
+
+
+
 export const AdminAdjustUserCreditsBody = zod.object({
-  "creditBalance": zod.number().min(0).describe('Absolute credit balance to set').optional(),
-  "delta": zod.number().describe('Optional relative change when creditBalance is omitted').optional()
+  "creditBalance": zod.number().min(adminAdjustUserCreditsBodyCreditBalanceMin).optional().describe('Absolute credit balance to set'),
+  "delta": zod.number().optional().describe('Optional relative change when creditBalance is omitted')
 })
 
 export const AdminAdjustUserCreditsResponse = zod.object({
@@ -855,7 +918,7 @@ export const AdminAdjustUserCreditsResponse = zod.object({
   "name": zod.string().nullish(),
   "isBanned": zod.boolean(),
   "isAdmin": zod.boolean(),
-  "isEditor": zod.boolean().optional(),
+  "isEditor": zod.boolean().optional().describe('Limited staff role — overview, analytics, users, transactions, VIN tools'),
   "banReason": zod.string().nullish(),
   "countryCode": zod.string().nullish().describe('ISO 3166-1 alpha-2 profile country (AL = Albania \/ Kosovo)'),
   "phonePrefix": zod.string().nullish(),
@@ -863,6 +926,9 @@ export const AdminAdjustUserCreditsResponse = zod.object({
   "creditBalance": zod.number().optional().describe('Prepaid report credits remaining'),
   "totalChecks": zod.number(),
   "totalSpent": zod.number().optional(),
+  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 1–6'),
+  "loyaltyNextPrice": zod.number().optional().describe('What this user pays for the next single VIN report'),
+  "loyaltyProgress": zod.number().optional().describe('Units counted toward the loyalty ladder'),
   "lastLoginAt": zod.string().nullish(),
   "createdAt": zod.coerce.date(),
   "appliedDelta": zod.number().optional().describe('Present on credit adjust responses — credits actually applied')
@@ -1512,6 +1578,7 @@ export const AdminGetSettingsResponse = zod.object({
   "emailSendVinReady": zod.boolean().optional().describe('Combined report-ready + payment confirmation email'),
   "emailSendPasswordReset": zod.boolean().optional(),
   "emailSendAbandonedCart": zod.boolean().optional(),
+  "emailSendNoinfo": zod.boolean().optional().describe('Customer email when admin closes a pending VIN with no data and grants 1 credit'),
   "emailSendAdminPendingVin": zod.boolean().optional().describe('Admin alert when a customer pays for a manual-pending VIN (off by default)'),
   "emailLogRetentionEnabled": zod.boolean().optional().describe('Auto-delete email logs older than 7 days'),
   "krwPerUsd": zod.number().optional().describe('Korean won per 1 USD for insurance claim display on Korean VIN reports'),
@@ -1556,6 +1623,7 @@ export const AdminUpdateSettingsBody = zod.object({
   "emailSendVinReady": zod.boolean().optional().describe('Combined report-ready + payment confirmation email'),
   "emailSendPasswordReset": zod.boolean().optional(),
   "emailSendAbandonedCart": zod.boolean().optional(),
+  "emailSendNoinfo": zod.boolean().optional().describe('Customer email when admin closes a pending VIN with no data and grants 1 credit'),
   "emailSendAdminPendingVin": zod.boolean().optional().describe('Admin alert when a customer pays for a manual-pending VIN (off by default)'),
   "emailLogRetentionEnabled": zod.boolean().optional().describe('Auto-delete email logs older than 7 days'),
   "maxFailedLogins": zod.number().optional(),
@@ -1611,6 +1679,7 @@ export const AdminUpdateSettingsResponse = zod.object({
   "emailSendVinReady": zod.boolean().optional().describe('Combined report-ready + payment confirmation email'),
   "emailSendPasswordReset": zod.boolean().optional(),
   "emailSendAbandonedCart": zod.boolean().optional(),
+  "emailSendNoinfo": zod.boolean().optional().describe('Customer email when admin closes a pending VIN with no data and grants 1 credit'),
   "emailSendAdminPendingVin": zod.boolean().optional().describe('Admin alert when a customer pays for a manual-pending VIN (off by default)'),
   "emailLogRetentionEnabled": zod.boolean().optional().describe('Auto-delete email logs older than 7 days'),
   "krwPerUsd": zod.number().optional().describe('Korean won per 1 USD for insurance claim display on Korean VIN reports'),

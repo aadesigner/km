@@ -143,6 +143,12 @@ import {
   SQL_COLLECTED_REVENUE_ROW_FILTER,
 } from "../lib/recordedPayments.js";
 import {
+  getLoyaltyProgressByUserIds,
+  getUserLoyaltyProgress,
+  loyaltyLevel,
+  nextLoyaltyPrice,
+} from "../lib/loyalty.js";
+import {
   SQL_PAYMENT_ESTIMATED_FEE,
   SQL_PAYMENT_ESTIMATED_NET,
 } from "../lib/payment-processor-fees.js";
@@ -1072,7 +1078,13 @@ async function selectAdminUserById(userId: string): Promise<DbUser | null> {
 
 function toAdminUser(
   user: DbUser,
-  stats?: { totalChecks: number; totalSpent: number },
+  stats?: {
+    totalChecks: number;
+    totalSpent: number;
+    loyaltyLevel?: number;
+    loyaltyNextPrice?: number;
+    loyaltyProgress?: number;
+  },
 ) {
   const { passwordHash: _pw, ...safe } = user;
   return {
@@ -1094,19 +1106,42 @@ function toAdminUser(
     isEditor: user.isEditor === true,
     totalChecks: stats?.totalChecks ?? 0,
     totalSpent: stats?.totalSpent ?? 0,
+    loyaltyLevel: stats?.loyaltyLevel ?? 1,
+    loyaltyNextPrice: stats?.loyaltyNextPrice ?? undefined,
+    loyaltyProgress: stats?.loyaltyProgress ?? 0,
   };
 }
 
-async function loadAdminUserStats(userId: string): Promise<{ totalChecks: number; totalSpent: number }> {
-  const [checksRow, spentRow] = await Promise.all([
+async function loadAdminCatalogSalePrice(): Promise<{ catalogSale: number; currency: string }> {
+  const [pricing] = await db.select().from(pricingTable).orderBy(desc(pricingTable.id)).limit(1);
+  const active = normalizePricingAmounts(pricing ?? DEFAULT_PRICING);
+  return {
+    catalogSale: active.discountEnabled ? active.discountPrice : active.basePrice,
+    currency: active.currency || "EUR",
+  };
+}
+
+async function loadAdminUserStats(userId: string): Promise<{
+  totalChecks: number;
+  totalSpent: number;
+  loyaltyLevel: number;
+  loyaltyNextPrice: number;
+  loyaltyProgress: number;
+}> {
+  const catalog = await loadAdminCatalogSalePrice();
+  const [checksRow, spentRow, progress] = await Promise.all([
     db.select({ totalChecks: count() }).from(vinLookupsTable).where(eq(vinLookupsTable.userId, userId)),
     db.select({ totalSpent: sum(paymentsTable.amount) })
       .from(paymentsTable)
       .where(recordedTransactionWhere(eq(paymentsTable.userId, userId))),
+    getUserLoyaltyProgress(userId),
   ]);
   return {
     totalChecks: Number(checksRow[0]?.totalChecks ?? 0),
     totalSpent: Number(spentRow[0]?.totalSpent ?? 0),
+    loyaltyProgress: progress,
+    loyaltyLevel: loyaltyLevel(progress),
+    loyaltyNextPrice: nextLoyaltyPrice(catalog.catalogSale, progress),
   };
 }
 
@@ -1133,7 +1168,7 @@ router.get("/admin/users", requireStaff, async (req, res) => {
 
     const userIds = users.map(u => u.id);
     const usersWithStats = userIds.length === 0 ? [] : await (async () => {
-      const [checksStats, spentStats] = await Promise.all([
+      const [checksStats, spentStats, loyaltyMap, catalog] = await Promise.all([
         db.select({ userId: vinLookupsTable.userId, total: count() })
           .from(vinLookupsTable)
           .where(inArray(vinLookupsTable.userId, userIds))
@@ -1142,16 +1177,24 @@ router.get("/admin/users", requireStaff, async (req, res) => {
           .from(paymentsTable)
           .where(and(inArray(paymentsTable.userId, userIds), recordedTransactionWhere()))
           .groupBy(paymentsTable.userId),
+        getLoyaltyProgressByUserIds(userIds),
+        loadAdminCatalogSalePrice(),
       ]);
       const checksMap = new Map(
         checksStats.filter((r): r is typeof r & { userId: string } => r.userId != null)
           .map(r => [r.userId, Number(r.total ?? 0)]),
       );
       const spentMap = new Map(spentStats.map(r => [r.userId, Number(r.total ?? 0)]));
-      return users.map(u => toAdminUser(u, {
-        totalChecks: checksMap.get(u.id) ?? 0,
-        totalSpent: spentMap.get(u.id) ?? 0,
-      }));
+      return users.map(u => {
+        const progress = loyaltyMap.get(u.id) ?? 0;
+        return toAdminUser(u, {
+          totalChecks: checksMap.get(u.id) ?? 0,
+          totalSpent: spentMap.get(u.id) ?? 0,
+          loyaltyProgress: progress,
+          loyaltyLevel: loyaltyLevel(progress),
+          loyaltyNextPrice: nextLoyaltyPrice(catalog.catalogSale, progress),
+        });
+      });
     })();
 
     res.json({ items: usersWithStats, total, page, limit });
@@ -1955,10 +1998,23 @@ router.get("/admin/users/:userId/transactions", requireStaff, async (req, res) =
   ]);
 
   res.json({
-    items: items.map((row) => ({
-      ...row,
-      providerOrderId: row.pokOrderId ?? row.paypalOrderId ?? null,
-    })),
+    items: items.map((row) => {
+      const paymentMethod = row.pokOrderId
+        ? "pok"
+        : row.paypalOrderId
+          ? "paypal"
+          : row.kind === "credit_redemption"
+            ? "credit"
+            : row.amount === 0
+              ? "free"
+              : // Legacy paid rows without a stored provider id were PayPal
+                "paypal";
+      return {
+        ...row,
+        paymentMethod,
+        providerOrderId: row.pokOrderId ?? row.paypalOrderId ?? null,
+      };
+    }),
     total,
     page,
     limit,

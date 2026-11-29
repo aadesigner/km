@@ -21,6 +21,7 @@ import { HeroVinForm } from "@/components/hero-vin-form";
 import { AUTH_RETURN_PATH_KEY, redirectGuestForVinCheckout } from "@/lib/checkout-vin-flow";
 import { CREDIT_PACKS, CREDIT_PACK_IDS, type CreditPackId } from "@/lib/creditPacks";
 import { cn } from "@/lib/utils";
+import { LoyaltyLevelBadge } from "@/components/loyalty-level-badge";
 import {
   Accordion,
   AccordionContent,
@@ -118,6 +119,7 @@ export default function Pricing() {
     loading: priceLoading,
     currencySymbol,
     currency,
+    loyalty,
   } = useDisplayPrice();
   const { isSignedIn } = useAuth();
   const [, setLocation] = useLocation();
@@ -315,23 +317,37 @@ export default function Pricing() {
             <EnterReveal y={14} className="flex flex-col rounded-2xl border border-border/70 dark:border-white/15 bg-card shadow-xl shadow-black/5 dark:shadow-black/30 overflow-hidden ring-1 ring-primary/10">
               <div className="relative px-6 sm:px-8 pt-8 pb-7 text-center bg-gradient-to-br from-emerald-500 via-emerald-600 to-emerald-700 dark:from-[#010a05] dark:via-[#052e16] dark:to-[#047857]">
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_90%_80%_at_50%_-30%,rgba(255,255,255,0.18),transparent)] pointer-events-none" />
-                {discountEnabled && savePct > 0 && (
+                {loyalty ? (
+                  <div className="absolute top-4 right-4">
+                    <LoyaltyLevelBadge level={loyalty.level} label={loyalty.levelLabel} />
+                  </div>
+                ) : discountEnabled && savePct > 0 ? (
                   <Badge className="absolute top-4 right-4 rounded-full bg-orange-500 text-white border-0 px-2.5 py-0.5 text-[10px] font-bold">
                     {t("pricing_save").replace("{n}", String(savePct))}
                   </Badge>
-                )}
+                ) : null}
                 <div className="relative space-y-3">
                   <p className="text-xs font-semibold uppercase tracking-widest text-white/80">
                     {t("pricing_report_title")}
                   </p>
                   <PricingHeroPrice
                     amount={displayPrice}
-                    baseAmount={discountEnabled ? (basePrice ?? null) : null}
+                    baseAmount={discountEnabled || loyalty ? (basePrice ?? null) : null}
                     currencySymbol={currencySymbol}
                     loading={priceLoading}
-                    showDiscount={discountEnabled}
+                    showDiscount={discountEnabled || !!loyalty}
                   />
                   <p className="text-sm text-white/70">{t("per_report")}</p>
+                  {loyalty && !loyalty.atFloor && (
+                    <p className="text-[11px] text-white/75 font-medium">
+                      {t("loyalty_pricing_hint")}
+                    </p>
+                  )}
+                  {loyalty?.atFloor && (
+                    <p className="text-[11px] text-amber-200 font-semibold">
+                      {t("loyalty_floor_locked")}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -419,7 +435,13 @@ export default function Pricing() {
                       onPointerUp={onPackPointerUp}
                       onPointerCancel={onPackPointerCancel}
                     >
-                      <AnimatePresence mode="wait" custom={packSlideDir} initial={false}>
+                      {/*
+                        Sync crossfade (not mode="wait"): wait + opacity:0 blanked the packs
+                        until the exit finished. Exit is absolute so slides overlap without
+                        collapsing height; opacity stays at 1 so cards never disappear.
+                      */}
+                      <div className="relative">
+                      <AnimatePresence custom={packSlideDir} initial={false}>
                         <motion.div
                           key={packPage}
                           role="group"
@@ -427,16 +449,16 @@ export default function Pricing() {
                           custom={packSlideDir}
                           variants={{
                             enter: (d: number) => ({
-                              x: reduceMotion ? 0 : `${d * 22}%`,
-                              opacity: reduceMotion ? 1 : 0,
+                              x: reduceMotion ? 0 : d * 28,
                             }),
                             center: {
                               x: 0,
-                              opacity: 1,
                             },
                             exit: (d: number) => ({
-                              x: reduceMotion ? 0 : `${d * -22}%`,
-                              opacity: reduceMotion ? 1 : 0,
+                              x: reduceMotion ? 0 : d * -28,
+                              position: "absolute" as const,
+                              inset: 0,
+                              pointerEvents: "none" as const,
                             }),
                           }}
                           initial="enter"
@@ -445,10 +467,7 @@ export default function Pricing() {
                           transition={
                             reduceMotion
                               ? { duration: 0 }
-                              : {
-                                  x: { type: "spring", stiffness: 340, damping: 36, mass: 0.85 },
-                                  opacity: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
-                                }
+                              : { duration: 0.18, ease: [0.25, 1, 0.5, 1] }
                           }
                           className="grid w-full grid-cols-2 gap-2.5 sm:gap-3"
                         >
@@ -506,6 +525,7 @@ export default function Pricing() {
                           })}
                         </motion.div>
                       </AnimatePresence>
+                      </div>
                     </div>
 
                     <button

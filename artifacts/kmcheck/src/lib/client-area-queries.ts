@@ -5,6 +5,7 @@ export const CLIENT_AREA_QUERY_ROOTS = [
   "/api/user/history",
   "/api/user/stats",
   "/api/user/payments",
+  "/api/user/loyalty",
 ] as const;
 
 export function invalidateClientAreaQueries(queryClient: QueryClient): void {
