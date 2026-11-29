@@ -2,7 +2,7 @@ import { useTranslation } from "@/i18n/context";
 import { useDisplayPrice } from "@/hooks/use-display-price";
 import { useAuth } from "@/lib/auth-context";
 import { useLocation } from "wouter";
-import { useState, useMemo, useRef, useCallback, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useState, useMemo, useRef, useCallback, useEffect, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -128,10 +128,21 @@ export default function Pricing() {
   const [selectedPack, setSelectedPack] = useState<CreditPackId>("pack3");
   const [packPage, setPackPage] = useState(0);
   const [packSlideDir, setPackSlideDir] = useState<1 | -1>(1);
+  const [packPaused, setPackPaused] = useState(false);
   const packSwipeRef = useRef<{ x: number; y: number } | null>(null);
+  const packAutoDirRef = useRef<1 | -1>(1);
   const reduceMotion = useReducedMotion();
 
   const visiblePackIds = CREDIT_PACK_IDS.slice(packPage, packPage + PACKS_PER_VIEW);
+
+  const syncSelectedForPage = useCallback((next: number, dir: 1 | -1) => {
+    const firstVisible = CREDIT_PACK_IDS[next];
+    const secondVisible = CREDIT_PACK_IDS[next + 1];
+    setSelectedPack((cur) => {
+      if (cur === firstVisible || cur === secondVisible) return cur;
+      return dir > 0 ? (secondVisible ?? firstVisible!) : firstVisible!;
+    });
+  }, []);
 
   const ensurePackVisible = useCallback((id: CreditPackId) => {
     const idx = CREDIT_PACK_IDS.indexOf(id);
@@ -149,30 +160,55 @@ export default function Pricing() {
   }, [ensurePackVisible]);
 
   const stepPackPage = useCallback((dir: 1 | -1) => {
-    const next = Math.min(packPageMax, Math.max(0, packPage + dir));
-    if (next === packPage) return;
-    setPackSlideDir(dir);
-    setPackPage(next);
-    const firstVisible = CREDIT_PACK_IDS[next];
-    const secondVisible = CREDIT_PACK_IDS[next + 1];
-    setSelectedPack((cur) => {
-      if (cur === firstVisible || cur === secondVisible) return cur;
-      return dir > 0 ? (secondVisible ?? firstVisible) : firstVisible;
+    setPackPage((prev) => {
+      const next = Math.min(packPageMax, Math.max(0, prev + dir));
+      if (next === prev) return prev;
+      packAutoDirRef.current = dir;
+      setPackSlideDir(dir);
+      syncSelectedForPage(next, dir);
+      return next;
     });
-  }, [packPage, packPageMax]);
+  }, [packPageMax, syncSelectedForPage]);
+
+  // Auto ping-pong every 3s while idle (paused on hover / touch).
+  useEffect(() => {
+    if (reduceMotion || packPageMax <= 0 || packPaused) return;
+    const timer = window.setInterval(() => {
+      setPackPage((prev) => {
+        let dir = packAutoDirRef.current;
+        if (prev + dir > packPageMax || prev + dir < 0) {
+          dir = (dir * -1) as 1 | -1;
+          packAutoDirRef.current = dir;
+        }
+        const next = prev + dir;
+        if (next === prev) return prev;
+        setPackSlideDir(dir);
+        syncSelectedForPage(next, dir);
+        return next;
+      });
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [reduceMotion, packPageMax, packPaused, syncSelectedForPage]);
 
   const onPackPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "touch" || e.pointerType === "pen") setPackPaused(true);
     packSwipeRef.current = { x: e.clientX, y: e.clientY };
   };
 
   const onPackPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     const start = packSwipeRef.current;
     packSwipeRef.current = null;
+    if (e.pointerType === "touch" || e.pointerType === "pen") setPackPaused(false);
     if (!start) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
     if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
     stepPackPage(dx < 0 ? 1 : -1);
+  };
+
+  const onPackPointerCancel = () => {
+    packSwipeRef.current = null;
+    setPackPaused(false);
   };
 
   const TESTIMONIALS = useMemo(() => getTestimonials(language), [language]);
@@ -343,6 +379,14 @@ export default function Pricing() {
                   role="group"
                   aria-roledescription="carousel"
                   aria-label={t("pricing_packs_section")}
+                  onMouseEnter={() => setPackPaused(true)}
+                  onMouseLeave={() => setPackPaused(false)}
+                  onFocusCapture={() => setPackPaused(true)}
+                  onBlurCapture={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                      setPackPaused(false);
+                    }
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "ArrowLeft") {
                       e.preventDefault();
@@ -373,9 +417,7 @@ export default function Pricing() {
                       className="relative min-w-0 overflow-hidden touch-pan-y select-none pt-4 pb-2.5 px-1 sm:px-11"
                       onPointerDown={onPackPointerDown}
                       onPointerUp={onPackPointerUp}
-                      onPointerCancel={() => {
-                        packSwipeRef.current = null;
-                      }}
+                      onPointerCancel={onPackPointerCancel}
                     >
                       <AnimatePresence mode="wait" custom={packSlideDir} initial={false}>
                         <motion.div
@@ -499,7 +541,9 @@ export default function Pricing() {
                             aria-label={`${page + 1}`}
                             onClick={() => {
                               if (page === packPage) return;
-                              setPackSlideDir(page > packPage ? 1 : -1);
+                              const dir = (page > packPage ? 1 : -1) as 1 | -1;
+                              packAutoDirRef.current = dir;
+                              setPackSlideDir(dir);
                               setPackPage(page);
                               const first = CREDIT_PACK_IDS[page];
                               const second = CREDIT_PACK_IDS[page + 1];
