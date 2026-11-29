@@ -2073,7 +2073,7 @@
   "loyalty_pricing_tooltip": "Chaque rapport payé — et chaque crédit d’un pack — baisse le prochain prix unitaire de €1, jusqu’à €10.99 pour toujours.",
   "loyalty_member_price": "Niveau membre {level}",
   "loyalty_strip_cta": "Comment ça marche",
-  "loyalty_progress_label": "Votre échelle de prix",
+  "loyalty_progress_label": "Vos niveaux",
   "loyalty_how_title": "Comment fonctionne la fidélité",
   "loyalty_how_1_title": "Début au prix standard",
   "loyalty_how_1_body": "Votre premier rapport unitaire commence au prix promo habituel.",
@@ -2084,5 +2084,8 @@
   "loyalty_forever_title": "Économies pour toujours",
   "loyalty_forever_body": "Votre prix membre ne remonte jamais. Plus vous achetez, moins vous payez sur chaque futur rapport.",
   "loyalty_cta_check": "Vérifier un VIN",
-  "loyalty_cta_pricing": "Voir les tarifs"
+  "loyalty_cta_pricing": "Voir les tarifs",
+  "loyalty_level": "Niveau {n}",
+  "loyalty_level_max": "Niveau {n} · Max",
+  "loyalty_next_label": "Votre prochain rapport"
 }

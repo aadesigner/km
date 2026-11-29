@@ -278,7 +278,7 @@
   "loyalty_pricing_tooltip": "Every paid report — and each credit in a pack — lowers your next single-report price by €1, down to €10.99 forever.",
   "loyalty_member_price": "Member Level {level}",
   "loyalty_strip_cta": "How it works",
-  "loyalty_progress_label": "Your price ladder",
+  "loyalty_progress_label": "Your levels",
   "loyalty_how_title": "How loyalty works",
   "loyalty_how_1_title": "Start at the standard price",
   "loyalty_how_1_body": "Your first single report begins at the regular sale price.",
@@ -2090,5 +2090,8 @@
   "provider_mileage_source_sale_listing": "Sale listing",
   "provider_vehicle_inspection": "Vehicle inspection",
   "registry_field_first_registration_date": "First registration date",
-  "provider_issue": "Issue"
+  "provider_issue": "Issue",
+  "loyalty_level": "Level {n}",
+  "loyalty_level_max": "Level {n} · Max",
+  "loyalty_next_label": "Your next report"
 }

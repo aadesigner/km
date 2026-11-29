@@ -2073,7 +2073,7 @@
   "loyalty_pricing_tooltip": "Cada informe pagado — y cada crédito de un pack — baja el siguiente precio unitario €1, hasta €10.99 para siempre.",
   "loyalty_member_price": "Nivel de miembro {level}",
   "loyalty_strip_cta": "Cómo funciona",
-  "loyalty_progress_label": "Tu escala de precios",
+  "loyalty_progress_label": "Tus niveles",
   "loyalty_how_title": "Cómo funciona la fidelidad",
   "loyalty_how_1_title": "Empieza al precio estándar",
   "loyalty_how_1_body": "Tu primer informe individual empieza al precio de oferta habitual.",
@@ -2084,5 +2084,8 @@
   "loyalty_forever_title": "Ahorro para siempre",
   "loyalty_forever_body": "Tu precio de miembro nunca sube. Compra más y paga menos en cada informe futuro.",
   "loyalty_cta_check": "Consultar un VIN",
-  "loyalty_cta_pricing": "Ver precios"
+  "loyalty_cta_pricing": "Ver precios",
+  "loyalty_level": "Nivel {n}",
+  "loyalty_level_max": "Nivel {n} · Máx",
+  "loyalty_next_label": "Tu próximo informe"
 }

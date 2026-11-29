@@ -3,7 +3,7 @@ import { useDisplayPrice } from "@/hooks/use-display-price";
 import { useAuth } from "@/lib/auth-context";
 import { useLocation } from "wouter";
 import { useState, useMemo, useRef, useCallback, useEffect, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -129,13 +129,10 @@ export default function Pricing() {
   const packPageMax = Math.max(0, CREDIT_PACK_IDS.length - PACKS_PER_VIEW);
   const [selectedPack, setSelectedPack] = useState<CreditPackId>("pack3");
   const [packPage, setPackPage] = useState(0);
-  const [packSlideDir, setPackSlideDir] = useState<1 | -1>(1);
   const [packPaused, setPackPaused] = useState(false);
   const packSwipeRef = useRef<{ x: number; y: number } | null>(null);
   const packAutoDirRef = useRef<1 | -1>(1);
   const reduceMotion = useReducedMotion();
-
-  const visiblePackIds = CREDIT_PACK_IDS.slice(packPage, packPage + PACKS_PER_VIEW);
 
   const syncSelectedForPage = useCallback((next: number, dir: 1 | -1) => {
     const firstVisible = CREDIT_PACK_IDS[next];
@@ -166,13 +163,12 @@ export default function Pricing() {
       const next = Math.min(packPageMax, Math.max(0, prev + dir));
       if (next === prev) return prev;
       packAutoDirRef.current = dir;
-      setPackSlideDir(dir);
       syncSelectedForPage(next, dir);
       return next;
     });
   }, [packPageMax, syncSelectedForPage]);
 
-  // Auto ping-pong every 3s while idle (paused on hover / touch).
+  // Auto ping-pong while idle (paused on hover / touch).
   useEffect(() => {
     if (reduceMotion || packPageMax <= 0 || packPaused) return;
     const timer = window.setInterval(() => {
@@ -184,11 +180,10 @@ export default function Pricing() {
         }
         const next = prev + dir;
         if (next === prev) return prev;
-        setPackSlideDir(dir);
         syncSelectedForPage(next, dir);
         return next;
       });
-    }, 3000);
+    }, 4000);
     return () => window.clearInterval(timer);
   }, [reduceMotion, packPageMax, packPaused, syncSelectedForPage]);
 
@@ -321,7 +316,6 @@ export default function Pricing() {
                   <div className="absolute top-4 right-4">
                     <LoyaltyLevelBadge
                       level={loyalty.level}
-                      label={loyalty.levelLabel}
                       tooltip={t("loyalty_pricing_tooltip")}
                     />
                   </div>
@@ -435,54 +429,39 @@ export default function Pricing() {
                       onPointerCancel={onPackPointerCancel}
                     >
                       {/*
-                        Sync crossfade (not mode="wait"): wait + opacity:0 blanked the packs
-                        until the exit finished. Exit is absolute so slides overlap without
-                        collapsing height; opacity stays at 1 so cards never disappear.
+                        Single sliding track (no AnimatePresence). Exit/enter absolute
+                        slides were stacking and stuttering; CSS transform is stable.
                       */}
-                      <div className="relative">
-                      <AnimatePresence custom={packSlideDir} initial={false}>
-                        <motion.div
-                          key={packPage}
-                          role="group"
-                          aria-roledescription="slide"
-                          custom={packSlideDir}
-                          variants={{
-                            enter: (d: number) => ({
-                              x: reduceMotion ? 0 : d * 28,
-                            }),
-                            center: {
-                              x: 0,
-                            },
-                            exit: (d: number) => ({
-                              x: reduceMotion ? 0 : d * -28,
-                              position: "absolute" as const,
-                              inset: 0,
-                              pointerEvents: "none" as const,
-                            }),
-                          }}
-                          initial="enter"
-                          animate="center"
-                          exit="exit"
-                          transition={
-                            reduceMotion
-                              ? { duration: 0 }
-                              : { duration: 0.18, ease: [0.25, 1, 0.5, 1] }
-                          }
-                          className="grid w-full grid-cols-2 gap-2.5 sm:gap-3"
-                        >
-                          {visiblePackIds.map((id) => {
-                            const option = CREDIT_PACKS[id];
-                            const active = selectedPack === id;
-                            const [whole, fraction] = option.unitPrice.toFixed(2).split(".");
-                            return (
+                      <div
+                        role="group"
+                        aria-roledescription="carousel"
+                        className={cn(
+                          "flex will-change-transform",
+                          !reduceMotion && "transition-transform duration-300 ease-out",
+                        )}
+                        style={{
+                          width: `${(CREDIT_PACK_IDS.length / PACKS_PER_VIEW) * 100}%`,
+                          // Shift by one card (not one full viewport) so pages overlap by one pack.
+                          transform: `translate3d(-${packPage * (100 / CREDIT_PACK_IDS.length)}%, 0, 0)`,
+                        }}
+                      >
+                        {CREDIT_PACK_IDS.map((id) => {
+                          const option = CREDIT_PACKS[id];
+                          const active = selectedPack === id;
+                          const [whole, fraction] = option.unitPrice.toFixed(2).split(".");
+                          return (
+                            <div
+                              key={id}
+                              className="box-border shrink-0 px-1 sm:px-1.5"
+                              style={{ width: `${100 / CREDIT_PACK_IDS.length}%` }}
+                            >
                               <button
-                                key={id}
                                 type="button"
                                 role="radio"
                                 aria-checked={active}
                                 onClick={() => selectPack(id)}
                                 className={cn(
-                                  "relative rounded-xl px-2.5 py-4 sm:px-3.5 sm:py-5 text-center transition-all duration-200",
+                                  "relative w-full rounded-xl px-2.5 py-4 sm:px-3.5 sm:py-5 text-center",
                                   "border outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                                   id === "pack10" && "pt-5 sm:pt-6",
                                   active
@@ -520,10 +499,9 @@ export default function Pricing() {
                                   {currencySymbol}{option.totalPrice.toFixed(2)}
                                 </span>
                               </button>
-                            );
-                          })}
-                        </motion.div>
-                      </AnimatePresence>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -562,13 +540,8 @@ export default function Pricing() {
                               if (page === packPage) return;
                               const dir = (page > packPage ? 1 : -1) as 1 | -1;
                               packAutoDirRef.current = dir;
-                              setPackSlideDir(dir);
                               setPackPage(page);
-                              const first = CREDIT_PACK_IDS[page];
-                              const second = CREDIT_PACK_IDS[page + 1];
-                              setSelectedPack((cur) =>
-                                cur === first || cur === second ? cur : (first ?? cur),
-                              );
+                              syncSelectedForPage(page, dir);
                             }}
                             className={cn(
                               "h-2 rounded-full transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-primary/40",

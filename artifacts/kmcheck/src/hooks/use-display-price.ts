@@ -1,5 +1,5 @@
 import { useGetCurrentPricing, useGetUserLoyalty, type PricingConfig, type LoyaltySnapshot } from "@workspace/api-client-react";
-import { STATIC_QUERY_OPTIONS, CLIENT_AREA_QUERY_OPTIONS, orvalQuery } from "@/lib/query-options";
+import { STATIC_QUERY_OPTIONS, LOYALTY_QUERY_OPTIONS, orvalQuery } from "@/lib/query-options";
 import { DEFAULT_PRICING } from "@/lib/pricing-defaults";
 import { formatDisplayPrice, normalizeCatalogPrice, roundCurrencyAmount } from "@/lib/format-display-price";
 import { useAuth } from "@/lib/auth-context";
@@ -24,7 +24,7 @@ export function useDisplayPrice(): DisplayPriceResult {
   });
   const { data: loyalty, isLoading: loyaltyLoading } = useGetUserLoyalty({
     query: {
-      ...orvalQuery<LoyaltySnapshot>(CLIENT_AREA_QUERY_OPTIONS),
+      ...orvalQuery<LoyaltySnapshot>(LOYALTY_QUERY_OPTIONS),
       enabled: !!isSignedIn,
     },
   });

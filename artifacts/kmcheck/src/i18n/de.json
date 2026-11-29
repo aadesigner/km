@@ -2073,7 +2073,7 @@
   "loyalty_pricing_tooltip": "Jeder bezahlte Bericht — und jedes Guthaben in einem Paket — senkt den nächsten Einzelpreis um €1, bis dauerhaft €10.99.",
   "loyalty_member_price": "Mitgliedsstufe {level}",
   "loyalty_strip_cta": "So funktioniert’s",
-  "loyalty_progress_label": "Deine Preisstufen",
+  "loyalty_progress_label": "Deine Stufen",
   "loyalty_how_title": "So funktioniert Treue",
   "loyalty_how_1_title": "Start zum Standardpreis",
   "loyalty_how_1_body": "Dein erster Einzelbericht beginnt zum normalen Angebotspreis.",
@@ -2084,5 +2084,8 @@
   "loyalty_forever_title": "Dauerhaft sparen",
   "loyalty_forever_body": "Dein Mitgliedspreis steigt nie wieder. Mehr kaufen, bei jedem künftigen Einzelbericht weniger zahlen.",
   "loyalty_cta_check": "VIN prüfen",
-  "loyalty_cta_pricing": "Preise ansehen"
+  "loyalty_cta_pricing": "Preise ansehen",
+  "loyalty_level": "Stufe {n}",
+  "loyalty_level_max": "Stufe {n} · Max",
+  "loyalty_next_label": "Dein nächster Bericht"
 }

@@ -3,7 +3,7 @@ import type { LoyaltySnapshot } from "@workspace/api-client-react";
 import { ChevronRight, Infinity, Sparkles, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n/context";
-import { LoyaltyLevelBadge } from "@/components/loyalty-level-badge";
+import { LoyaltyLevelBadge, LoyaltyStepChip } from "@/components/loyalty-level-badge";
 import { dashboardPath } from "@/lib/dashboard-nav";
 import { Button } from "@/components/ui/button";
 
@@ -34,7 +34,7 @@ export function LoyaltyCompactStrip({
     >
       <LoyaltyLevelBadge
         level={loyalty.level}
-        label={loyalty.levelLabel}
+        size="sm"
         className={cn(
           "shrink-0",
           loyalty.level >= 5
@@ -62,53 +62,6 @@ export function LoyaltyCompactStrip({
   );
 }
 
-function LadderSteps({
-  loyalty,
-  fmtPrice,
-}: {
-  loyalty: LoyaltySnapshot;
-  fmtPrice: (n: number) => string;
-}) {
-  const { t } = useTranslation();
-  return (
-    <ol className="grid grid-cols-6 gap-1 sm:gap-1.5">
-      {loyalty.timeline.map((step) => {
-        const isCurrent = step.status === "current";
-        const isDone = step.status === "done";
-        return (
-          <li
-            key={step.level}
-            className={cn(
-              "rounded-lg border px-1 py-1.5 sm:py-2 text-center",
-              isCurrent && "border-emerald-500 bg-emerald-500/15 ring-1 ring-emerald-500/25",
-              isDone && "border-emerald-500/25 bg-emerald-500/5",
-              step.status === "upcoming" && "border-border/60 bg-muted/25",
-            )}
-          >
-            <p className={cn(
-              "text-[9px] font-bold uppercase tracking-wider",
-              isCurrent ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground",
-            )}>
-              L{step.level}
-            </p>
-            <p className={cn(
-              "text-[10px] sm:text-[11px] font-bold tabular-nums mt-0.5",
-              isCurrent ? "text-foreground" : "text-muted-foreground",
-            )}>
-              {fmtPrice(step.price)}
-            </p>
-            {isCurrent && (
-              <span className="mt-0.5 block text-[8px] sm:text-[9px] font-semibold text-emerald-700 dark:text-emerald-400">
-                {t("loyalty_you_are_here")}
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 /** Full loyalty explanation page content. */
 export function LoyaltyPageContent({
   loyalty,
@@ -122,79 +75,141 @@ export function LoyaltyPageContent({
   const { t } = useTranslation();
   const savings = Math.max(0, loyalty.catalogSalePrice - loyalty.nextPrice);
   const floorPrice = loyalty.timeline[loyalty.timeline.length - 1]?.price ?? loyalty.nextPrice;
+  const stepsDone = loyalty.timeline.filter((s) => s.status === "done").length;
+  const progressPct = Math.round((Math.min(loyalty.progress, 5) / 5) * 100);
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <div className="rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-background to-background p-4 sm:p-5">
-        <div className="flex flex-wrap items-center gap-2.5 mb-3">
-          <LoyaltyLevelBadge
-            level={loyalty.level}
-            label={loyalty.levelLabel}
-            className={cn(
-              loyalty.level >= 5
-                ? "bg-amber-400 text-amber-950"
-                : "bg-emerald-600 text-white",
+    <div className="space-y-6">
+      {/* Hero */}
+      <section className="relative overflow-hidden rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.12] via-background to-background">
+        <div
+          className="pointer-events-none absolute -right-8 -top-10 h-36 w-36 rounded-full bg-emerald-400/10 blur-2xl"
+          aria-hidden
+        />
+        <div className="relative p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <LoyaltyLevelBadge
+              level={loyalty.level}
+              className={cn(
+                loyalty.level >= 5
+                  ? "bg-amber-400 text-amber-950"
+                  : "bg-emerald-600 text-white",
+              )}
+            />
+            {loyalty.atFloor ? (
+              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                {t("loyalty_floor_locked")}
+              </span>
+            ) : (
+              <span className="text-[11px] text-muted-foreground tabular-nums">
+                {stepsDone}/5
+              </span>
             )}
-          />
-          {loyalty.atFloor && (
-            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-              {t("loyalty_floor_locked")}
-            </span>
-          )}
-        </div>
-        <p className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums">
-          {fmtPrice(loyalty.nextPrice)}
-          <span className="ml-1.5 text-sm font-medium text-muted-foreground">{t("per_report")}</span>
-        </p>
-        {savings > 0.009 && (
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("loyalty_saving_vs_start").replace("{amount}", fmtPrice(savings))}
-          </p>
-        )}
-        <div className="mt-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
-            {t("loyalty_progress_label")}
-          </p>
-          <LadderSteps loyalty={loyalty} fmtPrice={fmtPrice} />
-        </div>
-      </div>
+          </div>
 
-      <div>
-        <h2 className="text-base sm:text-lg font-bold mb-3">{t("loyalty_how_title")}</h2>
-        <div className="space-y-2.5">
-          {[
-            { icon: Sparkles, title: t("loyalty_how_1_title"), body: t("loyalty_how_1_body") },
-            { icon: TrendingDown, title: t("loyalty_how_2_title"), body: t("loyalty_how_2_body") },
-            { icon: Infinity, title: t("loyalty_how_3_title"), body: t("loyalty_how_3_body").replace("{floor}", fmtPrice(floorPrice)) },
-          ].map(({ icon: Icon, title, body }) => (
-            <div
-              key={title}
-              className="flex gap-3 rounded-xl border border-border/60 bg-background px-3.5 py-3"
-            >
-              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                <Icon className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold">{title}</p>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mt-0.5">{body}</p>
-              </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+              {t("loyalty_next_label")}
+            </p>
+            <p className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums leading-none">
+              {fmtPrice(loyalty.nextPrice)}
+              <span className="ml-2 text-sm font-medium text-muted-foreground">{t("per_report")}</span>
+            </p>
+            {savings > 0.009 && (
+              <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-400 font-medium">
+                {t("loyalty_saving_vs_start").replace("{amount}", fmtPrice(savings))}
+              </p>
+            )}
+          </div>
+
+          {/* Slim progress bar */}
+          <div className="space-y-1.5">
+            <div className="h-1.5 rounded-full bg-muted/80 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-[width] duration-500 ease-out"
+                style={{ width: `${progressPct}%` }}
+              />
             </div>
-          ))}
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.07] px-3.5 py-3.5">
-        <p className="text-sm font-bold text-amber-900 dark:text-amber-200">{t("loyalty_forever_title")}</p>
-        <p className="mt-1 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-          {t("loyalty_forever_body")}
-        </p>
-      </div>
+      {/* Ladder */}
+      <section className="space-y-2.5">
+        <h2 className="text-sm font-semibold text-muted-foreground">
+          {t("loyalty_progress_label")}
+        </h2>
+        <ol className="grid grid-cols-6 gap-1.5 sm:gap-2">
+          {loyalty.timeline.map((step) => (
+            <LoyaltyStepChip
+              key={step.level}
+              level={step.level}
+              price={step.price}
+              status={step.status}
+              fmtPrice={fmtPrice}
+              currentLabel={t("loyalty_you_are_here")}
+            />
+          ))}
+        </ol>
+      </section>
 
-      <div className="flex flex-col sm:flex-row gap-2.5">
-        <Button asChild className="rounded-xl h-11 font-semibold">
+      {/* How it works */}
+      <section className="space-y-3">
+        <h2 className="text-base sm:text-lg font-bold">{t("loyalty_how_title")}</h2>
+        <ol className="space-y-2">
+          {[
+            { icon: Sparkles, title: t("loyalty_how_1_title"), body: t("loyalty_how_1_body"), n: "1" },
+            { icon: TrendingDown, title: t("loyalty_how_2_title"), body: t("loyalty_how_2_body"), n: "2" },
+            {
+              icon: Infinity,
+              title: t("loyalty_how_3_title"),
+              body: t("loyalty_how_3_body").replace("{floor}", fmtPrice(floorPrice)),
+              n: "3",
+            },
+          ].map(({ icon: Icon, title, body, n }) => (
+            <li
+              key={n}
+              className="flex gap-3 rounded-xl border border-border/50 bg-card/40 px-3.5 py-3"
+            >
+              <div className="relative shrink-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                  <Icon className="h-4 w-4" strokeWidth={2} />
+                </div>
+                <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-background border border-border text-[9px] font-bold text-muted-foreground">
+                  {n}
+                </span>
+              </div>
+              <div className="min-w-0 pt-0.5">
+                <p className="text-sm font-semibold leading-snug">{title}</p>
+                <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed mt-0.5">
+                  {body}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* Forever */}
+      <aside className="rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3.5 flex gap-3">
+        <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-400/20 text-amber-800 dark:text-amber-200">
+          <Infinity className="h-4 w-4" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-amber-950 dark:text-amber-100">
+            {t("loyalty_forever_title")}
+          </p>
+          <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground leading-relaxed">
+            {t("loyalty_forever_body")}
+          </p>
+        </div>
+      </aside>
+
+      <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+        <Button asChild className="rounded-xl h-11 font-semibold flex-1 sm:flex-none">
           <Link href={`/${language}`}>{t("loyalty_cta_check")}</Link>
         </Button>
-        <Button asChild variant="outline" className="rounded-xl h-11 font-semibold">
+        <Button asChild variant="outline" className="rounded-xl h-11 font-semibold flex-1 sm:flex-none">
           <Link href={`/${language}/pricing`}>{t("loyalty_cta_pricing")}</Link>
         </Button>
       </div>

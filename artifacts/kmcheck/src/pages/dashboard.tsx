@@ -11,7 +11,7 @@ import {
   useDeleteUserVinLookup,
 } from "@workspace/api-client-react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { CLIENT_AREA_QUERY_OPTIONS, orvalQuery } from "@/lib/query-options";
+import { CLIENT_AREA_QUERY_OPTIONS, LOYALTY_QUERY_OPTIONS, orvalQuery } from "@/lib/query-options";
 import type { UserStats, LoyaltySnapshot } from "@workspace/api-client-react";
 import { LoyaltyCompactStrip, LoyaltyPageContent } from "@/components/loyalty-timeline";
 import { formatDisplayPrice } from "@/lib/format-display-price";
@@ -32,7 +32,7 @@ import {
 import {
   FileText, Search,
   AlertCircle, User, HelpCircle,
-  ShieldCheck, Zap, MessageCircle, CalendarDays, Globe, Loader2, Phone, PartyPopper, Coins, Info,
+  ShieldCheck, Zap, MessageCircle, Globe, Loader2, Phone, PartyPopper, Coins, Info,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { fadeUp } from "@/lib/motion-variants";
@@ -260,7 +260,7 @@ export default function Dashboard() {
     { query: { enabled: authReady, ...orvalQuery<UserStats>(CLIENT_AREA_QUERY_OPTIONS) } },
   );
   const { data: loyalty } = useGetUserLoyalty({
-    query: { enabled: authReady, ...orvalQuery<LoyaltySnapshot>(CLIENT_AREA_QUERY_OPTIONS) },
+    query: { enabled: authReady, ...orvalQuery<LoyaltySnapshot>(LOYALTY_QUERY_OPTIONS) },
   });
   const loyaltyFmtPrice = useCallback(
     (amount: number) => {
@@ -526,7 +526,6 @@ export default function Dashboard() {
   const hasHistoryData = history != null;
   const historyTotal = history?.total ?? lookups.length;
   const totalChecks = stats?.totalChecks ?? historyTotal;
-  const checksThisMonth = stats?.checksThisMonth ?? 0;
   const isViewableReport = (status: string) => status === "complete" || status === "pending_manual";
   // Prefer full history total — page items alone under-count when paginated.
   const completed = historyTotal;
@@ -935,42 +934,19 @@ export default function Dashboard() {
                 />
               )}
 
-              <div className={cn(
-                "grid gap-2 sm:gap-2.5",
-                isLoaded && (user?.creditBalance ?? 0) > 0
-                  ? "grid-cols-2 sm:grid-cols-3"
-                  : "grid-cols-2",
-              )}>
-                {isLoaded && (user?.creditBalance ?? 0) > 0 && (
-                  <div className="col-span-2 sm:col-span-1">
-                    <DashboardStatCard
-                      label={t("dashboard_stat_credits")}
-                      hint={t("dashboard_stat_credits_hint")}
-                      value={String(user?.creditBalance ?? 0)}
-                      loading={false}
-                      icon={Coins}
-                      variant="primary"
-                      tooltip={t("dashboard_stat_credits_tooltip")}
-                    />
-                  </div>
-                )}
-                <DashboardStatCard
-                  label={t("dashboard_stat_month_reports")}
-                  hint={t("dashboard_stat_month_reports_hint")}
-                  value={String(checksThisMonth)}
-                  loading={statsLoading && historyLoading}
-                  icon={CalendarDays}
-                  variant="muted"
-                />
-                <DashboardStatCard
-                  label={t("dashboard_stat_total_reports")}
-                  hint={t("dashboard_stat_total_reports_hint")}
-                  value={String(totalChecks)}
-                  loading={statsLoading && historyLoading}
-                  icon={FileText}
-                  variant="muted"
-                />
-              </div>
+              {isLoaded && (user?.creditBalance ?? 0) > 0 && (
+                <div className="grid gap-2 sm:gap-2.5 grid-cols-1 sm:max-w-xs">
+                  <DashboardStatCard
+                    label={t("dashboard_stat_credits")}
+                    hint={t("dashboard_stat_credits_hint")}
+                    value={String(user?.creditBalance ?? 0)}
+                    loading={false}
+                    icon={Coins}
+                    variant="primary"
+                    tooltip={t("dashboard_stat_credits_tooltip")}
+                  />
+                </div>
+              )}
 
               {/* History */}
               <div className="space-y-4">

@@ -2073,7 +2073,7 @@
   "loyalty_pricing_tooltip": "每份付费报告——以及礼包中的每个额度——都会使下一份单份报告降价 €1，最低永久 €10.99。",
   "loyalty_member_price": "会员等级 {level}",
   "loyalty_strip_cta": "如何运作",
-  "loyalty_progress_label": "您的价格阶梯",
+  "loyalty_progress_label": "您的等级",
   "loyalty_how_title": "忠诚价如何运作",
   "loyalty_how_1_title": "从标准价开始",
   "loyalty_how_1_body": "您的第一份单份报告按常规优惠价起算。",
@@ -2084,5 +2084,8 @@
   "loyalty_forever_title": "永久省钱",
   "loyalty_forever_body": "会员价永不回升。买得越多，未来每份单份报告付得越少。",
   "loyalty_cta_check": "查询 VIN",
-  "loyalty_cta_pricing": "查看价格"
+  "loyalty_cta_pricing": "查看价格",
+  "loyalty_level": "等级 {n}",
+  "loyalty_level_max": "等级 {n} · 最高",
+  "loyalty_next_label": "下一份报告"
 }

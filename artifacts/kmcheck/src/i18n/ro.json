@@ -2073,7 +2073,7 @@
   "loyalty_pricing_tooltip": "Fiecare raport plătit — și fiecare credit dintr-un pachet — scade următorul preț unitar cu €1, până la €10.99 pentru totdeauna.",
   "loyalty_member_price": "Nivel membru {level}",
   "loyalty_strip_cta": "Cum funcționează",
-  "loyalty_progress_label": "Scara ta de prețuri",
+  "loyalty_progress_label": "Nivelurile tale",
   "loyalty_how_title": "Cum funcționează loialitatea",
   "loyalty_how_1_title": "Începi la prețul standard",
   "loyalty_how_1_body": "Primul tău raport individual începe la prețul promo obișnuit.",
@@ -2084,5 +2084,8 @@
   "loyalty_forever_title": "Economii pe viață",
   "loyalty_forever_body": "Prețul tău de membru nu crește niciodată. Cumperi mai mult, plătești mai puțin la fiecare raport viitor.",
   "loyalty_cta_check": "Verifică un VIN",
-  "loyalty_cta_pricing": "Vezi prețurile"
+  "loyalty_cta_pricing": "Vezi prețurile",
+  "loyalty_level": "Nivelul {n}",
+  "loyalty_level_max": "Nivelul {n} · Max",
+  "loyalty_next_label": "Următorul tău raport"
 }

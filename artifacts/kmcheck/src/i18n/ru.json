@@ -2073,7 +2073,7 @@
   "loyalty_pricing_tooltip": "Каждый оплаченный отчёт — и каждый кредит в пакете — снижает следующую цену на €1, до €10.99 навсегда.",
   "loyalty_member_price": "Уровень участника {level}",
   "loyalty_strip_cta": "Как это работает",
-  "loyalty_progress_label": "Ваша лестница цен",
+  "loyalty_progress_label": "Ваши уровни",
   "loyalty_how_title": "Как работает лояльность",
   "loyalty_how_1_title": "Старт со стандартной цены",
   "loyalty_how_1_body": "Ваш первый одиночный отчёт начинается по обычной акционной цене.",
@@ -2084,5 +2084,8 @@
   "loyalty_forever_title": "Экономия навсегда",
   "loyalty_forever_body": "Ваша цена участника никогда не растёт. Покупайте больше — платите меньше за каждый будущий отчёт.",
   "loyalty_cta_check": "Проверить VIN",
-  "loyalty_cta_pricing": "Смотреть цены"
+  "loyalty_cta_pricing": "Смотреть цены",
+  "loyalty_level": "Уровень {n}",
+  "loyalty_level_max": "Уровень {n} · Макс",
+  "loyalty_next_label": "Ваш следующий отчёт"
 }

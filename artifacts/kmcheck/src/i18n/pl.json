@@ -2073,7 +2073,7 @@
   "loyalty_pricing_tooltip": "Każdy opłacony raport — i każdy kredyt w pakiecie — obniża kolejną cenę jednostkową o €1, aż do €10.99 na zawsze.",
   "loyalty_member_price": "Poziom członkowski {level}",
   "loyalty_strip_cta": "Jak to działa",
-  "loyalty_progress_label": "Twoja drabina cen",
+  "loyalty_progress_label": "Twoje poziomy",
   "loyalty_how_title": "Jak działa lojalność",
   "loyalty_how_1_title": "Start od ceny standardowej",
   "loyalty_how_1_body": "Twój pierwszy pojedynczy raport zaczyna się od zwykłej ceny promocyjnej.",
@@ -2084,5 +2084,8 @@
   "loyalty_forever_title": "Oszczędności na zawsze",
   "loyalty_forever_body": "Twoja cena członkowska nigdy nie wraca w górę. Kupuj więcej, płać mniej za każdy przyszły raport.",
   "loyalty_cta_check": "Sprawdź VIN",
-  "loyalty_cta_pricing": "Zobacz ceny"
+  "loyalty_cta_pricing": "Zobacz ceny",
+  "loyalty_level": "Poziom {n}",
+  "loyalty_level_max": "Poziom {n} · Max",
+  "loyalty_next_label": "Twój następny raport"
 }

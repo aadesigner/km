@@ -2073,7 +2073,7 @@
   "loyalty_pricing_tooltip": "كل تقرير مدفوع — وكل رصيد في باقة — يخفض سعر التقرير التالي بمقدار €1 حتى €10.99 إلى الأبد.",
   "loyalty_member_price": "مستوى العضو {level}",
   "loyalty_strip_cta": "كيف يعمل",
-  "loyalty_progress_label": "سلّم أسعارك",
+  "loyalty_progress_label": "مستوياتك",
   "loyalty_how_title": "كيف يعمل الولاء",
   "loyalty_how_1_title": "ابدأ بالسعر القياسي",
   "loyalty_how_1_body": "يبدأ تقريرك الفردي الأول بسعر العرض المعتاد.",
@@ -2084,5 +2084,8 @@
   "loyalty_forever_title": "توفير دائم",
   "loyalty_forever_body": "سعر عضويتك لا يرتفع أبداً. اشترِ أكثر وادفع أقل على كل تقرير مستقبلي.",
   "loyalty_cta_check": "تحقق من VIN",
-  "loyalty_cta_pricing": "عرض الأسعار"
+  "loyalty_cta_pricing": "عرض الأسعار",
+  "loyalty_level": "المستوى {n}",
+  "loyalty_level_max": "المستوى {n} · أقصى",
+  "loyalty_next_label": "تقريرك التالي"
 }

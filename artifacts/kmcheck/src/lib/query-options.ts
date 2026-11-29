@@ -48,6 +48,19 @@ export const CLIENT_AREA_QUERY_OPTIONS: SharedQueryExtras = {
   refetchOnReconnect: true,
 };
 
+/**
+ * Loyalty ladder — cheap SUM, but used on many signed-in marketing pages.
+ * Short stale window avoids refetch-on-every-focus spam; unlock / payment
+ * success still invalidates via refreshClientAreaAfterUnlock.
+ */
+export const LOYALTY_QUERY_OPTIONS: SharedQueryExtras = {
+  staleTime: 45 * 1000,
+  gcTime: 10 * 60 * 1000,
+  refetchOnWindowFocus: false,
+  refetchOnMount: true,
+  refetchOnReconnect: true,
+};
+
 /** @deprecated Use CLIENT_AREA_QUERY_OPTIONS */
 export const AUTH_QUERY_OPTIONS = CLIENT_AREA_QUERY_OPTIONS;
 

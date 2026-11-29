@@ -30,7 +30,10 @@ import { creditPackAmountValue, getCreditPack, isCreditPackId } from "../lib/cre
 import { completeCreditPackPayment } from "../lib/creditRedemption.js";
 import { invalidateAdminStatsCache } from "../lib/adminStatsInvalidation.js";
 import { vinReportPaymentLabel } from "../lib/vinReportPaymentLabel.js";
-import { resolveLoyaltySingleReportPrice } from "../lib/loyalty.js";
+import {
+  getUserLoyaltyProgress,
+  nextLoyaltyPrice,
+} from "../lib/loyalty.js";
 import {
   POK_ORDER_ID_RE,
   createPokSdkOrder,
@@ -382,10 +385,13 @@ router.post("/payments/validate-coupon", requireAuth, couponLimiter, async (req,
     return;
   }
 
-  const pricing = await getActivePricing();
-  const catalogSale = pricing.discountEnabled ? pricing.discountPrice : pricing.basePrice;
   const userId = req.userId!;
-  const { basePrice } = await resolveLoyaltySingleReportPrice(userId, catalogSale);
+  const [pricing, progress] = await Promise.all([
+    getActivePricing(),
+    getUserLoyaltyProgress(userId),
+  ]);
+  const catalogSale = pricing.discountEnabled ? pricing.discountPrice : pricing.basePrice;
+  const basePrice = nextLoyaltyPrice(catalogSale, progress);
   const result = await resolveCoupon(code, basePrice);
 
   if ("error" in result) {
@@ -426,9 +432,12 @@ router.post("/payments/create-paypal-order", paypalOrderCreateLimiter, requireAu
   if (user[0]?.isBanned) { res.status(403).json({ error: "Account suspended" }); return; }
   if (await rejectVinLookupIfDisabled(req, res)) return;
 
-  const pricing = await getActivePricing();
+  const [pricing, progress] = await Promise.all([
+    getActivePricing(),
+    getUserLoyaltyProgress(userId),
+  ]);
   const catalogSale = pricing.discountEnabled ? pricing.discountPrice : pricing.basePrice;
-  const { basePrice } = await resolveLoyaltySingleReportPrice(userId, catalogSale);
+  const basePrice = nextLoyaltyPrice(catalogSale, progress);
   const currency = pricing.currency;
 
   let finalPrice = basePrice;
@@ -1191,11 +1200,13 @@ router.post("/payments/create-pok-order", pokOrderCreateLimiter, requireAuth, as
     const userPromise = db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
     const pricingPromise = getActivePricing();
     const pokConfigPromise = resolvePokConfig();
+    const progressPromise = getUserLoyaltyProgress(userId);
 
-    const [userRows, pricing, pokConfig] = await Promise.all([
+    const [userRows, pricing, pokConfig, progress] = await Promise.all([
       userPromise,
       pricingPromise,
       pokConfigPromise,
+      progressPromise,
     ]);
 
     if (userRows[0]?.isBanned) { sendJson(403, { error: "Account suspended" }); return; }
@@ -1204,7 +1215,7 @@ router.post("/payments/create-pok-order", pokOrderCreateLimiter, requireAuth, as
     void recaptchaToken;
 
     const catalogSale = Number(pricing.discountEnabled ? pricing.discountPrice : pricing.basePrice);
-    const { basePrice } = await resolveLoyaltySingleReportPrice(userId, catalogSale);
+    const basePrice = nextLoyaltyPrice(catalogSale, progress);
     const currency = String(pricing.currency || "EUR").trim() || "EUR";
     currencyLog = currency;
 

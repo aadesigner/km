@@ -2073,7 +2073,7 @@
   "loyalty_pricing_tooltip": "Всеки платен доклад — и всеки кредит в пакет — намалява следващата единична цена с €1, до €10.99 завинаги.",
   "loyalty_member_price": "Ниво на член {level}",
   "loyalty_strip_cta": "Как работи",
-  "loyalty_progress_label": "Вашата ценова стълбица",
+  "loyalty_progress_label": "Вашите нива",
   "loyalty_how_title": "Как работи лоялността",
   "loyalty_how_1_title": "Започвате със стандартната цена",
   "loyalty_how_1_body": "Първият ви единичен доклад започва на обичайната промоционална цена.",
@@ -2084,5 +2084,8 @@
   "loyalty_forever_title": "Спестявания завинаги",
   "loyalty_forever_body": "Членската ви цена никога не се покачва. Купувайте повече, плащайте по-малко за всеки бъдещ доклад.",
   "loyalty_cta_check": "Провери VIN",
-  "loyalty_cta_pricing": "Виж цените"
+  "loyalty_cta_pricing": "Виж цените",
+  "loyalty_level": "Ниво {n}",
+  "loyalty_level_max": "Ниво {n} · Макс",
+  "loyalty_next_label": "Следващият ви доклад"
 }

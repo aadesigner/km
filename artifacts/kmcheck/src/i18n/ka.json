@@ -2074,7 +2074,7 @@
   "loyalty_pricing_tooltip": "ყოველი გადახდილი რეპორტი — და პაკეტის ყოველი კრედიტი — ამცირებს შემდეგ ერთეულ ფასს €1-ით, €10.99-მდე სამუდამოდ.",
   "loyalty_member_price": "წევრის დონე {level}",
   "loyalty_strip_cta": "როგორ მუშაობს",
-  "loyalty_progress_label": "თქვენი ფასის კიბე",
+  "loyalty_progress_label": "თქვენი დონეები",
   "loyalty_how_title": "როგორ მუშაობს ლოიალობა",
   "loyalty_how_1_title": "დაიწყეთ სტანდარტული ფასით",
   "loyalty_how_1_body": "თქვენი პირველი ცალკეული რეპორტი იწყება ჩვეულებრივი ფასდაკლებით.",
@@ -2085,5 +2085,8 @@
   "loyalty_forever_title": "დაზოგვა სამუდამოდ",
   "loyalty_forever_body": "თქვენი წევრის ფასი აღარასდროს იზრდება. იყიდეთ მეტი — გადაიხადეთ ნაკლები ყოველ მომავალ რეპორტზე.",
   "loyalty_cta_check": "შეამოწმე VIN",
-  "loyalty_cta_pricing": "ფასების ნახვა"
+  "loyalty_cta_pricing": "ფასების ნახვა",
+  "loyalty_level": "დონე {n}",
+  "loyalty_level_max": "დონე {n} · მაქს",
+  "loyalty_next_label": "თქვენი შემდეგი რეპორტი"
 }
