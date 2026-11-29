@@ -1231,8 +1231,8 @@
   "report_salvage_flag": "Salvaj / Casare totală semnalizată",
   "report_clean_flag": "Titlu curat",
   "report_not_stolen": "Neraportat ca furat",
-  "report_not_taxi": "Neutilizat ca taxi",
-  "taxi_flagged": "Utilizat ca taxi",
+  "report_not_taxi": "Fără utilizare ca taxi sau închiriere",
+  "taxi_flagged": "Utilizare ca taxi sau închiriere",
   "report_not_flooded": "Niciun istoric de inundație găsit",
   "report_not_flooded_header": "Nu s-a găsit nicio înregistrare de inundație",
   "flood_flagged": "Daune prin inundație înregistrate",
@@ -1241,7 +1241,7 @@
   "report_flood_count": "{count} înregistrare/înregistrări de inundație",
   "report_flood_body": "Înregistrările de asigurare coreene indică daune prin apă / inundație pentru acest vehicul.",
   "report_flood_body_generic": "Înregistrările indică daune prin apă / inundație pentru acest vehicul.",
-  "report_taxi": "Utilizare ca taxi",
+  "report_taxi": "Taxi & închiriere",
   "report_stolen_flag": "Raportat ca furat",
   "report_accidents_recorded": "accidente înregistrate",
   "accident_no_desc": "Fără descriere pentru acest accident",
@@ -2058,5 +2058,8 @@
   "provider_leakage_recorded": "Scurgere înregistrată",
   "provider_statutory_inspection": "Inspecție legală",
   "provider_color_electric_silver": "Electric Silver",
-  "provider_mileage_source_sale_listing": "Anunț de vânzare"
+  "provider_mileage_source_sale_listing": "Anunț de vânzare",
+  "provider_vehicle_inspection": "Inspecție a vehiculului",
+  "registry_field_first_registration_date": "Data primei înmatricări",
+  "provider_issue": "Problemă"
 }

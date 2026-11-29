@@ -1231,8 +1231,8 @@
   "report_salvage_flag": "Dëmtim total i shënuar",
   "report_clean_flag": "Titull i pastër",
   "report_not_stolen": "Nuk është raportuar e vjedhur",
-  "report_not_taxi": "Nuk është përdorur si taksi",
-  "taxi_flagged": "Është përdorur si taksi",
+  "report_not_taxi": "Nuk është përdorur si taksi ose me qira",
+  "taxi_flagged": "Përdorim si taksi ose me qira",
   "report_not_flooded": "Nuk u gjet asnjë regjistrim përmbytjeje",
   "report_not_flooded_header": "Asnjë regjistrim përmbytje",
   "flood_flagged": "Ka dëmtime nga përmbytja",
@@ -1241,7 +1241,7 @@
   "report_flood_count": "{count} regjistrim(e) përmbytjeje",
   "report_flood_body": "Regjistrat e sigurimit korean tregojnë dëmtime nga uji / përmbytja për këtë makinë.",
   "report_flood_body_generic": "Regjistrat tregojnë dëmtime nga uji / përmbytja për këtë makinë.",
-  "report_taxi": "Përdorim si taksi",
+  "report_taxi": "Taksi & Qira",
   "report_stolen_flag": "Raportuar si i vjedhur",
   "report_accidents_recorded": "aksidente të regjistruara",
   "accident_no_desc": "Nuk ka përshkrim për këtë aksident",
@@ -2043,7 +2043,7 @@
   "provider_passenger_car": "Veturë pasagjerësh",
   "provider_first_owner": "Pronari i parë",
   "provider_other_vehicle_accident": "Aksident i automjetit tjetër",
-  "provider_own_vehicle_accident": "Aksident i automjetit vetjak",
+  "provider_own_vehicle_accident": "Aksident i automjetit të vet",
   "provider_accident_current_owner": "Aksident nën pronarin aktual",
   "provider_insurance_payout": "Pagesë sigurimi",
   "provider_insurance_payout_involved": "Pagesë sigurimi e përfshirë",
@@ -2059,5 +2059,8 @@
   "provider_leakage_recorded": "Rrjedhje e regjistruar",
   "provider_statutory_inspection": "Inspektim ligjor",
   "provider_color_electric_silver": "Electric Silver",
-  "provider_mileage_source_sale_listing": "Listim shitjeje"
+  "provider_mileage_source_sale_listing": "Listim shitjeje",
+  "provider_vehicle_inspection": "Inspektim i automjetit",
+  "registry_field_first_registration_date": "Data e regjistrimit të parë",
+  "provider_issue": "Problem"
 }

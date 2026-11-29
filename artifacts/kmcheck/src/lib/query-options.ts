@@ -59,3 +59,15 @@ export const CHECKOUT_QUERY_OPTIONS: SharedQueryExtras = {
   refetchOnMount: "always",
   refetchOnReconnect: true,
 };
+
+/**
+ * VIN checkout peek — reuse for a short window so remount/focus does not re-hit
+ * every provider. Payment create still re-probes server-side (with its own cache).
+ */
+export const VIN_PEEK_QUERY_OPTIONS: SharedQueryExtras = {
+  staleTime: 2 * 60 * 1000,
+  gcTime: 10 * 60 * 1000,
+  refetchOnWindowFocus: false,
+  refetchOnMount: true,
+  refetchOnReconnect: true,
+};

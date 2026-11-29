@@ -6,6 +6,8 @@ export function damageValueKey(value: string): string {
 function normalizePanelPhrase(value: string): string {
   return value
     .toLowerCase()
+    // Provider typo; underscore is a word char so \b does not split snake_case.
+    .replace(/passanger/g, "passenger")
     .replace(/[()[\],./·|_-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -79,6 +81,23 @@ const BODY_PANEL_PHRASE_KEYS: Record<string, string> = {
   "right rear door": "damage_zone_rear_door_r",
   "rear left door": "damage_zone_rear_door_l",
   "rear right door": "damage_zone_rear_door_r",
+  // Snake_case / KR inspection keys (LHD: driver=left, passenger=right)
+  "door front driver": "damage_zone_front_door_l",
+  "door front passenger": "damage_zone_front_door_r",
+  "door rear driver": "damage_zone_rear_door_l",
+  "door rear passenger": "damage_zone_rear_door_r",
+  "front door driver": "damage_zone_front_door_l",
+  "front door passenger": "damage_zone_front_door_r",
+  "rear door driver": "damage_zone_rear_door_l",
+  "rear door passenger": "damage_zone_rear_door_r",
+  "driver front door": "damage_zone_front_door_l",
+  "passenger front door": "damage_zone_front_door_r",
+  "driver rear door": "damage_zone_rear_door_l",
+  "passenger rear door": "damage_zone_rear_door_r",
+  "front driver door": "damage_zone_front_door_l",
+  "front passenger door": "damage_zone_front_door_r",
+  "rear driver door": "damage_zone_rear_door_l",
+  "rear passenger door": "damage_zone_rear_door_r",
   // Side sill / rocker
   "side sill left": "damage_zone_side_sill_l",
   "side sill right": "damage_zone_side_sill_r",

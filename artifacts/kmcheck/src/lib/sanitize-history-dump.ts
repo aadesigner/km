@@ -103,10 +103,11 @@ function humanizeSnakeTitle(raw: string): string {
   if (mapped) return mapped;
   if (/^[a-z0-9_+]+$/i.test(raw.trim()) && /[_+]/.test(raw)) {
     return raw
+      .replace(/passanger/gi, "passenger")
       .replace(/_/g, " ")
       .replace(/\b\w/g, (c) => c.toUpperCase());
   }
-  return raw;
+  return raw.replace(/passanger/gi, "passenger");
 }
 
 function formatManwonPayout(raw: string): string {

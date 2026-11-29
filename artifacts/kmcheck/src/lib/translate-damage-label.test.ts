@@ -23,6 +23,12 @@ describe("translateBodyPanelLabel", () => {
     expect(translateBodyPanelLabel(t, "Left front fender")).toBe(dict.damage_zone_front_fender_l);
     expect(translateBodyPanelLabel(t, "Front door right")).toBe(dict.damage_zone_front_door_r);
   });
+
+  it("maps KR inspection snake_case door keys (incl. passanger typo)", () => {
+    expect(translateBodyPanelLabel(t, "door_front_passenger")).toBe(dict.damage_zone_front_door_r);
+    expect(translateBodyPanelLabel(t, "door_front_passanger")).toBe(dict.damage_zone_front_door_r);
+    expect(translateBodyRepairExtrasText(t, "door_front_passanger")).toBe(dict.damage_zone_front_door_r);
+  });
 });
 
 describe("translateRepairActionLabel", () => {

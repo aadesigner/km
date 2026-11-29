@@ -366,3 +366,53 @@ describe("translateRegistryFieldValue", () => {
       .toBe("Trader transfer");
   });
 });
+
+describe("Korean registry display phrases — no half-translated leftovers", () => {
+  const sq = (key: string) => {
+    const dict: Record<string, string> = {
+      provider_vehicle_inspection: "Inspektim i automjetit",
+      provider_inspection: "Inspektim",
+      registry_field_first_registration: "Regjistrimi i parë",
+      registry_field_first_registration_date: "Data e regjistrimit të parë",
+      provider_own_vehicle_accident: "Aksident i automjetit të vet",
+      provider_other_vehicle_accident: "Aksident i automjetit tjetër",
+      provider_yes: "Po",
+      provider_no: "Jo",
+      provider_issue: "Problem",
+      issue_found: "U gjet problem",
+      damage_zone_front_door_r: "Dera e përparme (e djathtë)",
+    };
+    return dict[key] ?? key;
+  };
+
+  it("translates Vehicle inspection as a full phrase (not Vehicle + Inspektim)", () => {
+    expect(translateKoreanProviderText(sq, "Vehicle inspection")).toBe("Inspektim i automjetit");
+    expect(translateKoreanProviderText(sq, "Vehicle inspection")).not.toMatch(/Vehicle/i);
+  });
+
+  it("translates first registration date without leaving English date", () => {
+    expect(translateKoreanProviderText(sq, "First registration date")).toBe(
+      "Data e regjistrimit të parë",
+    );
+    expect(translateKoreanProviderText(sq, "First registration date")).not.toMatch(/date/i);
+  });
+
+  it("uses authentic own-vehicle accident wording (not vetjak)", () => {
+    expect(translateKoreanProviderText(sq, "Own vehicle accident")).toBe(
+      "Aksident i automjetit të vet",
+    );
+    expect(translateKoreanProviderText(sq, "Own vehicle accident")).not.toMatch(/vetjak/i);
+  });
+
+  it("translates inspection finding values yes / no / issue", () => {
+    expect(translateKoreanProviderText(sq, "Yes")).toBe("Po");
+    expect(translateKoreanProviderText(sq, "No")).toBe("Jo");
+    expect(translateKoreanProviderText(sq, "issue")).toBe("Problem");
+  });
+
+  it("translates door_front_passanger snake_case inspection attributes", () => {
+    expect(translateKoreanProviderText(sq, "door_front_passanger")).toBe(
+      "Dera e përparme (e djathtë)",
+    );
+  });
+});

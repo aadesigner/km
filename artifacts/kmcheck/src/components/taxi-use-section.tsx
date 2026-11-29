@@ -3,6 +3,7 @@ import { VinReportSection, VinReportSectionHeader, type VinReportSectionAccent }
 import { cn } from "@/lib/utils";
 
 type Props = {
+  /** True when taxi and/or rental commercial use was recorded. */
   isTaxi: boolean;
   t: (key: string) => string;
   variant?: "report" | "public";
@@ -23,7 +24,7 @@ function StatusPill({ ok, labelOk, labelFail }: { ok: boolean; labelOk: string; 
   );
 }
 
-/** Taxi-use status card — same pattern as FloodDamageSection / Safety Status. */
+/** Taxi & rental commercial-use status card — same pattern as FloodDamageSection / Safety Status. */
 export function TaxiUseSection({
   isTaxi,
   t,

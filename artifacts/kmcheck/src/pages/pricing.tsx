@@ -360,24 +360,24 @@ export default function Pricing() {
                       disabled={packPage <= 0}
                       onClick={() => stepPackPage(-1)}
                       className={cn(
-                        "absolute left-1 top-1/2 z-20 -translate-y-1/2 inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border bg-background/90 shadow-sm backdrop-blur-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "absolute left-1 top-1/2 z-20 -translate-y-1/2 hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-full border bg-background/90 shadow-sm backdrop-blur-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                         packPage <= 0
                           ? "border-border/40 text-muted-foreground/35 cursor-not-allowed"
                           : "border-border/70 text-muted-foreground hover:bg-background hover:text-foreground",
                       )}
                     >
-                      <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+                      <ChevronLeft className="h-5 w-5" />
                     </button>
 
                     <div
-                      className="relative min-w-0 overflow-hidden touch-pan-y select-none pt-3"
+                      className="relative min-w-0 overflow-hidden touch-pan-y select-none pt-3 sm:px-10"
                       onPointerDown={onPackPointerDown}
                       onPointerUp={onPackPointerUp}
                       onPointerCancel={() => {
                         packSwipeRef.current = null;
                       }}
                     >
-                      <AnimatePresence mode="wait" custom={packSlideDir} initial={false}>
+                      <AnimatePresence custom={packSlideDir} initial={false}>
                         <motion.div
                           key={packPage}
                           role="group"
@@ -385,20 +385,37 @@ export default function Pricing() {
                           custom={packSlideDir}
                           variants={{
                             enter: (d: number) => ({
-                              x: reduceMotion ? 0 : d * 48,
-                              opacity: 0,
+                              x: reduceMotion ? 0 : `${d * 28}%`,
+                              opacity: reduceMotion ? 1 : 0,
+                              scale: reduceMotion ? 1 : 0.97,
                             }),
-                            center: { x: 0, opacity: 1 },
+                            center: {
+                              x: 0,
+                              opacity: 1,
+                              scale: 1,
+                            },
                             exit: (d: number) => ({
-                              x: reduceMotion ? 0 : d * -48,
-                              opacity: 0,
+                              x: reduceMotion ? 0 : `${d * -28}%`,
+                              opacity: reduceMotion ? 1 : 0,
+                              scale: reduceMotion ? 1 : 0.97,
+                              position: "absolute" as const,
+                              inset: 0,
+                              pointerEvents: "none" as const,
                             }),
                           }}
                           initial="enter"
                           animate="center"
                           exit="exit"
-                          transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-                          className="grid grid-cols-2 gap-2.5 sm:gap-3"
+                          transition={
+                            reduceMotion
+                              ? { duration: 0 }
+                              : {
+                                  x: { type: "spring", stiffness: 320, damping: 34, mass: 0.9 },
+                                  scale: { type: "spring", stiffness: 360, damping: 36 },
+                                  opacity: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+                                }
+                          }
+                          className="grid w-full grid-cols-2 gap-2.5 sm:gap-3"
                         >
                           {visiblePackIds.map((id) => {
                             const option = CREDIT_PACKS[id];
@@ -462,13 +479,13 @@ export default function Pricing() {
                       disabled={packPage >= packPageMax}
                       onClick={() => stepPackPage(1)}
                       className={cn(
-                        "absolute right-1 top-1/2 z-20 -translate-y-1/2 inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border bg-background/90 shadow-sm backdrop-blur-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "absolute right-1 top-1/2 z-20 -translate-y-1/2 hidden sm:inline-flex h-9 w-9 items-center justify-center rounded-full border bg-background/90 shadow-sm backdrop-blur-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                         packPage >= packPageMax
                           ? "border-border/40 text-muted-foreground/35 cursor-not-allowed"
                           : "border-border/70 text-muted-foreground hover:bg-background hover:text-foreground",
                       )}
                     >
-                      <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
+                      <ChevronRight className="h-5 w-5" />
                     </button>
                   </div>
 

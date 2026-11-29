@@ -2212,8 +2212,9 @@ export function normalizeCarstatVhrJsonPayloads(
                 titleCaseLabel(k) ?? k,
                 yes ? "Yes" : no ? "No" : String(v),
               );
-              if (/^rent$|taxi|rental/i.test(k) && yes) isTaxi = true;
-              if (/^rent$|taxi|rental/i.test(k) && no && isTaxi == null) isTaxi = false;
+              // Taxi + rental commercial use both feed the Taxi & Rental status card.
+              if (/^rent$|taxi|rental|has_rent/i.test(k) && yes) isTaxi = true;
+              if (/^rent$|taxi|rental|has_rent/i.test(k) && no && isTaxi == null) isTaxi = false;
             }
             continue;
           }
@@ -2251,6 +2252,15 @@ export function normalizeCarstatVhrJsonPayloads(
               const row = ch as Record<string, unknown>;
               const d = dateOnly(row.date);
               const typ = str(row.type) ?? str(row.usage);
+              const usageHint = [
+                typ,
+                meaningfulKrField(row.usage),
+                meaningfulKrField(row.type),
+              ].filter(Boolean).join(" ");
+              // Korean registry ownership usage — rental/taxi → Taxi & Rental card.
+              if (/taxi|택시/i.test(usageHint) || /rent|rental|렌트|대여|렌터카/i.test(usageHint)) {
+                isTaxi = true;
+              }
               ownerHistory.push({
                 date: d,
                 condition: typ,
@@ -2849,7 +2859,10 @@ export function normalizeCarstatVhrJsonPayloads(
             const isFlood = id === "flood_history" || /flood/i.test(id) || /flood/i.test(label);
             const isTotalLoss = id === "total_loss_history" || /total_loss/i.test(id) || /total\s*loss/i.test(label);
             const isTheft = /theft|stolen/i.test(id) || /theft|stolen/i.test(label);
-            const isTaxiUse = /rental_use|taxi|has_rent_use/i.test(id) || /^(rental|taxi)\b/i.test(label);
+            const isTaxiUse =
+              /rental_use|taxi|has_rent_use|^rent$/i.test(id)
+              || /^(rental|taxi|rent)\b/i.test(label)
+              || /렌트|대여|택시|렌터카/.test(label);
 
             // Drive report status cards from explicit present/absent — never invent timeline noise.
             if (isFlood) {

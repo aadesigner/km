@@ -62,7 +62,7 @@ import { decodeLocalSeries } from "./local-trim";
  */
 const YEAR_UNVERIFIED_WMI = new Set([
   // Mercedes-Benz trucks / Sprinter plants — not the passenger Baumuster set
-  "1MB", "8BT", "8BU", "9DB", "W1H", "W1Y", "W2W", "W2Y", "WD0", "WD3", "WYB",
+  "1MB", "8BT", "8BU", "9DB", "W1H", "W1Y", "W2W", "W2Y", "WD0", "WD3", "WYB", "W1Z",
   // Volvo Group trucks (not Volvo Cars YV1/YV4)
   "1WA", "1WU", "3V4", "3X1", "4V1", "4V3", "4V4", "4V6", "4VA", "4VD", "4VG", "4VJ", "9BV",
   // Older Adam Opel WMIs — not the modern W0L/W0V layout
@@ -74,7 +74,7 @@ const YEAR_UNVERIFIED_WMI = new Set([
   "1HP", "1HS", "3HR", "3HS", "93M", "93S",
   "1XK", "2XK", "3NM", "3WK", "3WM", "3XK", "SFN",
   "1XP", "2XP", "3WP",
-  "2FU", "AFV", "KFB", "RSB",
+  "1FU", "1FV", "2FU", "AFV", "KFB", "RSB", "WDY",
   "2AZ", "7H4", "JH7", "JHA",
 ]);
 
@@ -272,11 +272,53 @@ function tightenChassisWindow(
  * Models whose first model year is known, but the VIN prefix has no chassis window.
  * Digit codes must not become 2001–2009 before the car existed.
  */
+/**
+ * Verified first model-year for dedicated modern WMIs / brands.
+ * Used only to reject the impossible older ISO letter twin — never prefer-recent.
+ */
+const WMI_YEAR_FLOOR: Record<string, number> = {
+  // Lucid Air deliveries MY2021+ (NHTSA 50E / 7UU / legacy 5LA)
+  "50E": 2021, "7UU": 2021, "5LA": 2021,
+  // Rivian customer R1 MY2022 encodings; plant codes from 2021
+  "7FC": 2021, "7PD": 2021,
+  // Polestar 1/2 era (LPS/YSM) and Polestar 3 MPV WMIs
+  LPS: 2020, YSM: 2020, YSR: 2024, "7SY": 2024,
+  // Genesis dedicated Korea WMIs (brand launch MY2017)
+  KMT: 2017, KMU: 2017,
+  // VinFast volume exports
+  RLL: 2022, RLN: 2022, "5VF": 2022,
+  // Karma Automotive (Revero / GS-6) — NHTSA 50G
+  "50G": 2017,
+  // Rolls-Royce Cullinan-era MPV WMI (NHTSA SLA)
+  SLA: 2019,
+  // Bugatti modern (Veyron+) / Bugatti Rimac — NHTSA GetWMIsForManufacturer
+  VF9: 2005, V39: 2022,
+  // Koenigsegg Automotive AB — NHTSA YT9
+  YT9: 2002,
+  // Cruise AV / BrightDrop EV vans (NHTSA DecodeWMI)
+  "5G2": 2020, "5G5": 2022,
+  // Fisker Ocean WMI
+  VCF: 2023,
+  // Xiaomi / Charleston Volvo already covered below + make floors
+  "7JR": 2019, LVY: 2016,
+};
+
 function knownModelYearFloor(vin: string, make: string | null, model: string | null): IsoYearWindow | null {
   const wmi = vin.toUpperCase().slice(0, 3);
+  // WMI-specific floors beat brand defaults (e.g. YSR Polestar 3 is 2024+, not 2020).
+  const wmiFloor = WMI_YEAR_FLOOR[wmi];
+  if (wmiFloor != null) return { from: wmiFloor, to: 2099 };
   if (make === "Xiaomi") return { from: 2024, to: 2099 };
-  if (wmi === "7JR") return { from: 2019, to: 2099 };
-  if (wmi === "LVY") return { from: 2016, to: 2099 };
+  if (make === "Lucid") return { from: 2021, to: 2099 };
+  if (make === "Rivian") return { from: 2021, to: 2099 };
+  if (make === "Polestar") return { from: 2020, to: 2099 };
+  if (make === "VinFast") return { from: 2022, to: 2099 };
+  if (make === "Karma") return { from: 2017, to: 2099 };
+  if (make === "Cruise") return { from: 2020, to: 2099 };
+  if (make === "BrightDrop") return { from: 2022, to: 2099 };
+  if (make === "Bugatti") return { from: 2005, to: 2099 };
+  if (make === "Koenigsegg") return { from: 2002, to: 2099 };
+  if (make === "Genesis" && (wmi === "KMT" || wmi === "KMU")) return { from: 2017, to: 2099 };
   if (model?.includes("GR Supra")) return { from: 2019, to: 2099 };
   return null;
 }
@@ -405,6 +447,13 @@ const WMI_ORIGIN_COUNTRY_PREFIXES: readonly { prefix: string; country: string }[
   { prefix: "YV4", country: "Sweden" },
   { prefix: "YV1", country: "Sweden" },
   { prefix: "YS2", country: "Sweden" },
+  { prefix: "YT9", country: "Sweden" }, // Koenigsegg — Y* is Sweden/Finland
+  { prefix: "SLA", country: "United Kingdom" }, // Rolls-Royce MPV WMI
+  { prefix: "V39", country: "Croatia" }, // Bugatti Rimac d.o.o. — V* is France/Spain
+  { prefix: "VF9", country: "France" }, // Bugatti Automobiles S.A.S.
+  { prefix: "ADM", country: "South Africa" }, // GM Hummer SA
+  { prefix: "LRE", country: "China" }, // Shanghai GM Cadillac
+  { prefix: "50G", country: "United States" }, // Karma Automotive
 ];
 
 function decodeCountryFromWmi(vin: string): string | null {
@@ -442,10 +491,30 @@ const WMI_MAP: Record<string, string> = {
   "1FA": "Ford", "1FB": "Ford", "1FC": "Ford", "1FD": "Ford", "1FM": "Ford",
   "1FT": "Ford",
   "1G1": "Chevrolet", "1G2": "Pontiac", "1G3": "Oldsmobile",
-  "1G4": "Buick", "1G6": "Cadillac", "1GC": "Chevrolet",
+  "1G4": "Buick", "1G6": "Cadillac", "1G7": "Pontiac", "1G8": "Saturn",
+  "1GC": "Chevrolet",
   "1GD": "GMC", "1GE": "Chevrolet", "1GK": "GMC", "1GT": "GMC",
-  "1GN": "Chevrolet",
+  "1GM": "Pontiac", "1GN": "Chevrolet",
   "1GY": "Cadillac",
+  // NHTSA DecodeWMI — single Make only (skip multi-make GM LLC rows)
+  "1FU": "Freightliner", "1FV": "Freightliner",
+  "2C2": "Pontiac", "2CG": "Pontiac", "2CT": "GMC",
+  "2G2": "Pontiac", "2G3": "Oldsmobile", "2G6": "Cadillac",
+  "2G7": "Pontiac", "2G8": "Chevrolet",
+  "2GC": "Chevrolet", "2GT": "GMC",
+  "3G1": "Chevrolet", "3G2": "Pontiac", "3G3": "Oldsmobile",
+  "3G4": "Buick", "3G5": "Buick", "3G7": "Pontiac",
+  "3GM": "Chevrolet", "3GS": "Saturn",
+  "4G1": "Chevrolet", "4G2": "Pontiac", "4G3": "Chevrolet", "4G5": "GMC",
+  "4NT": "Saturn", "4W1": "Chevrolet",
+  "5G3": "GMC", "5G8": "Holden", "5GA": "Buick", "5GD": "Daewoo",
+  "5GN": "Hummer", "5GR": "Hummer", "5GT": "Hummer", "5GZ": "Saturn",
+  "5S3": "Saab",
+  "6G2": "Pontiac", "6G3": "Chevrolet",
+  ADM: "Hummer",
+  JG2: "Pontiac",
+  KL1: "Chevrolet", KL2: "Pontiac",
+  LRE: "Cadillac", // Shanghai GM — NHTSA DecodeWMI Make CADILLAC
   "1HG": "Honda", "1HJ": "Honda",
   "19X": "Honda",
   "19V": "Acura", // NHTSA DecodeWMI / GetWMIsForManufacturer(honda)
@@ -578,11 +647,15 @@ const WMI_MAP: Record<string, string> = {
   "NM0": "Ford", // Ford Otosan Turkey truck (Transit) — NHTSA
   "MAJ": "Ford", // Ford India MPV — NHTSA
   "SCB": "Bentley", "SCC": "Lotus",
+  "SCA": "Rolls-Royce",
+  "SLA": "Rolls-Royce", // NHTSA DecodeWMI — Cullinan-era MPV
   "SDB": "Aston Martin",
+  "SCF": "Aston Martin",
   "SFD": "Alexander Dennis",
   "TRU": "Audi",
   // ── SWEDEN ────────────────────────────────────────────────────────────────
   "YV1": "Volvo", "YV4": "Volvo",
+  "YT9": "Koenigsegg", // NHTSA GetWMIsForManufacturer(Koenigsegg)
   "7JR": "Volvo", "7JD": "Volvo", "XLB": "Volvo", "PNV": "Volvo",
   "YS2": "Scania",
   // ── FRANCE ────────────────────────────────────────────────────────────────
@@ -661,8 +734,6 @@ const WMI_MAP: Record<string, string> = {
   "9BG": "GM Brazil", "93H": "Honda Brazil", "9BR": "Toyota",
   "8AJ": "Toyota", "AHT": "Toyota",
   // ── UK (continued) ────────────────────────────────────────────────────────
-  "SCA": "Rolls-Royce",
-  "SCF": "Aston Martin",
   "SBM": "McLaren",
   // SA9 is a shared UK small-volume WMI (Morgan, Noble, McLaren F1, …) — do not map to one make.
   // ── GERMANY (continued) ───────────────────────────────────────────────────
@@ -675,11 +746,19 @@ const WMI_MAP: Record<string, string> = {
   // ── ITALY (continued) ─────────────────────────────────────────────────────
   "ZAR": "Alfa Romeo",
   "ZDB": "Alfa Romeo",
-  // ── JAPAN – Lexus (override JT catch-all) ─────────────────────────────────
+  // ── JAPAN – Lexus / Toyota (override JT catch-all) ─────────────────────────
+  // NHTSA DecodeWMI: JT6/JT8 are Lexus (must beat 2-char "JT" → Toyota).
   "JTH": "Lexus",
   "JTJ": "Lexus",
+  "JT6": "Lexus",
+  "JT8": "Lexus",
   "JTE": "Toyota",
   "JTK": "Toyota",
+  "JT2": "Toyota",
+  "JT3": "Toyota",
+  "JT4": "Toyota",
+  "JT5": "Toyota",
+  "JTL": "Toyota",
   // ── JAPAN – Nissan / Infiniti (continued) ─────────────────────────────────
   "JN4": "Nissan",
   "JN6": "Nissan",
@@ -702,6 +781,12 @@ const WMI_MAP: Record<string, string> = {
   "VCF": "Fisker",
   // Scout Motors — NHTSA MID manufacturer 22938 WMI 7WA (make-only until volume VDS verified)
   "7WA": "Scout",
+  // Karma / Bugatti / Cruise / BrightDrop — NHTSA DecodeWMI (single Make only)
+  "50G": "Karma",
+  "VF9": "Bugatti", // Bugatti Automobiles S.A.S. (GetWMIsForManufacturer)
+  "V39": "Bugatti", // Bugatti Rimac d.o.o. (GetWMIsForManufacturer)
+  "5G2": "Cruise",
+  "5G5": "BrightDrop",
   // ── CZECH REPUBLIC (Škoda) ────────────────────────────────────────────────
   "TMB": "Škoda", "TM8": "Škoda", "TMP": "Škoda", "TMS": "Škoda",
   "TNL": "Škoda", "XW8": "Škoda", "XWW": "Škoda", "Y6U": "Škoda",
@@ -728,6 +813,7 @@ const WMI_MAP: Record<string, string> = {
   "KMJ": "Hyundai Commercial",
   // ── Additional Mercedes-Benz WMIs ────────────────────────────────────────
   "WDH": "Mercedes-Benz",
+  "W1Z": "Mercedes-Benz", // NHTSA DecodeWMI bus — make only; year unverified
   // NHTSA GetWMIsForManufacturer — unambiguous manufacturer name only.
   // No model. Year stays null unless this OEM already uses ISO position 10
   // (see YEAR_UNVERIFIED_WMI). Shared plants (Chrysler Mexico, DaimlerChrysler
@@ -2050,6 +2136,8 @@ const ELECTRIC_ONLY_WMI = new Set([
   "YSR", "7SY",          // Polestar 3 MPV WMIs (BEV)
   "LNB", "HXM",          // Xiaomi SU7
   "L6T",                 // Zeekr
+  "5G2",                 // Cruise AV (BEV)
+  "5G5",                 // BrightDrop EV vans
 ]);
 
 // ── AWD-standard WMIs (Subaru symmetrical AWD ships on almost every model) ────

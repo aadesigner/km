@@ -1237,8 +1237,8 @@
   "report_salvage_flag": "Salvage / Write-off flagged",
   "report_clean_flag": "Clean title",
   "report_not_stolen": "Not reported stolen",
-  "report_not_taxi": "Not used as a taxi",
-  "taxi_flagged": "Used as a taxi",
+  "report_not_taxi": "No taxi or rental use",
+  "taxi_flagged": "Taxi or rental use recorded",
   "report_not_flooded": "No flood record found",
   "report_not_flooded_header": "No flood record found",
   "flood_flagged": "Flood damage recorded",
@@ -1247,7 +1247,7 @@
   "report_flood_count": "{count} flood record(s)",
   "report_flood_body": "Korean insurance records list flood (water) damage for this vehicle.",
   "report_flood_body_generic": "Records list flood (water) damage for this vehicle.",
-  "report_taxi": "Taxi use",
+  "report_taxi": "Taxi & Rental",
   "report_stolen_flag": "Reported stolen",
   "report_accidents_recorded": "accidents recorded",
   "accident_no_desc": "No description for this accident",
@@ -2064,5 +2064,8 @@
   "provider_leakage_recorded": "Leakage recorded",
   "provider_statutory_inspection": "Statutory inspection",
   "provider_color_electric_silver": "Electric Silver",
-  "provider_mileage_source_sale_listing": "Sale listing"
+  "provider_mileage_source_sale_listing": "Sale listing",
+  "provider_vehicle_inspection": "Vehicle inspection",
+  "registry_field_first_registration_date": "First registration date",
+  "provider_issue": "Issue"
 }

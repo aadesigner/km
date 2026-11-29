@@ -128,13 +128,13 @@ const USA: Case[] = [
     year: null,
     modelExcludes: ["Maxima"],
   },
-  // Genesis sedan — KMTF = G70 (not SUV KMTG)
+  // Genesis sedan — KMTF = G70 (not SUV KMTG). KMT/KMU floor MY2017 → letter N = 2022.
   {
     vin: pad("KMTF34LA0", "N"),
     label: "Genesis G70 KMTF",
     make: "Genesis",
     modelContains: "G70",
-    year: null,
+    year: 2022,
     modelExcludes: ["GV80", "GV70"],
   },
   {
@@ -142,7 +142,7 @@ const USA: Case[] = [
     label: "Genesis GV80 KMUH",
     make: "Genesis",
     modelContains: "GV80",
-    year: null,
+    year: 2022,
     modelExcludes: ["G70"],
   },
 ];

@@ -1231,8 +1231,8 @@
   "report_salvage_flag": "مُبلَّغ عن إتلاف / شطب",
   "report_clean_flag": "وثيقة نظيفة",
   "report_not_stolen": "لم يُبلَّغ عن سرقتها",
-  "report_not_taxi": "لم تُستخدم كسيارة أجرة",
-  "taxi_flagged": "استُخدمت كسيارة أجرة",
+  "report_not_taxi": "لا استخدام كتاكسي أو تأجير",
+  "taxi_flagged": "سُجّل استخدام كتاكسي أو تأجير",
   "report_not_flooded": "لم يُعثر على سجل فيضانات",
   "report_not_flooded_header": "لا يوجد سجل فيضان",
   "flood_flagged": "تم تسجيل أضرار فيضانات",
@@ -1241,7 +1241,7 @@
   "report_flood_count": "{count} سجل/سجلات فيضان",
   "report_flood_body": "تُظهر سجلات التأمين الكورية أضرارًا ناتجة عن المياه / الفيضانات لهذه المركبة.",
   "report_flood_body_generic": "تُظهر السجلات أضرارًا ناتجة عن المياه / الفيضانات لهذه المركبة.",
-  "report_taxi": "استخدام كسيارة أجرة",
+  "report_taxi": "تاكسي وتأجير",
   "report_stolen_flag": "مُبلَّغ عن سرقة",
   "report_accidents_recorded": "حوادث مسجّلة",
   "accident_no_desc": "لا يوجد وصف لهذا الحادث",
@@ -2058,5 +2058,8 @@
   "provider_leakage_recorded": "تسرب مسجل",
   "provider_statutory_inspection": "فحص نظامي",
   "provider_color_electric_silver": "Electric Silver",
-  "provider_mileage_source_sale_listing": "إعلان بيع"
+  "provider_mileage_source_sale_listing": "إعلان بيع",
+  "provider_vehicle_inspection": "فحص المركبة",
+  "registry_field_first_registration_date": "تاريخ التسجيل الأول",
+  "provider_issue": "مشكلة"
 }

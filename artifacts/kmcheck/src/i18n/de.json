@@ -1231,8 +1231,8 @@
   "report_salvage_flag": "Salvage / Totalschaden markiert",
   "report_clean_flag": "Sauberer Titel",
   "report_not_stolen": "Nicht als gestohlen gemeldet",
-  "report_not_taxi": "Nicht als Taxi genutzt",
-  "taxi_flagged": "Als Taxi genutzt",
+  "report_not_taxi": "Keine Taxi- oder Mietwagennutzung",
+  "taxi_flagged": "Taxi- oder Mietwagennutzung erfasst",
   "report_not_flooded": "Kein Überschwemmungsnachweis gefunden",
   "report_not_flooded_header": "Kein Hochwassereintrag gefunden",
   "flood_flagged": "Überschwemmungsschäden erfasst",
@@ -1241,7 +1241,7 @@
   "report_flood_count": "{count} Überschwemmungseintrag/einträge",
   "report_flood_body": "Koreanische Versicherungsunterlagen weisen Wasserschäden / Überschwemmung für dieses Fahrzeug aus.",
   "report_flood_body_generic": "Die Unterlagen weisen Wasserschäden / Überschwemmung für dieses Fahrzeug aus.",
-  "report_taxi": "Taxinutzung",
+  "report_taxi": "Taxi & Mietwagen",
   "report_stolen_flag": "Als gestohlen gemeldet",
   "report_accidents_recorded": "Unfälle erfasst",
   "accident_no_desc": "Keine Beschreibung für diesen Unfall",
@@ -2058,5 +2058,8 @@
   "provider_leakage_recorded": "Leckage erfasst",
   "provider_statutory_inspection": "Gesetzliche Inspektion",
   "provider_color_electric_silver": "Electric Silver",
-  "provider_mileage_source_sale_listing": "Verkaufsanzeige"
+  "provider_mileage_source_sale_listing": "Verkaufsanzeige",
+  "provider_vehicle_inspection": "Fahrzeugprüfung",
+  "registry_field_first_registration_date": "Datum der Erstzulassung",
+  "provider_issue": "Mangel"
 }

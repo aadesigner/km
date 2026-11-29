@@ -19,7 +19,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useLightMotion } from "@/hooks/use-light-motion";
 import { translateClientError, translateCouponError } from "@/lib/translate-client-error";
 import { useQueryRecovery } from "@/hooks/use-query-recovery";
-import { CHECKOUT_QUERY_OPTIONS, spreadQueryExtras } from "@/lib/query-options";
+import { CHECKOUT_QUERY_OPTIONS, VIN_PEEK_QUERY_OPTIONS, spreadQueryExtras } from "@/lib/query-options";
 import { isPublicPaymentSettingsHydrated } from "@/lib/public-settings";
 import { refreshClientAreaAfterUnlock } from "@/lib/client-area-queries";
 import { invalidateVinReportCaches } from "@/lib/vin-report-cache";
@@ -281,7 +281,7 @@ export default function Checkout({ params }: Props) {
     },
     enabled: vinIsValid && !!isSignedIn,
     retry: false,
-    ...spreadQueryExtras<VinPeek>(CHECKOUT_QUERY_OPTIONS),
+    ...spreadQueryExtras<VinPeek>(VIN_PEEK_QUERY_OPTIONS),
   });
 
   const peekForVin = peekMatchesVin(peek, normalizedVin) ? peek : undefined;

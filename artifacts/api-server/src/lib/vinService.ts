@@ -1548,24 +1548,24 @@ async function probeExternalVinAvailabilityUncached(normalized: string): Promise
   ]);
   const provider = providerRows[0];
 
-  // Await every free check together, then pick by preference. Wall clock ≈ slowest
-  // provider (not GetCar/local hang + VHR). Probe timeouts stay short so an 8s
-  // GetCar/local stall cannot keep checkout peek spinning.
-  const [gcaResult, localResult, vhrResult, usaResult] = await Promise.all([
-    getCarCfg
-      ? checkGetCarApiExists(normalized, { phase: "probe" })
-      : Promise.resolve(null),
-    carstatLocalEnabled && provider?.apiKey?.trim()
-      ? checkLocalExists(normalized, provider.baseUrl, provider.apiKey, { phase: "probe" })
-      : Promise.resolve(null),
-    vhrCfg
-      ? checkCarstatVhrAvailability(normalized, { phase: "probe" })
-      : Promise.resolve(null),
-    usaCfg
-      ? checkCarstatUsaRecords(normalized, { phase: "probe" })
-      : Promise.resolve(null),
-  ]);
+  // Start every free check together, then await in preference order so a fast
+  // preferred hit (e.g. GetCar exists in 200ms) does not wait on a slow USA/VHR
+  // sibling still in flight. Background promises keep running for cache warmth.
+  const gcaP = getCarCfg
+    ? checkGetCarApiExists(normalized, { phase: "probe" })
+    : Promise.resolve(null);
+  const localP = carstatLocalEnabled && provider?.apiKey?.trim()
+    ? checkLocalExists(normalized, provider.baseUrl, provider.apiKey, { phase: "probe" })
+    : Promise.resolve(null);
+  const vhrP = vhrCfg
+    ? checkCarstatVhrAvailability(normalized, { phase: "probe" })
+    : Promise.resolve(null);
+  const usaP = usaCfg
+    ? checkCarstatUsaRecords(normalized, { phase: "probe" })
+    : Promise.resolve(null);
+  void Promise.allSettled([gcaP, localP, vhrP, usaP]);
 
+  const gcaResult = await gcaP;
   if (gcaResult?.status === "exists") {
     logger.info({ msg: "external_probe_done", vin: normalized, source: "getcarapi", elapsedMs: Date.now() - started });
     return { status: "exists", source: "getcarapi" };
@@ -1580,6 +1580,7 @@ async function probeExternalVinAvailabilityUncached(normalized: string): Promise
     }
   }
 
+  const localResult = await localP;
   if (localResult?.status === "exists") {
     logger.info({ msg: "external_probe_done", vin: normalized, source: "carstat", elapsedMs: Date.now() - started });
     return { status: "exists", source: "carstat" };
@@ -1596,6 +1597,7 @@ async function probeExternalVinAvailabilityUncached(normalized: string): Promise
     carstatMissed = true;
   }
 
+  const vhrResult = await vhrP;
   if (vhrResult?.status === "exists") {
     logger.info({ msg: "external_probe_done", vin: normalized, source: "carstat_vhr", elapsedMs: Date.now() - started });
     return { status: "exists", source: "carstat_vhr" };
@@ -1610,6 +1612,7 @@ async function probeExternalVinAvailabilityUncached(normalized: string): Promise
     }
   }
 
+  const usaResult = await usaP;
   if (usaResult?.status === "exists") {
     logger.info({
       msg: "external_probe_done",

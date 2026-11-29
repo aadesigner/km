@@ -1231,8 +1231,8 @@
   "report_salvage_flag": "Тотал / списан",
   "report_clean_flag": "Чистый статус",
   "report_not_stolen": "Не числится украденным",
-  "report_not_taxi": "Не использовался как такси",
-  "taxi_flagged": "Использовался как такси",
+  "report_not_taxi": "Не использовался как такси или аренда",
+  "taxi_flagged": "Зафиксировано использование как такси или аренда",
   "report_not_flooded": "Записей о затоплении не найдено",
   "report_not_flooded_header": "Записей о затоплении не найдено",
   "flood_flagged": "Зафиксированы повреждения от затопления",
@@ -1241,7 +1241,7 @@
   "report_flood_count": "{count} запись(ей) о затоплении",
   "report_flood_body": "Корейские страховые записи указывают на повреждения от воды / затопления для этого автомобиля.",
   "report_flood_body_generic": "Записи указывают на повреждения от воды / затопления для этого автомобиля.",
-  "report_taxi": "Использование как такси",
+  "report_taxi": "Такси и аренда",
   "report_stolen_flag": "Числится в угоне",
   "report_accidents_recorded": "ДТП зафиксировано",
   "accident_no_desc": "Описание отсутствует",
@@ -2058,5 +2058,8 @@
   "provider_leakage_recorded": "Зафиксирована утечка",
   "provider_statutory_inspection": "Обязательный осмотр",
   "provider_color_electric_silver": "Electric Silver",
-  "provider_mileage_source_sale_listing": "Объявление о продаже"
+  "provider_mileage_source_sale_listing": "Объявление о продаже",
+  "provider_vehicle_inspection": "Осмотр транспортного средства",
+  "registry_field_first_registration_date": "Дата первой регистрации",
+  "provider_issue": "Проблема"
 }

@@ -100,6 +100,7 @@ import { shouldShowMarketDataSection, VinMarketDataSection } from "@/components/
 import { InsuranceClaimsSection } from "@/components/insurance-claims-section";
 import { FloodDamageSection } from "@/components/flood-damage-section";
 import { TaxiUseSection } from "@/components/taxi-use-section";
+import { hasTaxiOrRentalUse } from "@/lib/taxi-rental-use";
 import { useReportKrwPerUsd } from "@/hooks/use-report-krw-per-usd";
 import { useDisplayPrice } from "@/hooks/use-display-price";
 import { RegistryHistorySection } from "@/components/registry-history-section";
@@ -939,6 +940,8 @@ export default function VinPublic({ params }: Props) {
   const fmtCountry = (value?: string | null) =>
     value ? formatCountryName(value, language, countryLabels) : null;
 
+  const taxiOrRentalUse = hasTaxiOrRentalUse(data.taxi, vehicleExtras);
+
   const heroSummary = buildVinHeroSummaryItems({
     t,
     locked: !data.isUnlocked,
@@ -948,7 +951,7 @@ export default function VinPublic({ params }: Props) {
     isSalvage: data.salvage,
     hasTheftData: data.stolen != null,
     isStolen: data.stolen,
-    isTaxi: data.taxi === true,
+    isTaxi: taxiOrRentalUse,
   });
 
   const lockedHint = t("vin_public_locked_hint");
@@ -1070,7 +1073,7 @@ export default function VinPublic({ params }: Props) {
             ownerCount={data.ownerCount}
             isSalvage={data.salvage}
             isStolen={data.stolen}
-            isTaxi={data.taxi === true}
+            isTaxi={taxiOrRentalUse}
             isFlooded={data.flooded}
             hasFloodData={data.flooded != null || isKoreanCountry(data.country) || isGetCarApi}
             hasSalvageData={data.salvage != null}
@@ -1457,11 +1460,11 @@ export default function VinPublic({ params }: Props) {
               />
             )}
 
-            {/* Taxi use — below accidents, above safety */}
+            {/* Taxi & rental use — below accidents, above safety */}
             {data.isUnlocked && (
             <ReportReveal delay={0.16} y={12}>
               <TaxiUseSection
-                isTaxi={data.taxi === true}
+                isTaxi={taxiOrRentalUse}
                 t={t}
                 variant="public"
               />

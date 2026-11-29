@@ -961,7 +961,7 @@
   "vin_public_preview_unlock_hint": "განბლოკეთ სრული ანგარიში თარიღების, ღირებულებებისა და ყველა დეტალისთვის.",
   "safety_status": "უსაფრთხოების სტატუსი",
   "all_clear": "ყველაფერი ნათელია",
-  "issue_found": "საკითხი ნაპოვნია",
+  "issue_found": "პრობლემა აღმოჩნდა",
   "title_status": "ტიტულის სტატუსი",
   "photos_count_suffix": "ფოტოები",
   "share_report_title": "ავტომობილის ისტორიის ანგარიში",
@@ -1232,8 +1232,8 @@
   "report_salvage_flag": "სალვაჟი / ჩამოწერა მონიშნულია",
   "report_clean_flag": "სუფთა ტიტული",
   "report_not_stolen": "მოპარული არ არის",
-  "report_not_taxi": "ტაქსად არ გამოყენებულა",
-  "taxi_flagged": "გამოყენებულია ტაქსად",
+  "report_not_taxi": "ტაქსად ან იჯარით არ გამოყენებულა",
+  "taxi_flagged": "დაფიქსირდა ტაქსი ან იჯარა",
   "report_not_flooded": "წყალდიდობის ჩანაწერი არ მოიძებნა",
   "report_not_flooded_header": "წყალდიდობის ჩანაწერი არ მოიძებნა",
   "flood_flagged": "დაფიქსირდა წყალდიდობის დაზიანება",
@@ -1242,7 +1242,7 @@
   "report_flood_count": "{count} წყალდიდობის ჩანაწერი",
   "report_flood_body": "კორეული სადაზღვევო ჩანაწერები მიუთითებს წყლის / წყალდიდობის დაზიანებაზე ამ მანქანისთვის.",
   "report_flood_body_generic": "ჩანაწერები მიუთითებს წყლის / წყალდიდობის დაზიანებაზე ამ მანქანისთვის.",
-  "report_taxi": "ტაქსის გამოყენება",
+  "report_taxi": "ტაქსი და იჯარა",
   "report_stolen_flag": "მოპარული იყო",
   "report_accidents_recorded": "დაფიქსირებული ავარიები",
   "accident_no_desc": "ამ შემთხვევის აღწერა არ არის",
@@ -2059,5 +2059,8 @@
   "provider_leakage_recorded": "დაფიქსირებული გაჟონვა",
   "provider_statutory_inspection": "სავალდებულო შემოწმება",
   "provider_color_electric_silver": "Electric Silver",
-  "provider_mileage_source_sale_listing": "გაყიდვის განცხადება"
+  "provider_mileage_source_sale_listing": "გაყიდვის განცხადება",
+  "provider_vehicle_inspection": "ავტომობილის შემოწმება",
+  "registry_field_first_registration_date": "პირველი რეგისტრაციის თარიღი",
+  "provider_issue": "პრობლემა"
 }

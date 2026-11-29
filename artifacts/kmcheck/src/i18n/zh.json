@@ -1231,8 +1231,8 @@
   "report_salvage_flag": "已标记报废 / 全损",
   "report_clean_flag": "正常产权",
   "report_not_stolen": "未报失窃",
-  "report_not_taxi": "未曾用作出租车",
-  "taxi_flagged": "曾用作出租车",
+  "report_not_taxi": "未曾用作出租车或租赁",
+  "taxi_flagged": "曾用作出租车或租赁",
   "report_not_flooded": "未发现水浸记录",
   "report_not_flooded_header": "未发现水浸记录",
   "flood_flagged": "已记录水浸损坏",
@@ -1241,7 +1241,7 @@
   "report_flood_count": "{count} 条水浸记录",
   "report_flood_body": "韩国保险记录显示该车辆存在水浸 / 进水损坏。",
   "report_flood_body_generic": "记录显示该车辆存在水浸 / 进水损坏。",
-  "report_taxi": "出租车用途",
+  "report_taxi": "出租车与租赁",
   "report_stolen_flag": "已报失窃",
   "report_accidents_recorded": "起事故已记录",
   "accident_no_desc": "此事故无描述",
@@ -2058,5 +2058,8 @@
   "provider_leakage_recorded": "记录有渗漏",
   "provider_statutory_inspection": "法定检验",
   "provider_color_electric_silver": "Electric Silver",
-  "provider_mileage_source_sale_listing": "在售车源"
+  "provider_mileage_source_sale_listing": "在售车源",
+  "provider_vehicle_inspection": "车辆检验",
+  "registry_field_first_registration_date": "首次登记日期",
+  "provider_issue": "异常"
 }

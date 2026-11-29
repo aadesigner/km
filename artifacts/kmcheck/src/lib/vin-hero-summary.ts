@@ -12,7 +12,7 @@ type BuildOpts = {
   isTaxi?: boolean | null;
 };
 
-/** Salvage/theft chips only when the provider returned data; taxi is always shown (admin-set). */
+/** Salvage/theft chips only when the provider returned data; taxi/rental is always shown. */
 export function buildVinHeroSummaryItems(opts: BuildOpts): VinHeroSummaryItem[] {
   const { t, locked } = opts;
 

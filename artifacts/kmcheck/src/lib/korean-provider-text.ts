@@ -399,6 +399,13 @@ const PHRASE_KEYS: Record<string, string> = {
   "simple repair": "provider_simple_repair_history",
   "first registration": "registry_field_first_registration",
   "initial registration": "registry_field_first_registration",
+  "first registration date": "registry_field_first_registration_date",
+  "initial registration date": "registry_field_first_registration_date",
+  "vehicle inspection": "provider_vehicle_inspection",
+  "car inspection": "provider_vehicle_inspection",
+  "automobile inspection": "provider_vehicle_inspection",
+  issue: "provider_issue",
+  "issue found": "issue_found",
   // VHR usage / history coverage titles
   rent: "provider_usage_rent",
   rental: "provider_usage_rental",
@@ -516,12 +523,19 @@ const PHRASE_PATTERNS: Array<{ pattern: RegExp; key: string }> = [
   { pattern: /\binsurance accident\b/gi, key: "provider_insurance_accident" },
   { pattern: /\bsimple repair history\b/gi, key: "provider_simple_repair_history" },
   { pattern: /\baccident history\b/gi, key: "accident_history" },
+  { pattern: /\binitial registration date\b/gi, key: "registry_field_first_registration_date" },
+  { pattern: /\bfirst registration date\b/gi, key: "registry_field_first_registration_date" },
   { pattern: /\binitial registration\b/gi, key: "registry_field_first_registration" },
   { pattern: /\bfirst registration\b/gi, key: "registry_field_first_registration" },
   { pattern: /\bnew car delivery\b/gi, key: "registry_type_new_car_delivery" },
   { pattern: /\bnew car shipment\b/gi, key: "registry_type_new_car_delivery" },
+  { pattern: /\bvehicle inspection\b/gi, key: "provider_vehicle_inspection" },
   { pattern: /\bcar inspection completed\b/gi, key: "registry_type_inspection" },
   { pattern: /\bautomobile inspection completed\b/gi, key: "registry_type_inspection" },
+  { pattern: /\bcar inspection\b/gi, key: "provider_vehicle_inspection" },
+  { pattern: /\bautomobile inspection\b/gi, key: "provider_vehicle_inspection" },
+  { pattern: /\bissue\s+found\b/gi, key: "issue_found" },
+  { pattern: /\bissue\b/gi, key: "provider_issue" },
   { pattern: /\binsurance processing after damage(?:\s+to\s+my\s+(?:car|vehicle))?/gi, key: "provider_processing_insurance_damage" },
   { pattern: /\binsurance processing\b/gi, key: "provider_processing_insurance" },
   { pattern: /\bcomprehensive examination\b/gi, key: "provider_inspection_comprehensive_exam" },
@@ -1062,16 +1076,29 @@ function formatChartMonthYear(language: Language, year: number, month: number): 
   return `${pad2(month + 1)}/${String(year).slice(-2)}`;
 }
 
+/** Expand snake_case API keys and fix common provider typos before phrase lookup. */
+function expandProviderLabel(text: string): string {
+  let out = text.trim();
+  if (/^[a-z0-9_+]+$/i.test(out) && /[_+]/.test(out)) {
+    out = out.replace(/_/g, " ").replace(/\+/g, " + ");
+  }
+  // Underscore is a word char — plain replace, not \b.
+  return out.replace(/passanger/gi, "passenger");
+}
+
 export function translateKoreanProviderPhrase(
   t: (key: string) => string,
   text: string | null | undefined,
 ): string | null {
   if (!text) return null;
   const trimmed = text.trim();
-  const exact = PHRASE_KEYS[normalizePhrase(trimmed)];
-  if (exact) {
-    const translated = tr(t, exact);
-    if (translated) return translated;
+  const candidates = [trimmed, expandProviderLabel(trimmed)];
+  for (const candidate of candidates) {
+    const exact = PHRASE_KEYS[normalizePhrase(candidate)];
+    if (exact) {
+      const translated = tr(t, exact);
+      if (translated) return translated;
+    }
   }
   return trimmed;
 }
@@ -1084,12 +1111,15 @@ export function translateKoreanProviderText(
   const exact = translateKoreanProviderPhrase(t, text);
   if (exact && normalizePhrase(exact) !== normalizePhrase(text)) return exact;
 
-  const bodyOrRepair = translateBodyRepairExtrasText(t, text);
+  const expanded = expandProviderLabel(text);
+  const bodyOrRepair =
+    translateBodyRepairExtrasText(t, text)
+    ?? (expanded !== text.trim() ? translateBodyRepairExtrasText(t, expanded) : null);
   if (bodyOrRepair && normalizePhrase(bodyOrRepair) !== normalizePhrase(text)) {
     return bodyOrRepair;
   }
 
-  let result = text;
+  let result = expanded !== text.trim() ? expanded : text;
   if (/[\uAC00-\uD7A3]/.test(result)) {
     const sortedHangul = [...HANGUL_DISPLAY_MAP].sort((a, b) => b[0].length - a[0].length);
     for (const [ko, en] of sortedHangul) {

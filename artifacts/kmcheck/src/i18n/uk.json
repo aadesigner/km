@@ -1231,8 +1231,8 @@
   "report_salvage_flag": "Тотал / списано",
   "report_clean_flag": "Чистий статус",
   "report_not_stolen": "Не повідомлено про викрадення",
-  "report_not_taxi": "Не використовувався як таксі",
-  "taxi_flagged": "Використовувався як таксі",
+  "report_not_taxi": "Не використовувався як таксі або оренда",
+  "taxi_flagged": "Зафіксовано використання як таксі або оренда",
   "report_not_flooded": "Записів про затоплення не знайдено",
   "report_not_flooded_header": "Записів про затоплення не знайдено",
   "flood_flagged": "Зафіксовано пошкодження від затоплення",
@@ -1241,7 +1241,7 @@
   "report_flood_count": "{count} запис(ів) про затоплення",
   "report_flood_body": "Корейські страхові записи вказують на пошкодження від води / затоплення для цього автомобіля.",
   "report_flood_body_generic": "Записи вказують на пошкодження від води / затоплення для цього автомобіля.",
-  "report_taxi": "Використання як таксі",
+  "report_taxi": "Таксі та оренда",
   "report_stolen_flag": "Числиться в угоні",
   "report_accidents_recorded": "ДТП зафіксовано",
   "accident_no_desc": "Опис відсутній",
@@ -2058,5 +2058,8 @@
   "provider_leakage_recorded": "Зафіксовано витік",
   "provider_statutory_inspection": "Обов’язковий огляд",
   "provider_color_electric_silver": "Electric Silver",
-  "provider_mileage_source_sale_listing": "Оголошення про продаж"
+  "provider_mileage_source_sale_listing": "Оголошення про продаж",
+  "provider_vehicle_inspection": "Огляд транспортного засобу",
+  "registry_field_first_registration_date": "Дата першої реєстрації",
+  "provider_issue": "Проблема"
 }

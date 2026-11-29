@@ -689,6 +689,10 @@ export function formatMileageHistorySource(
   if (/^(first|initial)\s+registration$/i.test(raw) || /^first_registration$/i.test(raw)) {
     return t("registry_field_first_registration");
   }
+  if (/^(vehicle|car|automobile)\s+inspection$/i.test(raw)) {
+    const label = t("provider_vehicle_inspection");
+    if (label !== "provider_vehicle_inspection") return label;
+  }
   if (/^inspection$/i.test(raw) || /^korean\s*inspection$/i.test(raw)) {
     const label = t("provider_inspection");
     if (label !== "provider_inspection") return label;

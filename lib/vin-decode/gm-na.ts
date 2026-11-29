@@ -12,11 +12,12 @@ import { compilePrefixRules, matchLongestPrefix, type PrefixRule } from "./prefi
 
 const CHEVY_TRUCK_WMI = new Set(["1GC", "2GC", "3GC"]);
 const GMC_TRUCK_WMI = new Set(["1GT", "2GT", "3GT"]);
-const CHEVY_MPV_WMI = new Set(["1GN", "2GN", "3GN"]);
-const GMC_MPV_WMI = new Set(["1GK", "2GK", "3GK"]);
-const CHEVY_CAR_WMI = new Set(["1G1", "2G1", "3G1"]);
+const CHEVY_MPV_WMI = new Set(["1GN", "2GN", "3GN", "2G8", "3GM", "4W1"]);
+const GMC_MPV_WMI = new Set(["1GK", "2GK", "3GK", "2CT", "5G3"]);
+const CHEVY_CAR_WMI = new Set(["1G1", "2G1", "3G1", "4G1", "4G3", "6G3", "KL1"]);
 const CADILLAC_MPV_WMI = new Set(["1GY", "3GY"]);
-const CHEVY_KR_WMI = new Set(["KL7", "KL8", "KL4"]);
+const CADILLAC_CAR_WMI = new Set(["1G6", "2G6", "LRE"]);
+const CHEVY_KR_WMI = new Set(["KL7", "KL8", "KL4", "KL1"]);
 
 /** MID Book 52 — Colorado chassis (pos. 5–6) under Chevy truck WMI. */
 const COLORADO_CHASSIS = new Set([
@@ -215,6 +216,7 @@ export function isGmNaVin(vin: string): boolean {
     GMC_MPV_WMI.has(wmi) ||
     CHEVY_CAR_WMI.has(wmi) ||
     CADILLAC_MPV_WMI.has(wmi) ||
+    CADILLAC_CAR_WMI.has(wmi) ||
     CHEVY_KR_WMI.has(wmi)
   );
 }

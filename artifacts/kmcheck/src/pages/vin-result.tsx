@@ -103,6 +103,7 @@ import { shouldShowMarketDataSection, VinMarketDataSection } from "@/components/
 import { InsuranceClaimsSection } from "@/components/insurance-claims-section";
 import { FloodDamageSection } from "@/components/flood-damage-section";
 import { TaxiUseSection } from "@/components/taxi-use-section";
+import { hasTaxiOrRentalUse } from "@/lib/taxi-rental-use";
 import { useReportKrwPerUsd } from "@/hooks/use-report-krw-per-usd";
 import { RegistryHistorySection } from "@/components/registry-history-section";
 import { ServiceHistorySection } from "@/components/service-history-section";
@@ -973,6 +974,8 @@ export default function VinResult({ params }: Props) {
   const fmtCountry = (value?: string | null) =>
     value ? formatCountryName(value, language, countryLabels) : null;
 
+  const taxiOrRentalUse = hasTaxiOrRentalUse(data?.isTaxi, vehicleExtras);
+
   const heroSummary = buildVinHeroSummaryItems({
     t,
     odometer,
@@ -981,7 +984,7 @@ export default function VinResult({ params }: Props) {
     isSalvage: data?.isSalvage,
     hasTheftData,
     isStolen: data?.isStolen,
-    isTaxi: data?.isTaxi === true,
+    isTaxi: taxiOrRentalUse,
   });
 
   const displayScoreData = isPendingManual ? null : scoreData;
@@ -1075,7 +1078,7 @@ export default function VinResult({ params }: Props) {
         ownerCount={data?.ownerCount}
         isSalvage={data?.isSalvage}
         isStolen={data?.isStolen}
-        isTaxi={data?.isTaxi === true}
+        isTaxi={taxiOrRentalUse}
         isFlooded={data?.isFlooded}
         hasFloodData={data?.isFlooded != null || isKoreanCountry(data?.country)}
         hasSalvageData={hasSalvageData}
@@ -1471,11 +1474,11 @@ export default function VinResult({ params }: Props) {
           />
         )}
 
-        {/* Taxi use — below accidents, above safety */}
+        {/* Taxi & rental use — below accidents, above safety */}
         {!isPendingManual && (
         <ReportReveal delay={0.15} y={16}>
           <TaxiUseSection
-            isTaxi={data?.isTaxi === true}
+            isTaxi={taxiOrRentalUse}
             t={t}
             variant="report"
           />
