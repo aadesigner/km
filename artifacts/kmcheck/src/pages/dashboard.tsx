@@ -995,7 +995,7 @@ export default function Dashboard() {
                   <motion.div
                     initial={{ opacity: 0, scale: 0.97 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    className="rounded-2xl border-2 border-dashed border-border bg-muted/20 py-14 px-6 text-center space-y-6"
+                    className="rounded-2xl border-2 border-dashed border-border bg-muted/20 py-14 px-6 text-center"
                   >
                     <div className="max-w-sm mx-auto space-y-4">
                       <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto">
@@ -1011,32 +1011,6 @@ export default function Dashboard() {
                           {t("run_first_check")}
                         </Link>
                       </Button>
-                    </div>
-
-                    {/* Sample report preview */}
-                    <div className="max-w-xs mx-auto text-left">
-                      <p className="text-xs text-muted-foreground text-center mb-3">{t("sample_report_preview_label")}</p>
-                      <div className="rounded-xl border bg-background shadow-sm overflow-hidden opacity-60">
-                        <div className="bg-primary/80 px-4 py-2.5">
-                          <p className="text-primary-foreground text-xs font-mono opacity-70">VIN: 1HGBH41JXMN109186</p>
-                          <p className="text-primary-foreground font-bold text-sm">Honda Civic 2021</p>
-                        </div>
-                        <div className="p-3 space-y-2">
-                          {[
-                            { dot: "bg-green-500", label: t("dashboard_mileage_label"), val: t("dashboard_mileage_val") },
-                            { dot: "bg-green-500", label: t("dashboard_salvage_label"), val: t("dashboard_salvage_val") },
-                            { dot: "bg-green-500", label: t("dashboard_stolen_label"),  val: t("dashboard_stolen_val") },
-                          ].map(({ dot, label, val }) => (
-                            <div key={label} className="flex items-center justify-between">
-                              <div className="flex items-center gap-2">
-                                <div className={`h-2 w-2 rounded-full ${dot}`} />
-                                <span className="text-xs text-muted-foreground">{label}</span>
-                              </div>
-                              <span className="text-xs font-medium">{val}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
                     </div>
                   </motion.div>
                 ) : (
