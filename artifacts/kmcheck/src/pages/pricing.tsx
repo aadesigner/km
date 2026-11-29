@@ -337,7 +337,7 @@ export default function Pricing() {
                 </div>
               </div>
 
-              <div className="px-3 sm:px-6 py-5 sm:py-6 flex-1 flex flex-col gap-5">
+              <div className="px-4 sm:px-7 py-5 sm:py-6 flex-1 flex flex-col gap-5">
                 <div
                   className="relative"
                   role="group"
@@ -398,7 +398,7 @@ export default function Pricing() {
                           animate="center"
                           exit="exit"
                           transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-                          className="grid grid-cols-2 gap-2 sm:gap-3"
+                          className="grid grid-cols-2 gap-2.5 sm:gap-3"
                         >
                           {visiblePackIds.map((id) => {
                             const option = CREDIT_PACKS[id];
@@ -412,7 +412,7 @@ export default function Pricing() {
                                 aria-checked={active}
                                 onClick={() => selectPack(id)}
                                 className={cn(
-                                  "relative rounded-xl px-2 py-4 sm:px-3 sm:py-5 text-center transition-all duration-200",
+                                  "relative rounded-xl px-2.5 py-4 sm:px-3.5 sm:py-5 text-center transition-all duration-200",
                                   "border outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                                   id === "pack10" && "pt-5 sm:pt-6",
                                   active
