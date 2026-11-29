@@ -370,14 +370,14 @@ export default function Pricing() {
                     </button>
 
                     <div
-                      className="relative min-w-0 overflow-hidden touch-pan-y select-none pt-3 sm:px-10"
+                      className="relative min-w-0 overflow-hidden touch-pan-y select-none pt-4 pb-2.5 px-1 sm:px-11"
                       onPointerDown={onPackPointerDown}
                       onPointerUp={onPackPointerUp}
                       onPointerCancel={() => {
                         packSwipeRef.current = null;
                       }}
                     >
-                      <AnimatePresence custom={packSlideDir} initial={false}>
+                      <AnimatePresence mode="wait" custom={packSlideDir} initial={false}>
                         <motion.div
                           key={packPage}
                           role="group"
@@ -385,22 +385,16 @@ export default function Pricing() {
                           custom={packSlideDir}
                           variants={{
                             enter: (d: number) => ({
-                              x: reduceMotion ? 0 : `${d * 28}%`,
+                              x: reduceMotion ? 0 : `${d * 22}%`,
                               opacity: reduceMotion ? 1 : 0,
-                              scale: reduceMotion ? 1 : 0.97,
                             }),
                             center: {
                               x: 0,
                               opacity: 1,
-                              scale: 1,
                             },
                             exit: (d: number) => ({
-                              x: reduceMotion ? 0 : `${d * -28}%`,
+                              x: reduceMotion ? 0 : `${d * -22}%`,
                               opacity: reduceMotion ? 1 : 0,
-                              scale: reduceMotion ? 1 : 0.97,
-                              position: "absolute" as const,
-                              inset: 0,
-                              pointerEvents: "none" as const,
                             }),
                           }}
                           initial="enter"
@@ -410,9 +404,8 @@ export default function Pricing() {
                             reduceMotion
                               ? { duration: 0 }
                               : {
-                                  x: { type: "spring", stiffness: 320, damping: 34, mass: 0.9 },
-                                  scale: { type: "spring", stiffness: 360, damping: 36 },
-                                  opacity: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+                                  x: { type: "spring", stiffness: 340, damping: 36, mass: 0.85 },
+                                  opacity: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
                                 }
                           }
                           className="grid w-full grid-cols-2 gap-2.5 sm:gap-3"
