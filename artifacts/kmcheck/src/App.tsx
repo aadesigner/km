@@ -742,6 +742,7 @@ function AppRouter() {
         <Route path="/:lang/pricing" component={PricingLang} />
         <Route path="/:lang/checkout" component={CheckoutLang} />
         <Route path="/:lang/credits/checkout" component={CreditsCheckoutLang} />
+        <Route path="/:lang/dashboard/loyalty" component={DashboardLang} />
         <Route path="/:lang/dashboard/account" component={DashboardLang} />
         <Route path="/:lang/dashboard/help" component={DashboardLang} />
         <Route path="/:lang/dashboard" component={DashboardLang} />

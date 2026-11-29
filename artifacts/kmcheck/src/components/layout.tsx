@@ -8,8 +8,9 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import {
   Moon, Sun, User, Shield, LogOut,
-  ChevronDown,
+  ChevronDown, Award,
 } from "lucide-react";
+import { dashboardPath } from "@/lib/dashboard-nav";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Footer } from "@/components/footer";
 import { KmcheckLogo } from "@/components/logo";
@@ -697,6 +698,22 @@ export function Navbar({ announcementOffset = 0 }: { announcementOffset?: number
                     >
                       <User className="h-3.5 w-3.5 text-muted-foreground" />
                       {t("my_reports")}
+                    </Link>
+                    <Link
+                      href={dashboardPath(language, "loyalty")}
+                      onClick={() => setUserOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2 text-sm hover:bg-muted/60 rounded-md mx-1.5"
+                    >
+                      <Award className="h-3.5 w-3.5 text-muted-foreground" />
+                      {t("loyalty_nav")}
+                    </Link>
+                    <Link
+                      href={dashboardPath(language, "account")}
+                      onClick={() => setUserOpen(false)}
+                      className="flex items-center gap-2.5 px-4 py-2 text-sm hover:bg-muted/60 rounded-md mx-1.5"
+                    >
+                      <User className="h-3.5 w-3.5 text-muted-foreground" />
+                      {t("account")}
                     </Link>
                     {isAdmin && (
                       <Link

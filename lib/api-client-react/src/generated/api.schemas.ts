@@ -588,7 +588,7 @@ export interface AdminUser {
   creditBalance?: number;
   totalChecks: number;
   totalSpent?: number;
-  /** Loyalty badge level 1–6 */
+  /** Loyalty badge level 0–5 (0 = no paid loyalty units, 5 = Max / floor) */
   loyaltyLevel?: number;
   /** What this user pays for the next single VIN report */
   loyaltyNextPrice?: number;
@@ -988,6 +988,13 @@ emailDomain?: string;
 
  */
 refer?: string;
+/**
+ * Filter by loyalty level. 0 = no paid loyalty units (no paid singles / pack credits), 1–4 = exact progress, 5 = progress ≥ 5 (Max / €10.99 floor). Combines with other filters (AND).
+
+ * @minimum 0
+ * @maximum 5
+ */
+loyaltyLevel?: number;
 };
 
 export type AdminGetUsersStatus = typeof AdminGetUsersStatus[keyof typeof AdminGetUsersStatus];
@@ -1056,6 +1063,13 @@ emailDomain?: string;
 
  */
 refer?: string;
+/**
+ * Filter by loyalty level (0 = no payments … 5 = Max floor). Combines with other filters (AND).
+
+ * @minimum 0
+ * @maximum 5
+ */
+loyaltyLevel?: number;
 };
 
 export type AdminExportUsersStatus = typeof AdminExportUsersStatus[keyof typeof AdminExportUsersStatus];

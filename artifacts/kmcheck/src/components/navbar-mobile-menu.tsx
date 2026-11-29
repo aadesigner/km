@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { Link } from "wouter";
-import { ChevronUp, CreditCard, FileText, HelpCircle, LogOut, Shield, User, X } from "lucide-react";
+import { Award, ChevronUp, CreditCard, FileText, HelpCircle, LogOut, Shield, User, X } from "lucide-react";
 import { useTranslation } from "@/i18n/context";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -299,6 +299,34 @@ export function NavbarMobileMenu({
                       )}
                     >
                       <div className="p-1">
+                        <Link
+                          href={dashboardPath(language, "account")}
+                          role="menuitem"
+                          onClick={() => {
+                            setAccountOpen(false);
+                            close();
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[13px] font-medium text-foreground touch-manipulation active:bg-muted"
+                        >
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted/70 text-muted-foreground">
+                            <User className="h-3.5 w-3.5" />
+                          </span>
+                          {t("account")}
+                        </Link>
+                        <Link
+                          href={dashboardPath(language, "loyalty")}
+                          role="menuitem"
+                          onClick={() => {
+                            setAccountOpen(false);
+                            close();
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[13px] font-medium text-foreground touch-manipulation active:bg-muted"
+                        >
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted/70 text-muted-foreground">
+                            <Award className="h-3.5 w-3.5" />
+                          </span>
+                          {t("loyalty_nav")}
+                        </Link>
                         <Link
                           href={`/${language}/purchases`}
                           role="menuitem"

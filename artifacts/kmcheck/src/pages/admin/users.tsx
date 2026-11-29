@@ -88,6 +88,8 @@ export default function AdminUsers() {
   const fullAdmin = isFullAdmin(me);
   const searchString = useSearch();
   const [referFilter, setReferFilter] = useState("");
+  /** "" = all; "0"…"5" = loyalty level filter (0 = no payments). */
+  const [loyaltyLevelFilter, setLoyaltyLevelFilter] = useState("");
   const [page, setPage] = useState(1);
 
   // Analytics → Users drill-down (?refer=meta_ads)
@@ -120,6 +122,7 @@ export default function AdminUsers() {
     hasPhone: hasPhoneFilter || undefined,
     emailDomain: emailDomainFilter || undefined,
     refer: referFilter || undefined,
+    loyaltyLevel: loyaltyLevelFilter !== "" ? Number(loyaltyLevelFilter) : undefined,
   };
 
   const { data, isLoading, isError, error, refetch, isFetching } = useAdminGetUsers(listParams, {
@@ -175,7 +178,7 @@ export default function AdminUsers() {
   const totalPages = data ? Math.ceil(data.total / limit) : 1;
   const hasActiveFilters = Boolean(search) || Boolean(statusFilter) || Boolean(checksFilter)
     || Boolean(countryFilter) || Boolean(hasPhoneFilter) || Boolean(emailDomainFilter)
-    || Boolean(referFilter);
+    || Boolean(referFilter) || loyaltyLevelFilter !== "";
   useQueryRecovery(isError, isFetching, refetch);
   const loadError = showFatalQueryError(isError, isFetching, !!data)
     ? queryErrorMessage(error, "Failed to load users")
@@ -198,6 +201,7 @@ export default function AdminUsers() {
         hasPhone: hasPhoneFilter || undefined,
         emailDomain: emailDomainFilter || undefined,
         refer: referFilter || undefined,
+        loyaltyLevel: loyaltyLevelFilter !== "" ? Number(loyaltyLevelFilter) : undefined,
       });
       const blob = new Blob([csv.startsWith("\uFEFF") ? csv : `\uFEFF${csv}`], {
         type: "text/csv;charset=utf-8",
@@ -214,6 +218,7 @@ export default function AdminUsers() {
       if (hasPhoneFilter === "no") parts.push("no-phone");
       if (checksFilter) parts.push(checksFilter);
       if (statusFilter) parts.push(statusFilter);
+      if (loyaltyLevelFilter !== "") parts.push(`level-${loyaltyLevelFilter}`);
       a.download = `${parts.join("-")}.csv`;
       a.click();
       URL.revokeObjectURL(url);
@@ -246,6 +251,7 @@ export default function AdminUsers() {
     setHasPhoneFilter("");
     setEmailDomainFilter("");
     setReferFilter("");
+    setLoyaltyLevelFilter("");
     setPage(1);
   }
 
@@ -326,6 +332,23 @@ export default function AdminUsers() {
           </SelectContent>
         </Select>
         <Select
+          value={loyaltyLevelFilter || "all"}
+          onValueChange={(v) => { setLoyaltyLevelFilter(v === "all" ? "" : v); setPage(1); }}
+        >
+          <SelectTrigger className="w-full min-w-0 sm:w-[180px]">
+            <SelectValue placeholder="Loyalty level" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All levels</SelectItem>
+            <SelectItem value="0">Level 0 — no payments</SelectItem>
+            <SelectItem value="1">Level 1</SelectItem>
+            <SelectItem value="2">Level 2</SelectItem>
+            <SelectItem value="3">Level 3</SelectItem>
+            <SelectItem value="4">Level 4</SelectItem>
+            <SelectItem value="5">Level 5 — Max</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select
           value={hasPhoneFilter || "all"}
           onValueChange={(v) => { setHasPhoneFilter(v === "all" ? "" : v as AdminGetUsersHasPhone); setPage(1); }}
         >
@@ -397,6 +420,15 @@ export default function AdminUsers() {
           {checksFilter && (
             <Badge variant="secondary">
               {checksFilter === "checked" ? "Has VIN checks" : "No VIN checks"}
+            </Badge>
+          )}
+          {loyaltyLevelFilter !== "" && (
+            <Badge variant="secondary">
+              {loyaltyLevelFilter === "0"
+                ? "Level 0 — no payments"
+                : loyaltyLevelFilter === "5"
+                  ? "Level 5 — Max"
+                  : `Level ${loyaltyLevelFilter}`}
             </Badge>
           )}
           {hasPhoneFilter && (
@@ -526,12 +558,21 @@ export default function AdminUsers() {
                         <Badge
                           variant="secondary"
                           className={
-                            (user.loyaltyLevel ?? 1) >= 6
+                            (user.loyaltyLevel ?? 0) >= 5
                               ? "bg-amber-100 text-amber-900 border-0"
-                              : "bg-emerald-100 text-emerald-800 border-0"
+                              : (user.loyaltyLevel ?? 0) === 0
+                                ? "bg-muted text-muted-foreground border-0"
+                                : "bg-emerald-100 text-emerald-800 border-0"
+                          }
+                          title={
+                            (user.loyaltyLevel ?? 0) === 0
+                              ? "Level 0 — no paid reports / packs yet"
+                              : (user.loyaltyLevel ?? 0) >= 5
+                                ? "Level 5 · Max — €10.99 floor"
+                                : `Level ${user.loyaltyLevel}`
                           }
                         >
-                          L{user.loyaltyLevel ?? 1}
+                          L{user.loyaltyLevel ?? 0}
                         </Badge>
                       </td>
                       <td className="p-4 text-muted-foreground tabular-nums">

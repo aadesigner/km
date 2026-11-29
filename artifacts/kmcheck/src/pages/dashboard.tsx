@@ -13,7 +13,7 @@ import {
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { CLIENT_AREA_QUERY_OPTIONS, orvalQuery } from "@/lib/query-options";
 import type { UserStats, LoyaltySnapshot } from "@workspace/api-client-react";
-import { LoyaltyTimelineCard } from "@/components/loyalty-timeline";
+import { LoyaltyCompactStrip, LoyaltyPageContent } from "@/components/loyalty-timeline";
 import { formatDisplayPrice } from "@/lib/format-display-price";
 import {
   fetchUserHistory,
@@ -206,7 +206,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     const hash = window.location.hash.replace("#", "");
-    if (hash === "account" || hash === "help") {
+    if (hash === "account" || hash === "help" || hash === "loyalty") {
       setLocation(dashboardPath(language, hash), { replace: true });
     }
   }, [language, setLocation]);
@@ -216,7 +216,7 @@ export default function Dashboard() {
     const prefix = `/${language}/dashboard/`;
     if (!path.startsWith(prefix)) return;
     const segment = path.slice(prefix.length);
-    if (segment && segment !== "account" && segment !== "help") {
+    if (segment && segment !== "account" && segment !== "help" && segment !== "loyalty") {
       setLocation(dashboardPath(language), { replace: true });
     }
   }, [location, language, setLocation]);
@@ -263,8 +263,12 @@ export default function Dashboard() {
     query: { enabled: authReady, ...orvalQuery<LoyaltySnapshot>(CLIENT_AREA_QUERY_OPTIONS) },
   });
   const loyaltyFmtPrice = useCallback(
-    (amount: number) => formatDisplayPrice(amount, "€"),
-    [],
+    (amount: number) => {
+      const cur = loyalty?.currency ?? "EUR";
+      const sym = cur === "EUR" ? "€" : cur === "USD" ? "$" : cur;
+      return formatDisplayPrice(amount, sym);
+    },
+    [loyalty?.currency],
   );
 
   const deleteLookup = useDeleteUserVinLookup({
@@ -576,14 +580,18 @@ export default function Dashboard() {
                   ? t("account")
                   : activeView === "help"
                     ? t("help_title")
-                    : `${greeting}${user?.name ? `, ${user.name.split(" ")[0]}` : ""} 👋`}
+                    : activeView === "loyalty"
+                      ? t("loyalty_title")
+                      : `${greeting}${user?.name ? `, ${user.name.split(" ")[0]}` : ""} 👋`}
               </h1>
               <p className="text-muted-foreground text-sm sm:text-base mt-1">
                 {activeView === "account"
                   ? t("account_subtitle")
                   : activeView === "help"
                     ? t("help_subtitle")
-                    : t("dashboard_subtitle")}
+                    : activeView === "loyalty"
+                      ? t("loyalty_subtitle")
+                      : t("dashboard_subtitle")}
               </p>
             </div>
           </motion.div>
@@ -890,6 +898,26 @@ export default function Dashboard() {
                 </div>
               </div>
             </motion.div>
+          ) : activeView === "loyalty" ? (
+            /* ── LOYALTY VIEW ── */
+            <motion.div
+              variants={fadeUp}
+              initial="hidden"
+              animate="show"
+              custom={1}
+            >
+              {loyalty ? (
+                <LoyaltyPageContent
+                  loyalty={loyalty}
+                  fmtPrice={loyaltyFmtPrice}
+                  language={language}
+                />
+              ) : (
+                <div className="rounded-2xl border border-dashed py-12 text-center text-sm text-muted-foreground">
+                  <Skeleton className="h-24 w-full max-w-md mx-auto rounded-xl" />
+                </div>
+              )}
+            </motion.div>
           ) : (
             /* ── REPORTS VIEW ── */
             <motion.div
@@ -900,7 +928,11 @@ export default function Dashboard() {
               className="space-y-6"
             >
               {loyalty && (
-                <LoyaltyTimelineCard loyalty={loyalty} fmtPrice={loyaltyFmtPrice} />
+                <LoyaltyCompactStrip
+                  loyalty={loyalty}
+                  fmtPrice={loyaltyFmtPrice}
+                  language={language}
+                />
               )}
 
               <div className={cn(

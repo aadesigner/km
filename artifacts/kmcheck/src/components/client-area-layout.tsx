@@ -6,6 +6,7 @@ import {
   User,
   HelpCircle,
   ShoppingBag,
+  Award,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useTranslation } from "@/i18n/context";
@@ -60,6 +61,7 @@ export function ClientAreaLayout({ children, before, className }: Props) {
 
   const navItems: NavItem[] = [
     { id: "reports", icon: FileText, label: t("my_reports"), view: "reports" },
+    { id: "loyalty", icon: Award, label: t("loyalty_nav"), view: "loyalty" },
     { id: "purchases", icon: ShoppingBag, label: t("purchases_title"), href: `/${language}/purchases` },
     { id: "account", icon: User, label: t("account"), view: "account" },
     { id: "help", icon: HelpCircle, label: t("help"), view: "help" },

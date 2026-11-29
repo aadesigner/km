@@ -624,6 +624,10 @@ export const RedeemCreditResponse = zod.object({
  */
 export const adminGetUsersQueryPageDefault = 1;
 export const adminGetUsersQueryLimitDefault = 50;
+export const adminGetUsersQueryLoyaltyLevelMin = 0;
+export const adminGetUsersQueryLoyaltyLevelMax = 5;
+
+
 
 export const AdminGetUsersQueryParams = zod.object({
   "page": zod.coerce.number().default(adminGetUsersQueryPageDefault),
@@ -634,7 +638,8 @@ export const AdminGetUsersQueryParams = zod.object({
   "country": zod.coerce.string().optional().describe('ISO 3166-1 alpha-2 profile country (AL = Albania \/ Kosovo), or unset\/none for users with no country. Combines with status and checks (AND).\n'),
   "hasPhone": zod.enum(['yes', 'no']).optional().describe('Filter by whether the user has a complete phone number (both phone_prefix and phone_national). Combines with other filters (AND).\n'),
   "emailDomain": zod.coerce.string().optional().describe('Filter by email domain (e.g. gmail.com, yahoo.com). Case-insensitive. Combines with other filters (AND).\n'),
-  "refer": zod.coerce.string().optional().describe('Filter by first-touch acquisition channel (e.g. instagram_social, google_organic, unknown). Combines with other filters (AND).\n')
+  "refer": zod.coerce.string().optional().describe('Filter by first-touch acquisition channel (e.g. instagram_social, google_organic, unknown). Combines with other filters (AND).\n'),
+  "loyaltyLevel": zod.coerce.number().min(adminGetUsersQueryLoyaltyLevelMin).max(adminGetUsersQueryLoyaltyLevelMax).optional().describe('Filter by loyalty level. 0 = no paid loyalty units (no paid singles \/ pack credits), 1–4 = exact progress, 5 = progress ≥ 5 (Max \/ €10.99 floor). Combines with other filters (AND).\n')
 })
 
 export const AdminGetUsersResponse = zod.object({
@@ -652,7 +657,7 @@ export const AdminGetUsersResponse = zod.object({
   "creditBalance": zod.number().optional().describe('Prepaid report credits remaining'),
   "totalChecks": zod.number(),
   "totalSpent": zod.number().optional(),
-  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 1–6'),
+  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 0–5 (0 = no paid loyalty units, 5 = Max \/ floor)'),
   "loyaltyNextPrice": zod.number().optional().describe('What this user pays for the next single VIN report'),
   "loyaltyProgress": zod.number().optional().describe('Units counted toward the loyalty ladder'),
   "lastLoginAt": zod.string().nullish(),
@@ -690,6 +695,11 @@ export const AdminGetUserEmailDomainsResponse = zod.object({
 /**
  * @summary Download all users as a CSV file
  */
+export const adminExportUsersQueryLoyaltyLevelMin = 0;
+export const adminExportUsersQueryLoyaltyLevelMax = 5;
+
+
+
 export const AdminExportUsersQueryParams = zod.object({
   "search": zod.coerce.string().optional(),
   "status": zod.enum(['active', 'banned']).optional(),
@@ -697,7 +707,8 @@ export const AdminExportUsersQueryParams = zod.object({
   "country": zod.coerce.string().optional().describe('ISO 3166-1 alpha-2 profile country (AL = Albania \/ Kosovo), or unset\/none for users with no country. Combines with other filters (AND).\n'),
   "hasPhone": zod.enum(['yes', 'no']).optional().describe('Filter by whether the user has a complete phone number (both phone_prefix and phone_national). Combines with other filters (AND).\n'),
   "emailDomain": zod.coerce.string().optional().describe('Filter by email domain (e.g. gmail.com, yahoo.com). Case-insensitive. Combines with other filters (AND).\n'),
-  "refer": zod.coerce.string().optional().describe('Filter by first-touch acquisition channel (e.g. instagram_social, google_organic, unknown). Combines with other filters (AND).\n')
+  "refer": zod.coerce.string().optional().describe('Filter by first-touch acquisition channel (e.g. instagram_social, google_organic, unknown). Combines with other filters (AND).\n'),
+  "loyaltyLevel": zod.coerce.number().min(adminExportUsersQueryLoyaltyLevelMin).max(adminExportUsersQueryLoyaltyLevelMax).optional().describe('Filter by loyalty level (0 = no payments … 5 = Max floor). Combines with other filters (AND).\n')
 })
 
 
@@ -726,7 +737,7 @@ export const AdminBanUserResponse = zod.object({
   "creditBalance": zod.number().optional().describe('Prepaid report credits remaining'),
   "totalChecks": zod.number(),
   "totalSpent": zod.number().optional(),
-  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 1–6'),
+  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 0–5 (0 = no paid loyalty units, 5 = Max \/ floor)'),
   "loyaltyNextPrice": zod.number().optional().describe('What this user pays for the next single VIN report'),
   "loyaltyProgress": zod.number().optional().describe('Units counted toward the loyalty ladder'),
   "lastLoginAt": zod.string().nullish(),
@@ -756,7 +767,7 @@ export const AdminUnbanUserResponse = zod.object({
   "creditBalance": zod.number().optional().describe('Prepaid report credits remaining'),
   "totalChecks": zod.number(),
   "totalSpent": zod.number().optional(),
-  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 1–6'),
+  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 0–5 (0 = no paid loyalty units, 5 = Max \/ floor)'),
   "loyaltyNextPrice": zod.number().optional().describe('What this user pays for the next single VIN report'),
   "loyaltyProgress": zod.number().optional().describe('Units counted toward the loyalty ladder'),
   "lastLoginAt": zod.string().nullish(),
@@ -786,7 +797,7 @@ export const AdminGetUserResponse = zod.object({
   "creditBalance": zod.number().optional().describe('Prepaid report credits remaining'),
   "totalChecks": zod.number(),
   "totalSpent": zod.number().optional(),
-  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 1–6'),
+  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 0–5 (0 = no paid loyalty units, 5 = Max \/ floor)'),
   "loyaltyNextPrice": zod.number().optional().describe('What this user pays for the next single VIN report'),
   "loyaltyProgress": zod.number().optional().describe('Units counted toward the loyalty ladder'),
   "lastLoginAt": zod.string().nullish(),
@@ -926,7 +937,7 @@ export const AdminAdjustUserCreditsResponse = zod.object({
   "creditBalance": zod.number().optional().describe('Prepaid report credits remaining'),
   "totalChecks": zod.number(),
   "totalSpent": zod.number().optional(),
-  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 1–6'),
+  "loyaltyLevel": zod.number().optional().describe('Loyalty badge level 0–5 (0 = no paid loyalty units, 5 = Max \/ floor)'),
   "loyaltyNextPrice": zod.number().optional().describe('What this user pays for the next single VIN report'),
   "loyaltyProgress": zod.number().optional().describe('Units counted toward the loyalty ladder'),
   "lastLoginAt": zod.string().nullish(),

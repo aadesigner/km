@@ -716,10 +716,12 @@ export default function AdminUserDetail({ params }: { params: { userId: string }
             <Shield className="h-3.5 w-3.5 text-primary/60" />
           </div>
           <p className="text-xl md:text-2xl font-bold tabular-nums">
-            L{user.loyaltyLevel ?? 1}
+            L{user.loyaltyLevel ?? 0}
           </p>
           <p className="text-[11px] text-muted-foreground mt-1 tabular-nums">
-            Pays €{Number(user.loyaltyNextPrice ?? 15.99).toFixed(2)} / report
+            {(user.loyaltyLevel ?? 0) === 0
+              ? "No paid loyalty units yet"
+              : `Pays €${Number(user.loyaltyNextPrice ?? 15.99).toFixed(2)} / report`}
             {(user.loyaltyProgress ?? 0) > 0 ? ` · ${user.loyaltyProgress} units` : ""}
           </p>
         </Panel>

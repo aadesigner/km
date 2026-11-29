@@ -48,6 +48,10 @@ export function prefetchRouteFromHref(href: string, options?: { isSignedIn?: boo
   const parts = href.split("/").filter(Boolean);
   const last = parts[parts.length - 1];
   if (last) prefetchRoute(last, options);
+  // /:lang/dashboard/loyalty|account|help → warm the dashboard chunk
+  if (parts.includes("dashboard")) {
+    prefetchRoute("dashboard", options);
+  }
   if (parts.includes("cars")) {
     const country = parts[parts.indexOf("cars") + 1];
     if (country) prefetchRoute(country, options);

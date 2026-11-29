@@ -897,6 +897,26 @@ function normalizeReferChannel(raw: string): string | null {
   return key;
 }
 
+/** Option C loyalty units for a user row (correlated subquery). */
+function userLoyaltyProgressSql() {
+  return sql`COALESCE((
+    SELECT SUM(
+      CASE
+        WHEN COALESCE(kind, 'vin_report') = 'vin_report'
+          AND status = 'completed'
+          AND amount > 0
+        THEN 1
+        WHEN kind = 'credit_pack'
+          AND status = 'completed'
+        THEN COALESCE(credits, 0)
+        ELSE 0
+      END
+    )::int
+    FROM payments
+    WHERE user_id = ${usersTable.id}
+  ), 0)`;
+}
+
 function buildAdminUserWhere(
   searchRaw: string,
   status: string,
@@ -905,6 +925,7 @@ function buildAdminUserWhere(
   hasPhoneRaw = "",
   emailDomainRaw = "",
   referRaw = "",
+  loyaltyLevelRaw = "",
 ) {
   const conditions = [];
   const search = searchRaw.trim();
@@ -956,6 +977,16 @@ function buildAdminUserWhere(
   const refer = normalizeReferChannel(referRaw);
   if (refer) {
     conditions.push(sql`${userReferChannelSql()} = ${refer}`);
+  }
+  // Level 0 = no loyalty units; Level 5 = progress ≥ 5 (floor / Max).
+  const loyaltyLevelNum = Number.parseInt(String(loyaltyLevelRaw ?? "").trim(), 10);
+  if (Number.isFinite(loyaltyLevelNum) && loyaltyLevelNum >= 0 && loyaltyLevelNum <= 5) {
+    const progressSql = userLoyaltyProgressSql();
+    if (loyaltyLevelNum >= 5) {
+      conditions.push(sql`${progressSql} >= 5`);
+    } else {
+      conditions.push(sql`${progressSql} = ${loyaltyLevelNum}`);
+    }
   }
   return conditions.length > 0 ? and(...conditions) : undefined;
 }
@@ -1106,7 +1137,7 @@ function toAdminUser(
     isEditor: user.isEditor === true,
     totalChecks: stats?.totalChecks ?? 0,
     totalSpent: stats?.totalSpent ?? 0,
-    loyaltyLevel: stats?.loyaltyLevel ?? 1,
+    loyaltyLevel: stats?.loyaltyLevel ?? 0,
     loyaltyNextPrice: stats?.loyaltyNextPrice ?? undefined,
     loyaltyProgress: stats?.loyaltyProgress ?? 0,
   };
@@ -1157,8 +1188,9 @@ router.get("/admin/users", requireStaff, async (req, res) => {
     const hasPhone = String(req.query.hasPhone ?? "");
     const emailDomain = String(req.query.emailDomain ?? "");
     const refer = String(req.query.refer ?? "");
+    const loyaltyLevel = String(req.query.loyaltyLevel ?? "");
 
-    const where = buildAdminUserWhere(search, status, checks, country, hasPhone, emailDomain, refer);
+    const where = buildAdminUserWhere(search, status, checks, country, hasPhone, emailDomain, refer, loyaltyLevel);
 
     const [users, totalRow] = await Promise.all([
       selectAdminUsersPage(where, limit, offset),
@@ -1265,7 +1297,8 @@ router.get("/admin/users/export", requireAdmin, async (req, res) => {
   const hasPhone = String(req.query.hasPhone ?? "");
   const emailDomain = String(req.query.emailDomain ?? "");
   const refer = String(req.query.refer ?? "");
-  const where = buildAdminUserWhere(search, status, checks, country, hasPhone, emailDomain, refer);
+  const loyaltyLevel = String(req.query.loyaltyLevel ?? "");
+  const where = buildAdminUserWhere(search, status, checks, country, hasPhone, emailDomain, refer, loyaltyLevel);
 
   const users = await (async () => {
     try {

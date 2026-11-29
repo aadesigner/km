@@ -2,9 +2,12 @@ import { roundCurrencyAmount } from "@workspace/db/schema";
 
 /** Euro step down per loyalty unit purchased. */
 export const LOYALTY_STEP = 1;
-/** Floor price for single-report loyalty (€10.99 forever after Level 6). */
+/** Floor price for single-report loyalty (€10.99 forever after Level 5). */
 export const LOYALTY_FLOOR = 10.99;
-/** Max discrete steps before floor (progress 0..5 → levels 1..6). */
+/**
+ * Max progress index for discrete levels.
+ * progress 0 → Level 0 (no payments), progress ≥5 → Level 5 (Max / floor).
+ */
 export const LOYALTY_MAX_PROGRESS_FOR_LEVEL = 5;
 
 export type LoyaltyTimelineStatus = "done" | "current" | "upcoming";
@@ -26,15 +29,16 @@ export interface LoyaltySnapshot {
   atFloor: boolean;
 }
 
-/** Level badge: progress 0 → 1 … progress ≥5 → 6 (Max). */
+/** Level badge: progress 0 → Level 0 … progress ≥5 → Level 5 (Max). */
 export function loyaltyLevel(progress: number): number {
   const p = Math.max(0, Math.floor(Number(progress) || 0));
-  return Math.min(p, LOYALTY_MAX_PROGRESS_FOR_LEVEL) + 1;
+  return Math.min(p, LOYALTY_MAX_PROGRESS_FOR_LEVEL);
 }
 
 export function loyaltyLevelLabel(level: number): string {
-  const n = Math.max(1, Math.min(6, Math.floor(level) || 1));
-  return n >= 6 ? `Level ${n} · Max` : `Level ${n}`;
+  const n = Math.max(0, Math.min(LOYALTY_MAX_PROGRESS_FOR_LEVEL, Math.floor(Number(level) || 0)));
+  if (n <= 0) return "Level 0";
+  return n >= LOYALTY_MAX_PROGRESS_FOR_LEVEL ? `Level ${n} · Max` : `Level ${n}`;
 }
 
 /**
@@ -48,14 +52,14 @@ export function nextLoyaltyPrice(catalogSale: number, progress: number): number 
   return roundCurrencyAmount(Math.max(LOYALTY_FLOOR, raw));
 }
 
-/** Full ladder timeline for UI (6 steps from catalog sale down to floor). */
+/** Full ladder timeline for UI (Level 0…5 from catalog sale down to floor). */
 export function loyaltyTimeline(catalogSale: number, progress: number): LoyaltyTimelineStep[] {
   const sale = roundCurrencyAmount(Number(catalogSale) || 0);
   const p = Math.max(0, Math.floor(Number(progress) || 0));
   const currentIdx = Math.min(p, LOYALTY_MAX_PROGRESS_FOR_LEVEL);
   const steps: LoyaltyTimelineStep[] = [];
   for (let i = 0; i <= LOYALTY_MAX_PROGRESS_FOR_LEVEL; i++) {
-    const level = i + 1;
+    const level = i;
     const price = nextLoyaltyPrice(sale, i);
     let status: LoyaltyTimelineStatus;
     if (i < currentIdx) status = "done";

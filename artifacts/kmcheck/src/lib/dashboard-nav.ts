@@ -1,4 +1,4 @@
-export type DashboardView = "reports" | "account" | "help";
+export type DashboardView = "reports" | "loyalty" | "account" | "help";
 
 export type ClientAreaSection = DashboardView | "purchases" | "offers";
 
@@ -17,6 +17,7 @@ export function dashboardPath(lang: string, view: DashboardView = "reports"): st
 export function parseDashboardView(location: string, lang: string): DashboardView {
   const path = normalizeClientPath(location);
   const base = `/${lang}/dashboard`;
+  if (path === `${base}/loyalty`) return "loyalty";
   if (path === `${base}/account`) return "account";
   if (path === `${base}/help`) return "help";
   return "reports";

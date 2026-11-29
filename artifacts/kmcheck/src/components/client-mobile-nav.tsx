@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
-import { FileText, Search, User, HelpCircle, Tag } from "lucide-react";
+import { FileText, Search, Award, HelpCircle, Tag } from "lucide-react";
 import { useTranslation } from "@/i18n/context";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
@@ -106,11 +106,11 @@ export function ClientMobileNav() {
       active: isDashboard && dashboardView === "reports",
     },
     {
-      id: "account",
-      icon: User,
-      label: t("account"),
-      href: dashboardPath(language, "account"),
-      active: isDashboard && dashboardView === "account",
+      id: "loyalty",
+      icon: Award,
+      label: t("loyalty_nav"),
+      href: dashboardPath(language, "loyalty"),
+      active: isDashboard && dashboardView === "loyalty",
     },
   ];
 

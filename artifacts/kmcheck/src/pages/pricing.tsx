@@ -319,7 +319,11 @@ export default function Pricing() {
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_90%_80%_at_50%_-30%,rgba(255,255,255,0.18),transparent)] pointer-events-none" />
                 {loyalty ? (
                   <div className="absolute top-4 right-4">
-                    <LoyaltyLevelBadge level={loyalty.level} label={loyalty.levelLabel} />
+                    <LoyaltyLevelBadge
+                      level={loyalty.level}
+                      label={loyalty.levelLabel}
+                      tooltip={t("loyalty_pricing_tooltip")}
+                    />
                   </div>
                 ) : discountEnabled && savePct > 0 ? (
                   <Badge className="absolute top-4 right-4 rounded-full bg-orange-500 text-white border-0 px-2.5 py-0.5 text-[10px] font-bold">
@@ -338,11 +342,6 @@ export default function Pricing() {
                     showDiscount={discountEnabled || !!loyalty}
                   />
                   <p className="text-sm text-white/70">{t("per_report")}</p>
-                  {loyalty && !loyalty.atFloor && (
-                    <p className="text-[11px] text-white/75 font-medium">
-                      {t("loyalty_pricing_hint")}
-                    </p>
-                  )}
                   {loyalty?.atFloor && (
                     <p className="text-[11px] text-amber-200 font-semibold">
                       {t("loyalty_floor_locked")}
