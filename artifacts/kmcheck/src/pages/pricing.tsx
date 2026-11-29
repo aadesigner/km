@@ -337,7 +337,7 @@ export default function Pricing() {
                 </div>
               </div>
 
-              <div className="px-5 sm:px-8 py-6 flex-1 flex flex-col gap-5">
+              <div className="px-3 sm:px-6 py-5 sm:py-6 flex-1 flex flex-col gap-5">
                 <div
                   className="relative"
                   role="group"
@@ -353,24 +353,24 @@ export default function Pricing() {
                     }
                   }}
                 >
-                  <div className="flex items-stretch gap-1 sm:gap-2">
+                  <div className="relative">
                     <button
                       type="button"
                       aria-label={t("pricing_plan_pack3_title")}
                       disabled={packPage <= 0}
                       onClick={() => stepPackPage(-1)}
                       className={cn(
-                        "shrink-0 self-center inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "absolute left-1 top-1/2 z-20 -translate-y-1/2 inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border bg-background/90 shadow-sm backdrop-blur-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                         packPage <= 0
                           ? "border-border/40 text-muted-foreground/35 cursor-not-allowed"
-                          : "border-border/70 bg-muted/30 text-muted-foreground hover:bg-muted/55 hover:text-foreground",
+                          : "border-border/70 text-muted-foreground hover:bg-background hover:text-foreground",
                       )}
                     >
-                      <ChevronLeft className="h-5 w-5" />
+                      <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
                     </button>
 
                     <div
-                      className="relative flex-1 min-w-0 overflow-hidden touch-pan-y select-none pt-3"
+                      className="relative min-w-0 overflow-hidden touch-pan-y select-none pt-3"
                       onPointerDown={onPackPointerDown}
                       onPointerUp={onPackPointerUp}
                       onPointerCancel={() => {
@@ -398,7 +398,7 @@ export default function Pricing() {
                           animate="center"
                           exit="exit"
                           transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-                          className="grid grid-cols-2 gap-2.5 sm:gap-3"
+                          className="grid grid-cols-2 gap-2 sm:gap-3"
                         >
                           {visiblePackIds.map((id) => {
                             const option = CREDIT_PACKS[id];
@@ -412,7 +412,7 @@ export default function Pricing() {
                                 aria-checked={active}
                                 onClick={() => selectPack(id)}
                                 className={cn(
-                                  "relative rounded-xl px-2.5 py-4 sm:px-3 sm:py-5 text-center transition-all duration-200",
+                                  "relative rounded-xl px-2 py-4 sm:px-3 sm:py-5 text-center transition-all duration-200",
                                   "border outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                                   id === "pack10" && "pt-5 sm:pt-6",
                                   active
@@ -426,7 +426,7 @@ export default function Pricing() {
                                   </span>
                                 )}
                                 <span className={cn(
-                                  "block text-[12px] sm:text-sm font-semibold tracking-tight leading-tight",
+                                  "block text-[13px] sm:text-sm font-semibold tracking-tight leading-tight",
                                   active ? "text-foreground" : "text-muted-foreground",
                                 )}>
                                   {t(`pricing_plan_${id}_title`)}
@@ -436,7 +436,7 @@ export default function Pricing() {
                                   active ? "text-primary" : "text-foreground",
                                 )}>
                                   <span className="text-sm font-semibold opacity-80">{currencySymbol}</span>
-                                  <span className="text-[1.85rem] sm:text-[2.1rem] font-black tracking-tighter">
+                                  <span className="text-[2.05rem] sm:text-[2.2rem] font-black tracking-tighter">
                                     {whole}
                                   </span>
                                   <span className="text-sm font-bold opacity-70">
@@ -462,13 +462,13 @@ export default function Pricing() {
                       disabled={packPage >= packPageMax}
                       onClick={() => stepPackPage(1)}
                       className={cn(
-                        "shrink-0 self-center inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "absolute right-1 top-1/2 z-20 -translate-y-1/2 inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border bg-background/90 shadow-sm backdrop-blur-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                         packPage >= packPageMax
                           ? "border-border/40 text-muted-foreground/35 cursor-not-allowed"
-                          : "border-border/70 bg-muted/30 text-muted-foreground hover:bg-muted/55 hover:text-foreground",
+                          : "border-border/70 text-muted-foreground hover:bg-background hover:text-foreground",
                       )}
                     >
-                      <ChevronRight className="h-5 w-5" />
+                      <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
                     </button>
                   </div>
 
