@@ -32,7 +32,7 @@ import {
 import {
   FileText, Search,
   AlertCircle, User, HelpCircle,
-  ShieldCheck, Zap, MessageCircle, Globe, Loader2, Phone, PartyPopper, Coins, Info,
+  ShieldCheck, Zap, MessageCircle, CalendarDays, Globe, Loader2, Phone, PartyPopper, Coins, Info,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { fadeUp } from "@/lib/motion-variants";
@@ -523,6 +523,7 @@ export default function Dashboard() {
   const hasHistoryData = history != null;
   const historyTotal = history?.total ?? lookups.length;
   const totalChecks = stats?.totalChecks ?? historyTotal;
+  const checksThisMonth = stats?.checksThisMonth ?? 0;
   const isViewableReport = (status: string) => status === "complete" || status === "pending_manual";
   // Prefer full history total — page items alone under-count when paginated.
   const completed = historyTotal;
@@ -937,8 +938,15 @@ export default function Dashboard() {
                 />
               )}
 
-              {isLoaded && (user?.creditBalance ?? 0) > 0 && (
-                <div className="grid gap-2 sm:gap-2.5 grid-cols-1 sm:max-w-xs">
+              <div
+                className={cn(
+                  "gap-2 sm:gap-2.5",
+                  isLoaded && (user?.creditBalance ?? 0) > 0
+                    ? "grid grid-cols-1 md:grid-cols-3"
+                    : "hidden md:grid md:grid-cols-2",
+                )}
+              >
+                {isLoaded && (user?.creditBalance ?? 0) > 0 && (
                   <DashboardStatCard
                     label={t("dashboard_stat_credits")}
                     hint={t("dashboard_stat_credits_hint")}
@@ -948,8 +956,28 @@ export default function Dashboard() {
                     variant="primary"
                     tooltip={t("dashboard_stat_credits_tooltip")}
                   />
+                )}
+                <div className="hidden md:block">
+                  <DashboardStatCard
+                    label={t("dashboard_stat_month_reports")}
+                    hint={t("dashboard_stat_month_reports_hint")}
+                    value={String(checksThisMonth)}
+                    loading={statsLoading && historyLoading}
+                    icon={CalendarDays}
+                    variant="muted"
+                  />
                 </div>
-              )}
+                <div className="hidden md:block">
+                  <DashboardStatCard
+                    label={t("dashboard_stat_total_reports")}
+                    hint={t("dashboard_stat_total_reports_hint")}
+                    value={String(totalChecks)}
+                    loading={statsLoading && historyLoading}
+                    icon={FileText}
+                    variant="muted"
+                  />
+                </div>
+              </div>
 
               {/* History */}
               <div className="space-y-4">

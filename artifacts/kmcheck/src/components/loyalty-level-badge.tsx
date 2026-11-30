@@ -25,6 +25,8 @@ export function LoyaltyLevelBadge({
   className,
   tooltip,
   size = "md",
+  /** Prefer short `L0` when space is tight. Default: full localized “Level 0” / “Niveli 0”. */
+  compact = false,
 }: {
   level: number;
   label?: string;
@@ -32,15 +34,17 @@ export function LoyaltyLevelBadge({
   /** Optional hover/focus explanation (e.g. pricing page). */
   tooltip?: string;
   size?: "sm" | "md";
+  compact?: boolean;
 }) {
   const resolved = useLoyaltyLevelLabel(level);
-  const text = label ?? loyaltyLevelCode(level);
+  const text = label ?? (compact ? loyaltyLevelCode(level) : resolved);
   const atMax = level >= 5;
 
   const badge = (
     <span
       className={cn(
-        "inline-flex items-center rounded-full font-semibold tabular-nums tracking-wide",
+        "inline-flex items-center rounded-full font-semibold tracking-wide whitespace-nowrap",
+        compact && "tabular-nums",
         size === "sm" ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]",
         atMax
           ? "bg-amber-400 text-amber-950"
@@ -78,7 +82,7 @@ export function LoyaltyLevelBadge({
   );
 }
 
-/** Compact step chip for the ladder (L0–L5 + price). */
+/** Compact step chip for the ladder (level + price). */
 export function LoyaltyStepChip({
   level,
   price,
@@ -94,6 +98,7 @@ export function LoyaltyStepChip({
 }) {
   const isCurrent = status === "current";
   const isDone = status === "done";
+  const fullLabel = useLoyaltyLevelLabel(level);
   const code = loyaltyLevelCode(level);
 
   return (
@@ -104,17 +109,20 @@ export function LoyaltyStepChip({
         isDone && "border-emerald-500/20 bg-emerald-500/[0.06]",
         status === "upcoming" && "border-border/50 bg-muted/20",
       )}
+      title={fullLabel}
     >
       <span
         className={cn(
-          "flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full text-[10px] sm:text-[11px] font-bold tabular-nums tracking-tight",
+          "flex h-7 min-w-7 sm:h-8 sm:min-w-8 items-center justify-center rounded-full px-1 text-[10px] sm:text-[11px] font-bold tracking-tight",
           isCurrent && "bg-emerald-600 text-white shadow-sm shadow-emerald-600/25",
           isDone && "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
           status === "upcoming" && "bg-muted text-muted-foreground",
         )}
-        aria-hidden
+        aria-label={fullLabel}
       >
-        {code}
+        {/* Ladder cells are tight on phones — full “Level n” from md up */}
+        <span className="md:hidden tabular-nums">{code}</span>
+        <span className="hidden md:inline whitespace-nowrap">{fullLabel}</span>
       </span>
       <p
         className={cn(
