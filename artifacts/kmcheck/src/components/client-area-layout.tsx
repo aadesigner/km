@@ -39,7 +39,7 @@ type Props = {
 
 function navItemClass(isActive: boolean) {
   return cn(
-    "relative inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-all whitespace-nowrap",
+    "relative inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors whitespace-nowrap",
     isActive
       ? "text-primary bg-primary/[0.08] shadow-sm shadow-primary/5"
       : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
@@ -83,7 +83,7 @@ export function ClientAreaLayout({ children, before, className }: Props) {
             <Link
               href={dashboardPath(language, "account")}
               aria-label={t("account")}
-              className="flex shrink-0 rounded-full ring-1 ring-border/50 bg-background p-0.5 hover:ring-primary/30 transition-all"
+              className="flex shrink-0 rounded-full ring-1 ring-border/50 bg-background p-0.5 hover:ring-primary/30 transition-colors"
             >
               <Avatar className="h-8 w-8">
                 <AvatarImage src={user?.avatarUrl ?? undefined} alt={user?.name || ""} />

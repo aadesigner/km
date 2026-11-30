@@ -1188,9 +1188,10 @@ router.get("/admin/users", requireStaff, async (req, res) => {
     const hasPhone = String(req.query.hasPhone ?? "");
     const emailDomain = String(req.query.emailDomain ?? "");
     const refer = String(req.query.refer ?? "");
-    const loyaltyLevel = String(req.query.loyaltyLevel ?? "");
+    // Must not shadow imported loyaltyLevel() helper — that crashed the users list.
+    const loyaltyLevelFilter = String(req.query.loyaltyLevel ?? "");
 
-    const where = buildAdminUserWhere(search, status, checks, country, hasPhone, emailDomain, refer, loyaltyLevel);
+    const where = buildAdminUserWhere(search, status, checks, country, hasPhone, emailDomain, refer, loyaltyLevelFilter);
 
     const [users, totalRow] = await Promise.all([
       selectAdminUsersPage(where, limit, offset),
@@ -1297,8 +1298,8 @@ router.get("/admin/users/export", requireAdmin, async (req, res) => {
   const hasPhone = String(req.query.hasPhone ?? "");
   const emailDomain = String(req.query.emailDomain ?? "");
   const refer = String(req.query.refer ?? "");
-  const loyaltyLevel = String(req.query.loyaltyLevel ?? "");
-  const where = buildAdminUserWhere(search, status, checks, country, hasPhone, emailDomain, refer, loyaltyLevel);
+  const loyaltyLevelFilter = String(req.query.loyaltyLevel ?? "");
+  const where = buildAdminUserWhere(search, status, checks, country, hasPhone, emailDomain, refer, loyaltyLevelFilter);
 
   const users = await (async () => {
     try {

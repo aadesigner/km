@@ -123,12 +123,12 @@ const SheetContent = React.forwardRef<
     if (!isFast) return
     openedAtRef.current = Date.now()
     setOverlayArmed(false)
-    const id = window.setTimeout(() => setOverlayArmed(true), 380)
+    const id = window.setTimeout(() => setOverlayArmed(true), 180)
     return () => window.clearTimeout(id)
   }, [isFast])
 
   const ignoreOpeningGesture = (event: Event) => {
-    if (isFast && Date.now() - openedAtRef.current < 400) {
+    if (isFast && Date.now() - openedAtRef.current < 200) {
       event.preventDefault()
     }
   }
@@ -138,7 +138,8 @@ const SheetContent = React.forwardRef<
       <SheetOverlay
         fast={isFast}
         className={cn(
-          isFast && "bg-black/45 backdrop-blur-[2px]",
+          // No backdrop-blur — GPU-heavy over full-viewport and stutters the slide.
+          isFast && "bg-black/45",
           isFast && !overlayArmed && "pointer-events-none",
           overlayClassName,
         )}

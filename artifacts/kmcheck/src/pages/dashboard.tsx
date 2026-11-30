@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { fadeUp } from "@/lib/motion-variants";
+import { useLightMotion } from "@/hooks/use-light-motion";
 import { cn } from "@/lib/utils";
 import { SEOHead, usePageSeo } from "@/components/seo";
 import { UserCountrySelect, AlbaniaKosovoLabel } from "@/components/user-country-select";
@@ -182,17 +183,12 @@ function DashboardStatCard({
 export default function Dashboard() {
   const { t, language } = useTranslation();
   const seo = usePageSeo("dashboard");
-  const { isSignedIn, isLoaded, user, refreshUser } = useAuth();
-  // Refresh credit balance on mount / focus (admin pack edits, pack purchase, redeem)
-  useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
-    void refreshUser();
-    const onFocus = () => { void refreshUser(); };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [isLoaded, isSignedIn, refreshUser]);
+  const { isSignedIn, isLoaded, user } = useAuth();
+  // Credit balance refresh: ClientAreaLayout → useClientAreaLiveRefresh (no duplicate focus hammer).
+  const lightMotion = useLightMotion();
   const [location, setLocation] = useLocation();
   const greeting = useGreeting(t);
+  const motionEnter = lightMotion ? false : ("hidden" as const);
   const activeView = parseDashboardView(location, language);
   const [accountCountry, setAccountCountry] = useState("");
   const [savingCountry, setSavingCountry] = useState(false);
@@ -568,7 +564,7 @@ export default function Dashboard() {
           {/* Page header — varies by active view */}
           <motion.div
             variants={fadeUp}
-            initial="hidden"
+            initial={motionEnter}
             animate="show"
             custom={0}
             className="flex items-center justify-between gap-4"
@@ -599,7 +595,7 @@ export default function Dashboard() {
           {activeView === "account" ? (
             <motion.div
               variants={fadeUp}
-              initial="hidden"
+              initial={motionEnter}
               animate="show"
               custom={1}
               className="space-y-6"
@@ -868,7 +864,7 @@ export default function Dashboard() {
             /* ── HELP VIEW ── */
             <motion.div
               variants={fadeUp}
-              initial="hidden"
+              initial={motionEnter}
               animate="show"
               custom={1}
               className="space-y-6"
@@ -901,7 +897,7 @@ export default function Dashboard() {
             /* ── LOYALTY VIEW ── */
             <motion.div
               variants={fadeUp}
-              initial="hidden"
+              initial={motionEnter}
               animate="show"
               custom={1}
             >
@@ -921,7 +917,7 @@ export default function Dashboard() {
             /* ── REPORTS VIEW ── */
             <motion.div
               variants={fadeUp}
-              initial="hidden"
+              initial={motionEnter}
               animate="show"
               custom={1}
               className="space-y-6"

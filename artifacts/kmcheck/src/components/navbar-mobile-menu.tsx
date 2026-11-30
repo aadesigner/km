@@ -33,11 +33,11 @@ const MobileMenuToggle = forwardRef<
     aria-expanded={open}
     className={cn(
       "md:hidden relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full touch-manipulation [-webkit-tap-highlight-color:transparent] transition-colors duration-150 active:scale-95",
-      open
-        ? "bg-primary/12 text-primary"
-        : isDarkNav
-          ? "text-white/85 [@media(hover:hover)]:hover:bg-white/10 [@media(hover:hover)]:hover:text-white"
-          : "text-foreground/70 [@media(hover:hover)]:hover:bg-muted/90 [@media(hover:hover)]:hover:text-foreground",
+      // Sit above the sheet overlay so the X can close without waiting for the arm delay.
+      open ? "z-[120] bg-primary/12 text-primary" : "z-auto",
+      !open && (isDarkNav
+        ? "text-white/85 [@media(hover:hover)]:hover:bg-white/10 [@media(hover:hover)]:hover:text-white"
+        : "text-foreground/70 [@media(hover:hover)]:hover:bg-muted/90 [@media(hover:hover)]:hover:text-foreground"),
       className,
     )}
     {...props}
@@ -151,6 +151,12 @@ export function NavbarMobileMenu({
             onOpenChange(!open);
           }
         }}
+        onPointerUp={() => {
+          // Clear after the synthetic click window so the next activation is not swallowed.
+          window.setTimeout(() => { openedByTouchRef.current = false; }, 320);
+        }}
+        onPointerCancel={() => { openedByTouchRef.current = false; }}
+        onPointerLeave={() => { openedByTouchRef.current = false; }}
         onClick={() => {
           if (openedByTouchRef.current) {
             openedByTouchRef.current = false;

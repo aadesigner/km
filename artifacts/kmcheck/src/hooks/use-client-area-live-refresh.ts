@@ -38,15 +38,16 @@ export function useClientAreaLiveRefresh(): void {
     const path = normalizeClientPath(window.location.pathname);
     if (!clientAreaPathKey(path)) return;
 
-    // Credits + reports: always pull fresh on client-area entry.
+    // Credits + reports: pull once on client-area entry (not again on every focus).
     void refreshUser();
     lastRefetchAtRef.current = Date.now();
     refetchClientAreaQueries(queryClient);
 
-    const maybeRefetchQueries = () => {
+    const maybeRefetch = () => {
       const now = Date.now();
       if (now - lastRefetchAtRef.current < VISIBILITY_REFETCH_MS) return;
       lastRefetchAtRef.current = now;
+      void refreshUser();
       refetchClientAreaQueries(queryClient);
     };
 
@@ -54,8 +55,7 @@ export function useClientAreaLiveRefresh(): void {
       if (document.visibilityState !== "visible") return;
       const current = normalizeClientPath(window.location.pathname);
       if (!clientAreaPathKey(current)) return;
-      void refreshUser();
-      maybeRefetchQueries();
+      maybeRefetch();
     };
 
     document.addEventListener("visibilitychange", onVisible);

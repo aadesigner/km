@@ -16,7 +16,9 @@ export function invalidateClientAreaQueries(queryClient: QueryClient): void {
 
 export function refetchClientAreaQueries(queryClient: QueryClient): void {
   for (const root of CLIENT_AREA_QUERY_ROOTS) {
-    void queryClient.refetchQueries({ queryKey: [root], type: "active" });
+    // cancelRefetch: false — don't abort an in-flight focus refetch and restart it
+    // (that made history/stats flip fetching and swallowed pager clicks).
+    void queryClient.refetchQueries({ queryKey: [root], type: "active", cancelRefetch: false });
   }
 }
 

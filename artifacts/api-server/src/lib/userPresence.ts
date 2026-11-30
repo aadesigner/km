@@ -1,6 +1,7 @@
 import { db, usersTable, vinLookupsTable } from "@workspace/db";
 import { and, count, desc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { logger } from "./logger.js";
+import { getLoyaltyProgressByUserIds, loyaltyLevel } from "./loyalty.js";
 
 const THROTTLE_MS = 60_000;
 const MAX_THROTTLE_MAP = 2_000;
@@ -61,6 +62,8 @@ export type OnlinePresenceUser = {
   acquisitionChannel: string | null;
   /** VIN reports / lookups on the account */
   totalReports: number;
+  /** Loyalty ladder level 0–5 */
+  loyaltyLevel: number;
 };
 
 export type OnlinePresenceCounts = {
@@ -130,6 +133,7 @@ type PresenceRowCore = {
 function mapPresenceUsers(
   rows: PresenceRowCore[],
   reportCounts: Map<string, number>,
+  loyaltyLevels: Map<string, number>,
 ): OnlinePresenceUser[] {
   return rows
     .filter((r) => r.lastSeenAt)
@@ -142,6 +146,7 @@ function mapPresenceUsers(
         lastSeenAt: r.lastSeenAt!.toISOString(),
         acquisitionChannel: channel,
         totalReports: reportCounts.get(r.id) ?? 0,
+        loyaltyLevel: loyaltyLevels.get(r.id) ?? 0,
       };
     });
 }
@@ -212,8 +217,16 @@ async function fetchPresenceUserList(
     rows = await fetchPresenceCoreRows(whereExtra, page, pageSize);
   }
 
-  const reportCounts = await loadReportCountsByUserIds(rows.map((r) => r.id));
-  return mapPresenceUsers(rows, reportCounts);
+  const userIds = rows.map((r) => r.id);
+  const [reportCounts, progressMap] = await Promise.all([
+    loadReportCountsByUserIds(userIds),
+    getLoyaltyProgressByUserIds(userIds),
+  ]);
+  const loyaltyLevels = new Map<string, number>();
+  for (const id of userIds) {
+    loyaltyLevels.set(id, loyaltyLevel(progressMap.get(id) ?? 0));
+  }
+  return mapPresenceUsers(rows, reportCounts, loyaltyLevels);
 }
 
 /** Paginated user list — 10 per page, fetched on demand from admin UI. */

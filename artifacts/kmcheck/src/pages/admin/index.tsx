@@ -447,6 +447,7 @@ type PresenceUser = {
   lastSeenAt: string;
   acquisitionChannel?: string | null;
   totalReports?: number;
+  loyaltyLevel?: number;
 };
 
 type PresenceUsersPage = {
@@ -511,6 +512,7 @@ function PresenceUserList({
           : "No channel";
         const reports = u.totalReports ?? 0;
         const reportsLabel = `${reports} report${reports === 1 ? "" : "s"}`;
+        const level = u.loyaltyLevel ?? 0;
         return (
           <Link key={u.id} href={`/adminx/users/${u.id}`}>
             <div className="group flex items-center gap-2 md:gap-3 px-3 py-2 md:px-4 md:py-3 hover:bg-muted/40 transition-colors">
@@ -526,6 +528,20 @@ function PresenceUserList({
                 ) : null}
               </div>
               <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
+                <Badge
+                  variant="secondary"
+                  className={cn(
+                    "text-[9px] md:text-[11px] px-1 py-0 md:px-1.5 font-semibold tabular-nums border-0",
+                    level >= 5
+                      ? "bg-amber-100 text-amber-900"
+                      : level === 0
+                        ? "bg-muted text-muted-foreground"
+                        : "bg-emerald-100 text-emerald-800",
+                  )}
+                  title={level >= 5 ? "Level 5 · Max" : `Level ${level}`}
+                >
+                  L{level}
+                </Badge>
                 <span
                   className={cn(
                     "inline-flex items-center max-w-[4.75rem] sm:max-w-[7.5rem] md:max-w-[9rem] truncate rounded border px-1 py-px md:px-1.5 md:py-0.5 md:rounded-md",
@@ -579,7 +595,7 @@ export default function AdminOverview() {
     ...ADMIN_QUERY_OPTIONS,
     queryKey: ["admin", "presence-users", presencePeriod, presencePage],
     queryFn: () => fetchPresenceUsersPage(presencePeriod, presencePage),
-    enabled: Boolean(stats?.onlinePresence),
+    enabled: Boolean(stats),
     staleTime: 30_000,
   });
 
@@ -886,62 +902,60 @@ export default function AdminOverview() {
           </div>
         </section>
 
-        {/* Online users */}
-        {stats?.onlinePresence && (
-          <section>
-            <SectionHead title="Online users" icon={Activity} />
-            <Panel className="overflow-hidden">
-              <div className="px-3.5 pt-3.5 pb-2.5 md:px-4 md:pt-4 md:pb-3 border-b border-border/40 bg-muted/20">
-                <PillTabs<PresencePeriod>
-                  value={presencePeriod}
-                  options={([
-                    { id: "now" as const, label: `Now · ${presenceCounts.now}` },
-                    { id: "today" as const, label: `Today · ${presenceCounts.today}` },
-                    { id: "yesterday" as const, label: `Yesterday · ${presenceCounts.yesterday}` },
-                  ])}
-                  onChange={(id) => setPresencePeriod(id)}
-                />
-              </div>
-              <div className="px-3.5 py-2.5 md:px-4 md:py-3 border-b border-border/40 flex items-center justify-between gap-2 bg-card">
-                <h3 className="text-xs md:text-sm font-semibold flex items-center gap-2">
-                  {presencePeriod === "now" && presenceCounts.now > 0 && (
-                    <span className="relative flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-40" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
-                    </span>
-                  )}
-                  {PRESENCE_LIST_LABELS[presencePeriod]}
-                </h3>
-                <span className="text-[11px] md:text-xs text-muted-foreground tabular-nums">
-                  {presenceTotal} user{presenceTotal === 1 ? "" : "s"}
-                </span>
-              </div>
-              <PresenceUserList
-                users={presenceUsers}
-                period={presencePeriod}
-                loading={presenceUsersLoading && !presencePageData}
+        {/* Online users — always shown once dashboard stats load */}
+        <section>
+          <SectionHead title="Online users" icon={Activity} />
+          <Panel className="overflow-hidden">
+            <div className="px-3.5 pt-3.5 pb-2.5 md:px-4 md:pt-4 md:pb-3 border-b border-border/40 bg-muted/20">
+              <PillTabs<PresencePeriod>
+                value={presencePeriod}
+                options={([
+                  { id: "now" as const, label: `Now · ${presenceCounts.now}` },
+                  { id: "today" as const, label: `Today · ${presenceCounts.today}` },
+                  { id: "yesterday" as const, label: `Yesterday · ${presenceCounts.yesterday}` },
+                ])}
+                onChange={(id) => setPresencePeriod(id)}
               />
-              {presencePageCount > 1 && (
-                <div className="border-t border-border/40 px-3.5 py-2.5 md:px-4 md:py-3 bg-muted/10">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-                    <p className="text-[11px] md:text-xs text-muted-foreground tabular-nums">
-                      {presenceUsersFetching && !presenceUsersLoading ? "Updating… · " : ""}
-                      Showing {presenceRangeStart}-{presenceRangeEnd} of {presenceTotal}
-                    </p>
-                    <PillTabs<number>
-                      value={presencePage}
-                      options={Array.from({ length: presencePageCount }).map((_, idx) => ({
-                        id: idx + 1,
-                        label: `Page ${idx + 1}`,
-                      }))}
-                      onChange={(id) => setPresencePage(id)}
-                    />
-                  </div>
+            </div>
+            <div className="px-3.5 py-2.5 md:px-4 md:py-3 border-b border-border/40 flex items-center justify-between gap-2 bg-card">
+              <h3 className="text-xs md:text-sm font-semibold flex items-center gap-2">
+                {presencePeriod === "now" && presenceCounts.now > 0 && (
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-40" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+                  </span>
+                )}
+                {PRESENCE_LIST_LABELS[presencePeriod]}
+              </h3>
+              <span className="text-[11px] md:text-xs text-muted-foreground tabular-nums">
+                {presenceTotal} user{presenceTotal === 1 ? "" : "s"}
+              </span>
+            </div>
+            <PresenceUserList
+              users={presenceUsers}
+              period={presencePeriod}
+              loading={presenceUsersLoading && !presencePageData}
+            />
+            {presencePageCount > 1 && (
+              <div className="border-t border-border/40 px-3.5 py-2.5 md:px-4 md:py-3 bg-muted/10">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                  <p className="text-[11px] md:text-xs text-muted-foreground tabular-nums">
+                    {presenceUsersFetching && !presenceUsersLoading ? "Updating… · " : ""}
+                    Showing {presenceRangeStart}-{presenceRangeEnd} of {presenceTotal}
+                  </p>
+                  <PillTabs<number>
+                    value={presencePage}
+                    options={Array.from({ length: presencePageCount }).map((_, idx) => ({
+                      id: idx + 1,
+                      label: `Page ${idx + 1}`,
+                    }))}
+                    onChange={(id) => setPresencePage(id)}
+                  />
                 </div>
-              )}
-            </Panel>
-          </section>
-        )}
+              </div>
+            )}
+          </Panel>
+        </section>
 
         {/* Country + payment breakdowns (same period pills as Performance) */}
         <section>

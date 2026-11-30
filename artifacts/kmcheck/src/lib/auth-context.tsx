@@ -1,6 +1,6 @@
 import {
   createContext, useContext, useState, useEffect,
-  useCallback, useRef, type ReactNode,
+  useCallback, useMemo, useRef, type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { clearAuthCache, readAuthCache, writeAuthCache } from "@/lib/auth-session-cache";
@@ -59,6 +59,26 @@ function assertActiveUser(user: AuthUser | undefined): asserts user is AuthUser 
   }
 }
 
+/** Avoid setUser → full tree re-render when /auth/me returns the same payload. */
+function authUsersEqual(a: AuthUser | null, b: AuthUser | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.id === b.id
+    && a.email === b.email
+    && a.name === b.name
+    && a.avatarUrl === b.avatarUrl
+    && a.isAdmin === b.isAdmin
+    && a.isEditor === b.isEditor
+    && a.isBanned === b.isBanned
+    && a.hasPassword === b.hasPassword
+    && a.countryCode === b.countryCode
+    && a.phonePrefix === b.phonePrefix
+    && a.phoneNational === b.phoneNational
+    && (a.creditBalance ?? 0) === (b.creditBalance ?? 0)
+  );
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUser | null>(() => readAuthCache());
@@ -105,13 +125,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const data = await res.json().catch(() => ({})) as MeResponse;
           if (data.banned) sessionStorage.setItem(AUTH_BANNED_STORAGE_KEY, "1");
           clearAuthCache();
-          setUser(null);
+          setUser((prev) => (prev == null ? prev : null));
         }
         return;
       }
       const data = await res.json() as MeResponse;
       const nextUser = applyMeResponse(data);
-      setUser(nextUser);
+      setUser((prev) => (authUsersEqual(prev, nextUser) ? prev : nextUser));
       persistUserSession(nextUser, data.sessionExpiresAt);
     } catch {
       // Keep existing session on transient network errors — do not force logout.
@@ -195,16 +215,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const isSignedIn = user !== null && !user.isBanned;
 
+  const value = useMemo<AuthContextValue>(() => ({
+    user,
+    isLoaded,
+    isSignedIn,
+    login,
+    register,
+    logout,
+    refreshUser,
+  }), [user, isLoaded, isSignedIn, login, register, logout, refreshUser]);
+
   return (
-    <AuthContext.Provider value={{
-      user,
-      isLoaded,
-      isSignedIn,
-      login,
-      register,
-      logout,
-      refreshUser,
-    }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

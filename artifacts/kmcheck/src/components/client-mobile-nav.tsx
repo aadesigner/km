@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
 import { FileText, Search, Award, HelpCircle, Tag } from "lucide-react";
@@ -63,11 +63,6 @@ export function ClientMobileNav() {
   const { isSignedIn } = useAuth();
   const [location, setLocation] = useLocation();
   const show = useShowClientMobileNav();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const currentPath = normalizeClientPath(location);
   const isDashboard = isDashboardLocation(currentPath, language);
@@ -116,13 +111,22 @@ export function ClientMobileNav() {
 
   const navigateTo = useCallback((href: string) => {
     const target = normalizeClientPath(href);
-    if (currentPath !== target) {
-      setLocation(href);
+    if (currentPath === target) return;
+
+    const dashLang = (path: string) => {
+      const m = path.match(/^\/([^/]+)\/dashboard(?:\/|$)/);
+      return m?.[1] ?? null;
+    };
+    const sameDashboardShell = Boolean(dashLang(currentPath) && dashLang(currentPath) === dashLang(target));
+
+    setLocation(href);
+    // Stay put when switching dashboard tabs; jump to top for real page changes.
+    if (!sameDashboardShell) {
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
-    window.scrollTo({ top: 0, behavior: "instant" });
   }, [currentPath, setLocation]);
 
-  if (!show || !mounted) return null;
+  if (!show) return null;
 
   const nav = (
     <nav
