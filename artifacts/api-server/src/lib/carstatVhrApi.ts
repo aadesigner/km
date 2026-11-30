@@ -1099,7 +1099,8 @@ async function purchaseOneVhrSource(
   };
 }
 
-async function fetchVhrJsonPayload(jsonUrl: string): Promise<unknown | null> {
+/** Fetch a Carstat VHR CDN JSON artifact (allowlisted hosts only — free, no /reports buy). */
+export async function fetchVhrJsonPayload(jsonUrl: string): Promise<unknown | null> {
   try {
     assertAllowedVhrReportUrl(jsonUrl);
     const res = await fetch(jsonUrl, {
@@ -1115,6 +1116,14 @@ async function fetchVhrJsonPayload(jsonUrl: string): Promise<unknown | null> {
     });
     return null;
   }
+}
+
+/** RU / Hangul leaves → English before normalize (same as post-buy ingest). */
+export function prepareVhrJsonPayloadForNormalize(payload: unknown): unknown {
+  let next = payload;
+  if (payloadContainsCyrillic(next)) next = translateVhrJsonRuToEn(next);
+  if (payloadContainsHangul(next)) next = translateVhrJsonKoToEn(next);
+  return next;
 }
 
 function isVhrNoDataError(err: unknown): boolean {

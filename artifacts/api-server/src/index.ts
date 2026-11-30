@@ -9,6 +9,8 @@ import { scheduleDbKeepalive } from "./lib/dbKeepalive.js";
 import { refreshVinSitemapShards } from "./lib/sitemapMaintenance.js";
 import { runOneShotCatalogMileageRepairOnBoot } from "./lib/mileageHistoryRepairJob.js";
 import { runOneShotCarstatBadDateWipeOnBoot } from "./lib/carstatBadDateWipeJob.js";
+import { runOneShotCarstatVhrCdnRenormalizeOnBoot } from "./lib/carstatVhrCdnRenormalizeJob.js";
+import { runOneShotCarstatStolenUntriggerOnBoot } from "./lib/carstatStolenUntriggerJob.js";
 import { invalidatePublicSettingsCache } from "./routes/payments.js";
 import { patchSystemSettingsSchema } from "./lib/schemaPatches.js";
 import { getEffectiveSystemSettings, consolidateSystemSettingsRows } from "./lib/systemSettings.js";
@@ -155,6 +157,14 @@ const server = app.listen(port, "0.0.0.0", async () => {
   // One-shot: drop Carstat events wrongly stamped 2026-09-17/18 (idempotent after marker).
   void runOneShotCarstatBadDateWipeOnBoot().catch((e) =>
     logger.warn({ err: e }, "Failed one-shot Carstat bad-date wipe"),
+  );
+  // One-shot: re-normalize Carstat VHR catalog from free CDN jsonUrl (photos / mileage / total_loss).
+  void runOneShotCarstatVhrCdnRenormalizeOnBoot().catch((e) =>
+    logger.warn({ err: e }, "Failed one-shot Carstat VHR CDN re-normalize"),
+  );
+  // One-shot: clear false-positive isStolen on all Carstat catalog + lookups.
+  void runOneShotCarstatStolenUntriggerOnBoot().catch((e) =>
+    logger.warn({ err: e }, "Failed one-shot Carstat stolen untrigger"),
   );
   // VIN shards are written at runtime — Railway build cannot reach postgres.railway.internal.
   void refreshVinSitemapShards()

@@ -41,6 +41,7 @@ import {
 } from "./history-dedupe.js";
 import { filterMileageHistoryForPersist } from "./mileageHistoryRepair.js";
 import { translateNormalizedReportRuToEn, translateRuToEn } from "./carstatVhrRuTranslate.js";
+import { applyCarstatNotStolenForServe } from "./carstatStolenUntrigger.js";
 import { parseKmFromText, resolveLatestOdometerKm } from "@workspace/odometer-resolve";
 import {
   normalizeKrwAmountText,
@@ -731,8 +732,10 @@ export async function enrichVinReportDataForServe(
     primaryUpdatedAt,
   ) ?? primaryData;
   const withFlags = applyMissingFloodFlagsForServe(merged) ?? merged;
+  // Carstat has no reliable "currently stolen" signal — never show stolen on serve.
+  const notStolen = applyCarstatNotStolenForServe(withFlags, catalogEntry?.providerName);
   // Cached reports may still hold Carstat RU labels — translate on every serve.
-  return translateNormalizedReportRuToEn(withFlags);
+  return translateNormalizedReportRuToEn(notStolen);
 }
 
 /** Push stamped catalog report data to every lookup row for a VIN (admin save / publish). */
@@ -4405,9 +4408,8 @@ export function normalizeCarstatResponse(body: Record<string, unknown>): Normali
       ?? (typeof insurance.totalLoss === "boolean" ? insurance.totalLoss : null)
     );
   const isSalvage = isSalvageFromInsurance || isSalvageFromLots;
-  const robberCnt = Number(insurance.robberCnt ?? insurance.theftCnt ?? 0);
-  const isStolen = robberCnt > 0
-    || !!(insurance.stolen ?? insurance.is_stolen ?? insurance.theft ?? insurance.isStolen);
+  // Carstat has no reliable "currently stolen" field — never flag these reports stolen.
+  const isStolen = false;
 
   const registryHistory = lotsHaveRegistryTimeline(lots)
     ? extractRegistryHistoryFromLots(lots)

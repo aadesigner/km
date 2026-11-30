@@ -1,30 +1,48 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-/** Inline €15.99 with smaller, faded cents — same treatment as pricing pages. */
+/** Inline price — default splits cents smaller/faded; `uniform` keeps one size/opacity. */
 export function PriceAmount({
   amount,
   currencySymbol,
   className,
   wholeClassName,
   centsClassName,
+  uniform = false,
+  decimalSeparator = ".",
+  trimZeroCents = false,
 }: {
   amount: number;
   currencySymbol: string;
   className?: string;
   wholeClassName?: string;
   centsClassName?: string;
+  /** Same size + full opacity for whole and cents (e.g. 14,99). */
+  uniform?: boolean;
+  decimalSeparator?: "." | ",";
+  /** Hide `.00` / `,00` when the amount is a whole number (e.g. discount €1). */
+  trimZeroCents?: boolean;
 }) {
   const [whole, fraction] = amount.toFixed(2).split(".");
+  const hideCents = trimZeroCents && fraction === "00";
+
   return (
     <span className={cn("inline-flex items-baseline tabular-nums tracking-tight", className)}>
       <span className={wholeClassName}>
         {currencySymbol}
         {whole}
       </span>
-      <span className={cn("text-[0.55em] font-bold", centsClassName ?? "text-current/70")}>
-        .{fraction}
-      </span>
+      {!hideCents && (
+        <span
+          className={cn(
+            !uniform && "text-[0.55em] font-bold",
+            centsClassName ?? (!uniform ? "text-current/70" : undefined),
+          )}
+        >
+          {decimalSeparator}
+          {fraction}
+        </span>
+      )}
     </span>
   );
 }

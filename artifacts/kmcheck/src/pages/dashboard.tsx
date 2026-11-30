@@ -274,8 +274,19 @@ export default function Dashboard() {
       <PriceAmount
         amount={amount}
         currencySymbol={loyaltyCurrencySymbol}
-        wholeClassName="text-[calc(1em-1px)]"
-        centsClassName="text-[calc(0.62em+1px)] font-semibold text-current/55"
+        uniform
+        decimalSeparator=","
+      />
+    ),
+    [loyaltyCurrencySymbol],
+  );
+  const loyaltyFmtDiscount = useCallback(
+    (amount: number) => (
+      <PriceAmount
+        amount={amount}
+        currencySymbol={loyaltyCurrencySymbol}
+        trimZeroCents
+        uniform
       />
     ),
     [loyaltyCurrencySymbol],
@@ -935,6 +946,7 @@ export default function Dashboard() {
                 <LoyaltyPageContent
                   loyalty={loyalty}
                   fmtPrice={loyaltyFmtPrice}
+                  fmtDiscount={loyaltyFmtDiscount}
                   language={language}
                 />
               ) : (
@@ -956,6 +968,7 @@ export default function Dashboard() {
                 <LoyaltyCompactStrip
                   loyalty={loyalty}
                   fmtPrice={loyaltyFmtPrice}
+                  fmtDiscount={loyaltyFmtDiscount}
                   language={language}
                 />
               )}

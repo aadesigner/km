@@ -36,17 +36,21 @@ function withPriceToken(template: string, token: string, priceNode: ReactNode): 
 export function LoyaltyCompactStrip({
   loyalty,
   fmtPrice,
+  fmtDiscount,
   language,
   className,
 }: {
   loyalty: LoyaltySnapshot;
   fmtPrice: FmtPrice;
+  /** Whole-euro discounts without `.00` (falls back to fmtPrice). */
+  fmtDiscount?: FmtPrice;
   language: string;
   className?: string;
 }) {
   const { t } = useTranslation();
   const savings = Math.max(0, loyalty.catalogSalePrice - loyalty.nextPrice);
   const isFirstReport = loyalty.progress <= 0;
+  const formatDiscount = fmtDiscount ?? fmtPrice;
 
   return (
     <Link
@@ -80,7 +84,7 @@ export function LoyaltyCompactStrip({
           {loyalty.atFloor
             ? t("loyalty_floor_locked")
             : savings > 0.009
-              ? withPriceToken(t("loyalty_saving_vs_start"), "{amount}", fmtPrice(savings))
+              ? withPriceToken(t("loyalty_saving_vs_start"), "{amount}", formatDiscount(savings))
               : t("loyalty_subtitle")}
         </p>
       </div>
@@ -217,10 +221,12 @@ function HorizontalLoyaltyPath({
 export function LoyaltyPageContent({
   loyalty,
   fmtPrice,
+  fmtDiscount,
   language,
 }: {
   loyalty: LoyaltySnapshot;
   fmtPrice: FmtPrice;
+  fmtDiscount?: FmtPrice;
   language: string;
 }) {
   const { t } = useTranslation();
@@ -231,6 +237,7 @@ export function LoyaltyPageContent({
   const floorPrice = loyalty.timeline[loyalty.timeline.length - 1]?.price ?? loyalty.nextPrice;
   const have = Math.min(loyalty.progress, PURCHASES_TO_MAX);
   const isFirstReport = loyalty.progress <= 0;
+  const formatDiscount = fmtDiscount ?? fmtPrice;
 
   return (
     <div className="space-y-6">
@@ -269,7 +276,7 @@ export function LoyaltyPageContent({
         </p>
         {savings > 0.009 && (
           <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400 font-medium">
-            {withPriceToken(t("loyalty_saving_vs_start"), "{amount}", fmtPrice(savings))}
+            {withPriceToken(t("loyalty_saving_vs_start"), "{amount}", formatDiscount(savings))}
           </p>
         )}
       </section>
