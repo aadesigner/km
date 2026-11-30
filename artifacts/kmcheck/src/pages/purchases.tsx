@@ -21,9 +21,10 @@ import {
 } from "lucide-react";
 import { SEOHead } from "@/components/seo";
 import { cn } from "@/lib/utils";
-import { formatDisplayPrice } from "@/lib/format-display-price";
+import { PriceAmount } from "@/components/marketing-price";
 import { motion } from "framer-motion";
 import { fadeUp } from "@/lib/motion-variants";
+import type { ReactNode } from "react";
 
 type Payment = {
   id: number;
@@ -81,10 +82,15 @@ function PaymentStatusBadge({ status }: { status: string }) {
   );
 }
 
-function formatMoney(currency: string, amount: number) {
-  if (currency === "EUR") return formatDisplayPrice(amount, "€");
-  if (currency === "USD") return formatDisplayPrice(amount, "$");
-  return `${currency} ${amount.toFixed(2)}`;
+function formatMoney(currency: string, amount: number): ReactNode {
+  const sym = currency === "EUR" ? "€" : currency === "USD" ? "$" : currency;
+  return (
+    <PriceAmount
+      amount={amount}
+      currencySymbol={sym}
+      centsClassName="text-[0.62em] font-semibold text-current/55"
+    />
+  );
 }
 
 function paymentMethodLabel(payment: Payment, t: (key: string) => string): string {

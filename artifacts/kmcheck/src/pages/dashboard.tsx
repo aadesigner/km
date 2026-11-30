@@ -14,7 +14,7 @@ import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { CLIENT_AREA_QUERY_OPTIONS, LOYALTY_QUERY_OPTIONS, orvalQuery } from "@/lib/query-options";
 import type { UserStats, LoyaltySnapshot } from "@workspace/api-client-react";
 import { LoyaltyCompactStrip, LoyaltyPageContent } from "@/components/loyalty-timeline";
-import { formatDisplayPrice } from "@/lib/format-display-price";
+import { PriceAmount } from "@/components/marketing-price";
 import {
   fetchUserHistory,
   userHistoryQueryKey,
@@ -265,13 +265,19 @@ export default function Dashboard() {
   const { data: loyalty } = useGetUserLoyalty({
     query: { enabled: authReady, ...orvalQuery<LoyaltySnapshot>(LOYALTY_QUERY_OPTIONS) },
   });
+  const loyaltyCurrencySymbol = useMemo(() => {
+    const cur = loyalty?.currency ?? "EUR";
+    return cur === "EUR" ? "€" : cur === "USD" ? "$" : cur;
+  }, [loyalty?.currency]);
   const loyaltyFmtPrice = useCallback(
-    (amount: number) => {
-      const cur = loyalty?.currency ?? "EUR";
-      const sym = cur === "EUR" ? "€" : cur === "USD" ? "$" : cur;
-      return formatDisplayPrice(amount, sym);
-    },
-    [loyalty?.currency],
+    (amount: number) => (
+      <PriceAmount
+        amount={amount}
+        currencySymbol={loyaltyCurrencySymbol}
+        centsClassName="text-[0.62em] font-semibold text-current/55"
+      />
+    ),
+    [loyaltyCurrencySymbol],
   );
 
   const deleteLookup = useDeleteUserVinLookup({

@@ -19,6 +19,7 @@ import { HeroVinForm } from "@/components/hero-vin-form";
 import { prefetchFlags } from "@/components/flag-img";
 import { useVinLookupDisabledForUser } from "@/hooks/use-site-public-flags";
 import { useLightMotion } from "@/hooks/use-light-motion";
+import { getVinValidationErrorKey } from "@/lib/vin-validation";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 import { cn } from "@/lib/utils";
 
@@ -75,11 +76,20 @@ export default function Home() {
     const cleaned = urlVin.trim().toUpperCase().replace(/[\s-]/g, "");
     return cleaned;
   });
+  const [vinError, setVinError] = useState("");
   const { displayPrice, basePrice: pricingBase, isDiscount, fmtPrice } = useDisplayPrice();
 
   const STEPS = useSteps(t);
 
   const vinLookupDisabled = useVinLookupDisabledForUser(user?.isAdmin);
+  const normalizedHomeVin = vin.trim().toUpperCase().replace(/[\s-]/g, "");
+
+  // Same as country / checkout: surface I/O/Q (and other format) issues once VIN is complete.
+  useEffect(() => {
+    if (normalizedHomeVin.length !== 17) return;
+    const key = getVinValidationErrorKey(normalizedHomeVin);
+    setVinError(key ? t(key) : "");
+  }, [normalizedHomeVin, t]);
   const heroMapsEnabled = useHeroMapsEnabled();
   const lightMotion = useLightMotion();
   // Phones: don't preload several heavy chunks while still scrolling the hero.
@@ -96,6 +106,12 @@ export default function Home() {
     e.preventDefault();
     if (vinLookupDisabled) return;
     const v = vin.trim().toUpperCase().replace(/[\s-]/g, "");
+    const validationKey = getVinValidationErrorKey(v);
+    if (validationKey) {
+      setVinError(t(validationKey));
+      return;
+    }
+    setVinError("");
     if (!isSignedIn) {
       const authPath = redirectGuestForVinCheckout(v, language);
       if (authPath) setLocation(authPath);
@@ -225,8 +241,12 @@ export default function Home() {
 
             <HeroVinForm
               vin={vin}
-              onVinChange={setVin}
+              onVinChange={(v) => {
+                setVin(v);
+                if (vinError) setVinError("");
+              }}
               onSubmit={handleCheck}
+              error={vinError}
               disabled={vinLookupDisabled}
               placeholder={language === "sq" ? t("vin_placeholder_chassis") : t("vin_placeholder")}
             />

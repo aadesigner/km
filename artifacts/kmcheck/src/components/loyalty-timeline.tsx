@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "wouter";
 import type { LoyaltySnapshot } from "@workspace/api-client-react";
 import { motion, useReducedMotion } from "framer-motion";
@@ -16,6 +17,21 @@ import { useLightMotion } from "@/hooks/use-light-motion";
 /** Purchases needed from Level 0 to Max (floor). */
 const PURCHASES_TO_MAX = 5;
 
+type FmtPrice = (n: number) => ReactNode;
+
+/** Inject a priced React node into an i18n template that contains `{token}`. */
+function withPriceToken(template: string, token: string, priceNode: ReactNode): ReactNode {
+  const parts = template.split(token);
+  if (parts.length === 1) return template;
+  return (
+    <>
+      {parts[0]}
+      {priceNode}
+      {parts.slice(1).join(token)}
+    </>
+  );
+}
+
 /** Compact one-row strip for the reports dashboard — links to the loyalty page. */
 export function LoyaltyCompactStrip({
   loyalty,
@@ -24,7 +40,7 @@ export function LoyaltyCompactStrip({
   className,
 }: {
   loyalty: LoyaltySnapshot;
-  fmtPrice: (n: number) => string;
+  fmtPrice: FmtPrice;
   language: string;
   className?: string;
 }) {
@@ -53,13 +69,13 @@ export function LoyaltyCompactStrip({
       />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold tracking-tight truncate">
-          {t("loyalty_next_report").replace("{price}", fmtPrice(loyalty.nextPrice))}
+          {withPriceToken(t("loyalty_next_report"), "{price}", fmtPrice(loyalty.nextPrice))}
         </p>
         <p className="text-[11px] text-muted-foreground truncate">
           {loyalty.atFloor
             ? t("loyalty_floor_locked")
             : savings > 0.009
-              ? t("loyalty_saving_vs_start").replace("{amount}", fmtPrice(savings))
+              ? withPriceToken(t("loyalty_saving_vs_start"), "{amount}", fmtPrice(savings))
               : t("loyalty_subtitle")}
         </p>
       </div>
@@ -83,7 +99,7 @@ function HorizontalLevelNode({
   level: number;
   price: number;
   status: "done" | "current" | "upcoming";
-  fmtPrice: (n: number) => string;
+  fmtPrice: FmtPrice;
   currentLabel: string;
   reduceMotion: boolean;
   index: number;
@@ -118,7 +134,7 @@ function HorizontalLevelNode({
 
       <p
         className={cn(
-          "mt-2 text-[10px] sm:text-xs font-bold tabular-nums leading-none",
+          "mt-2 text-[10px] sm:text-xs font-bold leading-none",
           isCurrent ? "text-foreground" : "text-muted-foreground",
         )}
       >
@@ -149,7 +165,7 @@ function HorizontalLoyaltyPath({
 }: {
   timeline: LoyaltySnapshot["timeline"];
   progress: number;
-  fmtPrice: (n: number) => string;
+  fmtPrice: FmtPrice;
   reduceMotion: boolean;
 }) {
   const { t } = useTranslation();
@@ -199,7 +215,7 @@ export function LoyaltyPageContent({
   language,
 }: {
   loyalty: LoyaltySnapshot;
-  fmtPrice: (n: number) => string;
+  fmtPrice: FmtPrice;
   language: string;
 }) {
   const { t } = useTranslation();
@@ -245,13 +261,13 @@ export function LoyaltyPageContent({
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
               {t("loyalty_next_label")}
             </p>
-            <p className="text-3xl sm:text-4xl font-black tracking-tight tabular-nums leading-none">
+            <p className="text-3xl sm:text-4xl font-black tracking-tight leading-none">
               {fmtPrice(loyalty.nextPrice)}
               <span className="ml-2 text-sm font-medium text-muted-foreground">{t("per_report")}</span>
             </p>
             {savings > 0.009 && (
               <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-400 font-medium">
-                {t("loyalty_saving_vs_start").replace("{amount}", fmtPrice(savings))}
+                {withPriceToken(t("loyalty_saving_vs_start"), "{amount}", fmtPrice(savings))}
               </p>
             )}
           </div>
@@ -280,16 +296,16 @@ export function LoyaltyPageContent({
       <section className="space-y-3">
         <h2 className="text-base sm:text-lg font-bold">{t("loyalty_how_title")}</h2>
         <ol className="space-y-2">
-          {[
+          {([
             { icon: Sparkles, title: t("loyalty_how_1_title"), body: t("loyalty_how_1_body"), n: "1" },
             { icon: TrendingDown, title: t("loyalty_how_2_title"), body: t("loyalty_how_2_body"), n: "2" },
             {
               icon: Infinity,
               title: t("loyalty_how_3_title"),
-              body: t("loyalty_how_3_body").replace("{floor}", fmtPrice(floorPrice)),
+              body: withPriceToken(t("loyalty_how_3_body"), "{floor}", fmtPrice(floorPrice)),
               n: "3",
             },
-          ].map(({ icon: Icon, title, body, n }) => (
+          ] as const).map(({ icon: Icon, title, body, n }) => (
             <li
               key={n}
               className="flex gap-3 rounded-xl border border-border/50 bg-card/40 px-3.5 py-3"
@@ -346,7 +362,7 @@ export function LoyaltyTimelineCard({
   className,
 }: {
   loyalty: LoyaltySnapshot;
-  fmtPrice: (n: number) => string;
+  fmtPrice: FmtPrice;
   className?: string;
 }) {
   const { language } = useTranslation();
