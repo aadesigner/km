@@ -1090,6 +1090,7 @@ export default function VinPublic({ params }: Props) {
           vin={vin}
           country={data.country}
           trim={data.trim}
+          make={data.make}
           photos={heroPhotos}
           photoAlternates={heroPhotoAlternates}
           locked={!data.isUnlocked}

@@ -17,6 +17,8 @@ type CarMakeLogoProps = {
   priority?: boolean;
   /** Show generic car icon when make/logo unavailable. Default true. */
   showFallback?: boolean;
+  /** Skip the built-in light plate (parent provides the background). */
+  plain?: boolean;
 };
 
 /** Light plate in both themes — dark OEM marks stay readable at night. */
@@ -59,6 +61,7 @@ export function CarMakeLogo({
   iconClassName,
   priority = false,
   showFallback = true,
+  plain = false,
 }: CarMakeLogoProps) {
   const src = resolveCarMakeLogoUrl(make);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -83,7 +86,7 @@ export function CarMakeLogo({
     <div
       className={cn(
         "flex items-center justify-center shrink-0 overflow-hidden",
-        LOGO_PLATE,
+        !plain && LOGO_PLATE,
         className,
       )}
     >
