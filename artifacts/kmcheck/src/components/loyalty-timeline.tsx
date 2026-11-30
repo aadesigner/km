@@ -209,8 +209,6 @@ export function LoyaltyPageContent({
   const savings = Math.max(0, loyalty.catalogSalePrice - loyalty.nextPrice);
   const floorPrice = loyalty.timeline[loyalty.timeline.length - 1]?.price ?? loyalty.nextPrice;
   const have = Math.min(loyalty.progress, PURCHASES_TO_MAX);
-  const left = Math.max(0, PURCHASES_TO_MAX - have);
-  const nextLevelLabel = useLoyaltyLevelLabel(Math.min(loyalty.level + 1, PURCHASES_TO_MAX));
 
   return (
     <div className="space-y-6">
@@ -258,17 +256,6 @@ export function LoyaltyPageContent({
             )}
           </div>
 
-          {!loyalty.atFloor && (
-            <p className="text-[11px] sm:text-xs text-muted-foreground leading-snug">
-              {t("loyalty_next_purchase_hint")
-                .replace("{left}", String(left))
-                .replace("{level}", nextLevelLabel)
-                .replace("{price}", fmtPrice(
-                  loyalty.timeline.find((s) => s.level === Math.min(loyalty.level + 1, PURCHASES_TO_MAX))?.price
-                    ?? loyalty.nextPrice - 1,
-                ))}
-            </p>
-          )}
         </div>
       </section>
 
