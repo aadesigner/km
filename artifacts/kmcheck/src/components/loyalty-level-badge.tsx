@@ -1,4 +1,4 @@
-import { Award, Circle, Crown, Gem, Medal, Star } from "lucide-react";
+import type { ReactNode, SVGProps } from "react";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n/context";
 import {
@@ -8,11 +8,125 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-const LEVEL_ICONS = [Circle, Star, Award, Medal, Gem, Crown] as const;
+type MarkProps = SVGProps<SVGSVGElement> & { title?: string };
+
+/**
+ * Custom loyalty ladder marks (L0–L5).
+ * One geometric language: ring → inner mark → dual ring → crest.
+ * Stroke-only, currentColor — reads as product UI, not game badges.
+ */
+function LevelMarkSvg({
+  children,
+  className,
+  title,
+  ...props
+}: MarkProps & { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden={title ? undefined : true}
+      role={title ? "img" : undefined}
+      className={cn("shrink-0", className)}
+      {...props}
+    >
+      {title ? <title>{title}</title> : null}
+      {children}
+    </svg>
+  );
+}
+
+/** L0 — open ring (starting / no progress) */
+function MarkL0(props: MarkProps) {
+  return (
+    <LevelMarkSvg {...props}>
+      <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.55" />
+    </LevelMarkSvg>
+  );
+}
+
+/** L1 — ring + center point */
+function MarkL1(props: MarkProps) {
+  return (
+    <LevelMarkSvg {...props}>
+      <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+    </LevelMarkSvg>
+  );
+}
+
+/** L2 — ring + horizontal bar */
+function MarkL2(props: MarkProps) {
+  return (
+    <LevelMarkSvg {...props}>
+      <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M8.25 12h7.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </LevelMarkSvg>
+  );
+}
+
+/** L3 — ring + chevron (rising) */
+function MarkL3(props: MarkProps) {
+  return (
+    <LevelMarkSvg {...props}>
+      <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="M8.5 13.25 12 9.75l3.5 3.5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </LevelMarkSvg>
+  );
+}
+
+/** L4 — dual ring + diamond */
+function MarkL4(props: MarkProps) {
+  return (
+    <LevelMarkSvg {...props}>
+      <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="12" cy="12" r="4.6" stroke="currentColor" strokeWidth="1.25" strokeOpacity="0.7" />
+      <path
+        d="M12 9.4 14.6 12 12 14.6 9.4 12z"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinejoin="round"
+      />
+    </LevelMarkSvg>
+  );
+}
+
+/** L5 — dual ring + filled crest (floor / Max) */
+function MarkL5(props: MarkProps) {
+  return (
+    <LevelMarkSvg {...props}>
+      <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="12" cy="12" r="4.85" stroke="currentColor" strokeWidth="1.25" />
+      <path
+        d="M12 8.85 14.85 12 12 15.15 9.15 12z"
+        fill="currentColor"
+        fillOpacity="0.92"
+      />
+    </LevelMarkSvg>
+  );
+}
+
+const LEVEL_MARKS = [MarkL0, MarkL1, MarkL2, MarkL3, MarkL4, MarkL5] as const;
 
 export function loyaltyLevelIcon(level: number) {
   const idx = Math.max(0, Math.min(5, Math.floor(level)));
-  return LEVEL_ICONS[idx] ?? Circle;
+  return LEVEL_MARKS[idx] ?? MarkL0;
+}
+
+export function LoyaltyLevelMark({
+  level,
+  className,
+  ...props
+}: MarkProps & { level: number }) {
+  const Icon = loyaltyLevelIcon(level);
+  return <Icon className={className} {...props} />;
 }
 
 export function useLoyaltyLevelLabel(level: number): string {
@@ -45,7 +159,7 @@ export function LoyaltyLevelBadge({
   const badge = (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full font-bold tracking-wide",
+        "inline-flex items-center gap-1.5 rounded-full font-semibold tracking-wide",
         size === "sm" ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]",
         atMax
           ? "bg-amber-400 text-amber-950"
@@ -54,7 +168,7 @@ export function LoyaltyLevelBadge({
         className,
       )}
     >
-      <Icon className={cn(iconSize, "shrink-0 opacity-90")} strokeWidth={2.25} aria-hidden />
+      <Icon className={cn(iconSize, "opacity-95")} aria-hidden />
       <span>{text}</span>
     </span>
   );
@@ -119,7 +233,7 @@ export function LoyaltyStepChip({
         )}
         aria-hidden
       >
-        <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={2.25} />
+        <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
       </span>
       <p
         className={cn(

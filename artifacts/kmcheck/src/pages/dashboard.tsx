@@ -183,8 +183,9 @@ function DashboardStatCard({
 export default function Dashboard() {
   const { t, language } = useTranslation();
   const seo = usePageSeo("dashboard");
-  const { isSignedIn, isLoaded, user } = useAuth();
-  // Credit balance refresh: ClientAreaLayout → useClientAreaLiveRefresh (no duplicate focus hammer).
+  const { isSignedIn, isLoaded, user, refreshUser } = useAuth();
+  // Mount/focus credit refresh: ClientAreaLayout → useClientAreaLiveRefresh.
+  // Explicit refreshUser() still used after account country/phone saves.
   const lightMotion = useLightMotion();
   const [location, setLocation] = useLocation();
   const greeting = useGreeting(t);
