@@ -134,14 +134,14 @@ function HorizontalLevelNode({
 
       <p
         className={cn(
-          "mt-2 text-[10px] sm:text-xs font-bold leading-none",
+          "mt-2.5 text-sm sm:text-base font-bold leading-none tracking-tight",
           isCurrent ? "text-foreground" : "text-muted-foreground",
         )}
       >
         {fmtPrice(price)}
       </p>
 
-      <p className="mt-1 hidden sm:block text-[10px] font-medium text-muted-foreground truncate max-w-full px-0.5">
+      <p className="mt-1.5 hidden sm:block text-[11px] font-medium text-muted-foreground truncate max-w-full px-0.5">
         {fullLabel}
       </p>
 
