@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/accordion";
 import {
   FileText, Search,
-  AlertCircle, User, HelpCircle,
+  User, HelpCircle,
   ShieldCheck, Zap, MessageCircle, CalendarDays, Globe, Loader2, Phone, PartyPopper, Coins, Info,
 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -274,7 +274,8 @@ export default function Dashboard() {
       <PriceAmount
         amount={amount}
         currencySymbol={loyaltyCurrencySymbol}
-        centsClassName="text-[0.62em] font-semibold text-current/55"
+        wholeClassName="text-[calc(1em-1px)]"
+        centsClassName="text-[calc(0.62em+1px)] font-semibold text-current/55"
       />
     ),
     [loyaltyCurrencySymbol],
@@ -548,24 +549,24 @@ export default function Dashboard() {
   const pendingBanner = showPendingBanner && pendingVin ? (
     <div
       className={cn(
-        "border-b border-primary/15 bg-primary/[0.07] dark:bg-primary/[0.1] px-4 py-3.5 sm:py-3",
-        // Loyalty page: hide on mobile so the ladder isn’t crowded by the checkout banner.
+        "px-4 pt-4 md:px-6 md:pt-5",
+        // Loyalty page: hide on mobile so the ladder isn’t crowded by the checkout notice.
         activeView === "loyalty" && "hidden md:block",
       )}
     >
-      <div className="mx-auto flex max-w-7xl flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div className="flex min-w-0 flex-col items-center gap-2 text-center sm:flex-row sm:items-center sm:gap-2.5 sm:text-left">
-          <p className="flex items-center justify-center gap-2 text-sm font-medium text-foreground sm:justify-start">
-            <AlertCircle className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-            <span>{t("pending_vin_banner")}</span>
+      <div className="mx-auto flex max-w-4xl items-center gap-3 rounded-xl border border-border/60 bg-muted/35 px-3.5 py-2.5 sm:gap-4 sm:px-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] sm:text-xs font-medium text-muted-foreground leading-snug">
+            {t("pending_vin_banner")}
           </p>
-          <span className="inline-flex max-w-full items-center truncate rounded-lg border border-border/70 bg-background/90 px-2.5 py-1.5 font-mono text-[12px] tracking-wider text-foreground shadow-sm dark:bg-background/50 sm:py-1 sm:text-xs">
+          <p className="mt-0.5 font-mono text-[13px] sm:text-sm font-semibold tracking-wide text-foreground truncate">
             {pendingVin}
-          </span>
+          </p>
         </div>
         <Button
           size="sm"
-          className="h-10 w-full shrink-0 rounded-full gap-1.5 sm:h-8 sm:w-auto"
+          variant="secondary"
+          className="h-8 shrink-0 gap-1.5 px-3 text-xs font-semibold"
           onClick={handlePendingVinCheckout}
         >
           <Zap className="h-3.5 w-3.5" />

@@ -88,7 +88,8 @@ function formatMoney(currency: string, amount: number): ReactNode {
     <PriceAmount
       amount={amount}
       currencySymbol={sym}
-      centsClassName="text-[0.62em] font-semibold text-current/55"
+      wholeClassName="text-[calc(1em-1px)]"
+      centsClassName="text-[calc(0.62em+1px)] font-semibold text-current/55"
     />
   );
 }

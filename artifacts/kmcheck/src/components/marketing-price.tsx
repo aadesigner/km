@@ -6,17 +6,19 @@ export function PriceAmount({
   amount,
   currencySymbol,
   className,
+  wholeClassName,
   centsClassName,
 }: {
   amount: number;
   currencySymbol: string;
   className?: string;
+  wholeClassName?: string;
   centsClassName?: string;
 }) {
   const [whole, fraction] = amount.toFixed(2).split(".");
   return (
     <span className={cn("inline-flex items-baseline tabular-nums tracking-tight", className)}>
-      <span>
+      <span className={wholeClassName}>
         {currencySymbol}
         {whole}
       </span>

@@ -2098,6 +2098,12 @@
   "loyalty_forever_body": "Çmimi yt i anëtarit nuk rritet më. Sa më shumë blen, aq më lirë i ke raportet e ardhshme.",
   "loyalty_cta_check": "Kontrollo një VIN",
   "loyalty_cta_pricing": "Shiko çmimet",
+  "coverage_world_view": "Pamja e botës",
+  "coverage_tap_to_explore": "Prek një treg",
+  "coverage_live_activity": "Aktivitet i drejtpërdrejtë",
+  "coverage_markets_label": "Tregjet",
+  "coverage_explore_hint": "Zgjidh një treg për t’u afruar",
+  "checkout_error_free_coupon_fetch": "Nuk mundëm ta dorëzojmë raportin ende. Kuponi yt falas mbetet i vlefshëm — provo përsëri pas pak.",
   "loyalty_next_label": "Raporti i radhës",
   "loyalty_level": "Niveli {n}",
   "loyalty_level_max": "Niveli {n} · Maks"
