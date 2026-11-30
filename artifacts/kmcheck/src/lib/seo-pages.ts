@@ -41,6 +41,7 @@ export const PATH_TO_SEO_KEY: Record<string, SeoPageKey> = {
   "/dashboard": "dashboard",
   "/dashboard/account": "dashboard",
   "/dashboard/help": "dashboard",
+  "/dashboard/loyalty": "dashboard",
   "/checkout": "checkout",
   "/purchases": "purchases",
   "/vin/processing": "vin_result",

@@ -191,6 +191,12 @@ export default function Dashboard() {
   const greeting = useGreeting(t);
   const motionEnter = lightMotion ? false : ("hidden" as const);
   const activeView = parseDashboardView(location, language);
+  const documentTitle = useMemo(() => {
+    if (activeView === "account") return `${t("account")} — kmcheck.com`;
+    if (activeView === "help") return `${t("help_title")} — kmcheck.com`;
+    if (activeView === "loyalty") return `${t("loyalty_title")} — kmcheck.com`;
+    return seo.title;
+  }, [activeView, t, seo.title]);
   const [accountCountry, setAccountCountry] = useState("");
   const [savingCountry, setSavingCountry] = useState(false);
   const [countryMsg, setCountryMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -565,7 +571,7 @@ export default function Dashboard() {
 
   return (
     <>
-    <SEOHead title={seo.title} description={seo.description} lang={seo.lang} noIndex />
+    <SEOHead title={documentTitle} description={seo.description} lang={seo.lang} noIndex />
     <ClientAreaLayout before={pendingBanner}>
       <div className="max-w-4xl mx-auto px-4 md:px-6 py-8 md:py-10 space-y-8">
 
