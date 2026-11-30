@@ -1,39 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import type { LoyaltySnapshot } from "@workspace/api-client-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, ChevronRight, Infinity, Sparkles, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n/context";
-import { LoyaltyLevelBadge, loyaltyLevelCode, useLoyaltyLevelLabel } from "@/components/loyalty-level-badge";
+import {
+  LoyaltyLevelBadge,
+  loyaltyLevelCode,
+  useLoyaltyLevelLabel,
+} from "@/components/loyalty-level-badge";
 import { dashboardPath } from "@/lib/dashboard-nav";
 import { Button } from "@/components/ui/button";
 import { useLightMotion } from "@/hooks/use-light-motion";
 
-const MAX_UNITS = 5;
-
-/** Units needed to unlock this level from the previous one (L0 is the start). */
-function stepNeed(level: number): number {
-  if (level <= 0) return 0;
-  if (level >= MAX_UNITS) return MAX_UNITS; // cumulative to Max
-  return 1;
-}
-
-/** How far the user has filled this step’s meter. */
-function stepHave(level: number, progress: number): number {
-  const p = Math.max(0, Math.floor(progress));
-  if (level <= 0) return 0;
-  if (level >= MAX_UNITS) return Math.min(MAX_UNITS, p);
-  // Levels 1–4: one purchase unlocks that rung
-  return p >= level ? 1 : 0;
-}
-
-function stepFractionLabel(level: number, progress: number): string | null {
-  if (level <= 0) return null;
-  const need = stepNeed(level);
-  const have = stepHave(level, progress);
-  return `${have}/${need}`;
-}
+/** Purchases needed from Level 0 to Max (floor). */
+const PURCHASES_TO_MAX = 5;
 
 /** Compact one-row strip for the reports dashboard — links to the loyalty page. */
 export function LoyaltyCompactStrip({
@@ -90,216 +71,125 @@ export function LoyaltyCompactStrip({
   );
 }
 
-function TimelineStepRow({
+function HorizontalLevelNode({
   level,
   price,
   status,
-  progress,
   fmtPrice,
-  index,
+  currentLabel,
   reduceMotion,
+  index,
 }: {
   level: number;
   price: number;
   status: "done" | "current" | "upcoming";
-  progress: number;
   fmtPrice: (n: number) => string;
-  index: number;
+  currentLabel: string;
   reduceMotion: boolean;
+  index: number;
 }) {
-  const { t } = useTranslation();
   const fullLabel = useLoyaltyLevelLabel(level);
-  const fraction = stepFractionLabel(level, progress);
+  const code = loyaltyLevelCode(level);
   const isCurrent = status === "current";
   const isDone = status === "done";
-  const isMax = level >= MAX_UNITS;
-  const need = stepNeed(level);
-  const have = stepHave(level, progress);
-  const fillPct = need > 0 ? Math.round((have / need) * 100) : 100;
+  const isMax = level >= PURCHASES_TO_MAX;
 
   return (
     <motion.li
-      initial={reduceMotion ? false : { opacity: 0, x: -12 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ delay: reduceMotion ? 0 : 0.06 * index, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      className="relative flex gap-3 sm:gap-4"
+      initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: reduceMotion ? 0 : 0.04 * index, duration: 0.28 }}
+      className="relative z-[1] flex flex-1 min-w-0 flex-col items-center text-center"
+      title={fullLabel}
     >
-      {/* Rail node */}
-      <div className="relative z-[1] flex w-10 sm:w-12 shrink-0 flex-col items-center">
-        <motion.div
-          className={cn(
-            "flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 text-[11px] sm:text-xs font-bold tabular-nums",
-            isDone && "border-emerald-500 bg-emerald-500 text-white",
-            isCurrent && "border-emerald-500 bg-emerald-600 text-white shadow-md shadow-emerald-600/30 ring-4 ring-emerald-500/15",
-            status === "upcoming" && "border-border bg-background text-muted-foreground",
-            isMax && isDone && "border-amber-400 bg-amber-400 text-amber-950",
-            isMax && isCurrent && "border-amber-400 bg-amber-400 text-amber-950 ring-amber-400/20",
-          )}
-          animate={
-            isCurrent && !reduceMotion
-              ? { scale: [1, 1.04, 1] }
-              : undefined
-          }
-          transition={
-            isCurrent && !reduceMotion
-              ? { repeat: Infinity, duration: 2.4, ease: "easeInOut" }
-              : undefined
-          }
-        >
-          {isDone ? <Check className="h-4 w-4" strokeWidth={2.5} /> : loyaltyLevelCode(level)}
-        </motion.div>
-      </div>
-
-      {/* Card */}
-      <div
+      <motion.span
         className={cn(
-          "min-w-0 flex-1 rounded-xl border px-3.5 py-3 sm:px-4 sm:py-3.5 transition-colors",
-          isCurrent && "border-emerald-500/50 bg-emerald-500/[0.08] shadow-sm shadow-emerald-500/10",
-          isDone && "border-emerald-500/20 bg-emerald-500/[0.04]",
-          status === "upcoming" && "border-border/60 bg-card/50",
-          isMax && (isCurrent || isDone) && "border-amber-500/35 bg-amber-500/[0.07]",
+          "flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border-2 text-[10px] sm:text-[11px] font-bold tabular-nums",
+          isDone && "border-emerald-500 bg-emerald-500 text-white",
+          isCurrent && !isMax && "border-emerald-500 bg-emerald-600 text-white shadow-md shadow-emerald-600/25 ring-4 ring-emerald-500/15",
+          isCurrent && isMax && "border-amber-400 bg-amber-400 text-amber-950 shadow-md shadow-amber-400/25 ring-4 ring-amber-400/20",
+          status === "upcoming" && "border-border bg-background text-muted-foreground",
+          isDone && isMax && "border-amber-400 bg-amber-400 text-amber-950",
+        )}
+        aria-label={fullLabel}
+      >
+        {isDone ? <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={2.5} /> : code}
+      </motion.span>
+
+      <p
+        className={cn(
+          "mt-2 text-[10px] sm:text-xs font-bold tabular-nums leading-none",
+          isCurrent ? "text-foreground" : "text-muted-foreground",
         )}
       >
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-sm font-bold tracking-tight truncate">{fullLabel}</p>
-            <p className="text-lg sm:text-xl font-black tabular-nums tracking-tight leading-none mt-1">
-              {fmtPrice(price)}
-              <span className="ml-1.5 text-[11px] font-medium text-muted-foreground">{t("per_report")}</span>
-            </p>
-          </div>
-          <div className="shrink-0 text-right">
-            {isCurrent && (
-              <span className="inline-flex rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-white">
-                {t("loyalty_you_are_here")}
-              </span>
-            )}
-            {isDone && !isCurrent && (
-              <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
-                {t("loyalty_step_unlocked")}
-              </span>
-            )}
-            {status === "upcoming" && fraction && (
-              <span className="text-[10px] font-semibold tabular-nums text-muted-foreground">
-                {fraction}
-              </span>
-            )}
-          </div>
-        </div>
+        {fmtPrice(price)}
+      </p>
 
-        {/* Fraction meter — how to unlock this rung */}
-        {level > 0 && (
-          <div className="mt-2.5 space-y-1">
-            <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px]">
-              <span className="text-muted-foreground">
-                {isMax
-                  ? t("loyalty_step_to_max")
-                  : isDone
-                    ? t("loyalty_step_unlocked")
-                    : t("loyalty_step_to_unlock")}
-              </span>
-              <span
-                className={cn(
-                  "font-bold tabular-nums",
-                  isDone || have >= need
-                    ? "text-emerald-700 dark:text-emerald-400"
-                    : "text-foreground",
-                )}
-              >
-                {fraction}
-              </span>
-            </div>
-            <div className="h-1.5 rounded-full bg-muted/80 overflow-hidden">
-              <motion.div
-                className={cn(
-                  "h-full rounded-full",
-                  isMax ? "bg-amber-400" : "bg-emerald-500",
-                )}
-                initial={reduceMotion ? false : { width: 0 }}
-                animate={{ width: `${fillPct}%` }}
-                transition={{ delay: reduceMotion ? 0 : 0.15 + index * 0.05, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-              />
-            </div>
-          </div>
-        )}
-        {level === 0 && (
-          <p className="mt-2 text-[11px] text-muted-foreground leading-snug">
-            {t("loyalty_step_start_hint")}
-          </p>
-        )}
-      </div>
+      <p className="mt-1 hidden sm:block text-[10px] font-medium text-muted-foreground truncate max-w-full px-0.5">
+        {fullLabel}
+      </p>
+
+      {isCurrent ? (
+        <span className="mt-1.5 inline-flex rounded-full bg-emerald-600 px-1.5 py-0.5 text-[8px] sm:text-[9px] font-semibold text-white leading-none">
+          {currentLabel}
+        </span>
+      ) : (
+        <span className="mt-1.5 h-[14px]" aria-hidden />
+      )}
     </motion.li>
   );
 }
 
-function TimelineRail({
+/** Full-width horizontal price path (L0 → Max). */
+function HorizontalLoyaltyPath({
+  timeline,
   progress,
+  fmtPrice,
   reduceMotion,
-  stepCount,
 }: {
+  timeline: LoyaltySnapshot["timeline"];
   progress: number;
+  fmtPrice: (n: number) => string;
   reduceMotion: boolean;
-  stepCount: number;
 }) {
-  // Fill height: progress / 5 of the rail between first and last node centers
-  const fillPct = Math.min(100, (Math.min(progress, MAX_UNITS) / MAX_UNITS) * 100);
+  const { t } = useTranslation();
+  const have = Math.min(Math.max(0, progress), PURCHASES_TO_MAX);
+  // Fill spans the connectors between 6 nodes (5 segments).
+  const fillPct = (have / PURCHASES_TO_MAX) * 100;
 
   return (
-    <div
-      className="pointer-events-none absolute left-0 top-5 bottom-5 w-10 sm:w-12 flex justify-center"
-      aria-hidden
-    >
-      <div className="relative w-0.5 rounded-full bg-border/70 overflow-hidden self-stretch">
-        <motion.div
-          className="absolute inset-x-0 top-0 origin-top rounded-full bg-gradient-to-b from-emerald-400 via-emerald-500 to-amber-400"
-          initial={reduceMotion ? false : { height: 0 }}
-          animate={{ height: `${fillPct}%` }}
-          transition={{ duration: reduceMotion ? 0 : 0.8, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
-        />
+    <div className="rounded-2xl border border-border/60 bg-card/40 px-2.5 py-4 sm:px-4 sm:py-5">
+      <div className="relative">
+        {/* Track behind nodes — full width */}
+        <div
+          className="pointer-events-none absolute left-[8%] right-[8%] top-[18px] sm:top-[20px] h-0.5 rounded-full bg-border/70"
+          aria-hidden
+        >
+          <motion.div
+            className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-amber-400"
+            initial={reduceMotion ? false : { width: 0 }}
+            animate={{ width: `${fillPct}%` }}
+            transition={{ duration: reduceMotion ? 0 : 0.65, ease: [0.22, 1, 0.36, 1] }}
+          />
+        </div>
+
+        <ol className="relative flex w-full items-start justify-between gap-0">
+          {timeline.map((step, index) => (
+            <HorizontalLevelNode
+              key={step.level}
+              level={step.level}
+              price={step.price}
+              status={step.status}
+              fmtPrice={fmtPrice}
+              currentLabel={t("loyalty_you_are_here")}
+              reduceMotion={reduceMotion}
+              index={index}
+            />
+          ))}
+        </ol>
       </div>
-      {/* Soft pulse on the next rung tip */}
-      {!reduceMotion && progress < MAX_UNITS && (
-        <motion.span
-          className="absolute left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-emerald-400 shadow shadow-emerald-400/40"
-          style={{ top: `calc(${fillPct}% - 4px)` }}
-          animate={{ opacity: [0.35, 1, 0.35], scale: [0.85, 1.15, 0.85] }}
-          transition={{ repeat: Infinity, duration: 1.8, ease: "easeInOut" }}
-        />
-      )}
-      <span className="sr-only">{stepCount} steps</span>
     </div>
   );
-}
-
-/** Animated demo: one climb 0→5 for newcomers, then settles on real progress. */
-function useDemoProgress(realProgress: number, enabled: boolean, reduceMotion: boolean) {
-  const [demo, setDemo] = useState(realProgress);
-  const [playing, setPlaying] = useState(false);
-
-  useEffect(() => {
-    if (!enabled || reduceMotion || realProgress > 0) {
-      setDemo(realProgress);
-      setPlaying(false);
-      return;
-    }
-
-    let step = 0;
-    setDemo(0);
-    setPlaying(true);
-    const id = window.setInterval(() => {
-      step += 1;
-      if (step > MAX_UNITS) {
-        window.clearInterval(id);
-        setDemo(realProgress);
-        setPlaying(false);
-        return;
-      }
-      setDemo(step);
-    }, 850);
-    return () => window.clearInterval(id);
-  }, [realProgress, enabled, reduceMotion]);
-
-  return { progress: demo, playing };
 }
 
 /** Full loyalty explanation page content. */
@@ -318,27 +208,9 @@ export function LoyaltyPageContent({
   const reduceMotion = Boolean(light || prefersReduced);
   const savings = Math.max(0, loyalty.catalogSalePrice - loyalty.nextPrice);
   const floorPrice = loyalty.timeline[loyalty.timeline.length - 1]?.price ?? loyalty.nextPrice;
-  const unitsToMax = MAX_UNITS;
-  const unitsHave = Math.min(loyalty.progress, unitsToMax);
-
-  // Visual demo: one climb at L0 so newcomers see how levels rise
-  const { progress: demoProgress, playing: showingDemo } = useDemoProgress(
-    loyalty.progress,
-    true,
-    reduceMotion,
-  );
-  const displayProgress = showingDemo ? demoProgress : loyalty.progress;
-  const displayTimeline = useMemo(() => {
-    // Rebuild statuses from displayProgress for the demo animation
-    const currentIdx = Math.min(displayProgress, MAX_UNITS);
-    return loyalty.timeline.map((step) => {
-      let status: "done" | "current" | "upcoming";
-      if (step.level < currentIdx) status = "done";
-      else if (step.level === currentIdx) status = "current";
-      else status = "upcoming";
-      return { ...step, status };
-    });
-  }, [loyalty.timeline, displayProgress]);
+  const have = Math.min(loyalty.progress, PURCHASES_TO_MAX);
+  const left = Math.max(0, PURCHASES_TO_MAX - have);
+  const nextLevelLabel = useLoyaltyLevelLabel(Math.min(loyalty.level + 1, PURCHASES_TO_MAX));
 
   return (
     <div className="space-y-6">
@@ -365,8 +237,8 @@ export function LoyaltyPageContent({
             ) : (
               <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
                 {t("loyalty_overall_progress")
-                  .replace("{have}", String(unitsHave))
-                  .replace("{need}", String(unitsToMax))}
+                  .replace("{have}", String(have))
+                  .replace("{need}", String(PURCHASES_TO_MAX))}
               </span>
             )}
           </div>
@@ -386,61 +258,35 @@ export function LoyaltyPageContent({
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <div className="h-2 rounded-full bg-muted/80 overflow-hidden">
-              <motion.div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400"
-                initial={reduceMotion ? false : { width: 0 }}
-                animate={{ width: `${(unitsHave / unitsToMax) * 100}%` }}
-                transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-              />
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              {loyalty.atFloor
-                ? t("loyalty_floor_locked")
-                : t("loyalty_overall_hint").replace("{left}", String(Math.max(0, unitsToMax - unitsHave)))}
+          {!loyalty.atFloor && (
+            <p className="text-[11px] sm:text-xs text-muted-foreground leading-snug">
+              {t("loyalty_next_purchase_hint")
+                .replace("{left}", String(left))
+                .replace("{level}", nextLevelLabel)
+                .replace("{price}", fmtPrice(
+                  loyalty.timeline.find((s) => s.level === Math.min(loyalty.level + 1, PURCHASES_TO_MAX))?.price
+                    ?? loyalty.nextPrice - 1,
+                ))}
             </p>
-          </div>
+          )}
         </div>
       </section>
 
-      {/* Animated path */}
+      {/* Horizontal path */}
       <section className="space-y-3">
-        <div className="flex items-end justify-between gap-2">
-          <div>
-            <h2 className="text-base sm:text-lg font-bold">{t("loyalty_path_title")}</h2>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              {t("loyalty_path_subtitle")}
-            </p>
-          </div>
-          {showingDemo && (
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 animate-pulse">
-              {t("loyalty_demo_label")}
-            </span>
-          )}
+        <div>
+          <h2 className="text-base sm:text-lg font-bold">{t("loyalty_path_title")}</h2>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+            {t("loyalty_path_subtitle")}
+          </p>
         </div>
 
-        <div className="relative pl-0">
-          <TimelineRail
-            progress={displayProgress}
-            reduceMotion={reduceMotion}
-            stepCount={displayTimeline.length}
-          />
-          <ol className="relative space-y-3 sm:space-y-3.5">
-            {displayTimeline.map((step, index) => (
-              <TimelineStepRow
-                key={step.level}
-                level={step.level}
-                price={step.price}
-                status={step.status}
-                progress={displayProgress}
-                fmtPrice={fmtPrice}
-                index={index}
-                reduceMotion={reduceMotion}
-              />
-            ))}
-          </ol>
-        </div>
+        <HorizontalLoyaltyPath
+          timeline={loyalty.timeline}
+          progress={loyalty.progress}
+          fmtPrice={fmtPrice}
+          reduceMotion={reduceMotion}
+        />
       </section>
 
       {/* How it works */}
@@ -456,12 +302,9 @@ export function LoyaltyPageContent({
               body: t("loyalty_how_3_body").replace("{floor}", fmtPrice(floorPrice)),
               n: "3",
             },
-          ].map(({ icon: Icon, title, body, n }, i) => (
-            <motion.li
+          ].map(({ icon: Icon, title, body, n }) => (
+            <li
               key={n}
-              initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: reduceMotion ? 0 : 0.05 * i, duration: 0.3 }}
               className="flex gap-3 rounded-xl border border-border/50 bg-card/40 px-3.5 py-3"
             >
               <div className="relative shrink-0">
@@ -478,7 +321,7 @@ export function LoyaltyPageContent({
                   {body}
                 </p>
               </div>
-            </motion.li>
+            </li>
           ))}
         </ol>
       </section>
