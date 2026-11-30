@@ -291,6 +291,18 @@ export default function Dashboard() {
     ),
     [loyaltyCurrencySymbol],
   );
+  /** Timeline step prices — smaller/faded cents (previous look). */
+  const loyaltyFmtTimeline = useCallback(
+    (amount: number) => (
+      <PriceAmount
+        amount={amount}
+        currencySymbol={loyaltyCurrencySymbol}
+        wholeClassName="text-[calc(1em-1px)]"
+        centsClassName="text-[calc(0.62em+1px)] font-semibold text-current/55"
+      />
+    ),
+    [loyaltyCurrencySymbol],
+  );
 
   const deleteLookup = useDeleteUserVinLookup({
     mutation: {
@@ -945,8 +957,9 @@ export default function Dashboard() {
               {loyalty ? (
                 <LoyaltyPageContent
                   loyalty={loyalty}
-                  fmtPrice={loyaltyFmtPrice}
+                  fmtPrice={loyaltyFmtTimeline}
                   fmtDiscount={loyaltyFmtDiscount}
+                  fmtTimeline={loyaltyFmtTimeline}
                   language={language}
                 />
               ) : (

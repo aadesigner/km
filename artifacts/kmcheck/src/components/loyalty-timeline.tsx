@@ -222,11 +222,14 @@ export function LoyaltyPageContent({
   loyalty,
   fmtPrice,
   fmtDiscount,
+  fmtTimeline,
   language,
 }: {
   loyalty: LoyaltySnapshot;
   fmtPrice: FmtPrice;
   fmtDiscount?: FmtPrice;
+  /** Step prices on the path — keep classic smaller/faded cents when set. */
+  fmtTimeline?: FmtPrice;
   language: string;
 }) {
   const { t } = useTranslation();
@@ -238,6 +241,7 @@ export function LoyaltyPageContent({
   const have = Math.min(loyalty.progress, PURCHASES_TO_MAX);
   const isFirstReport = loyalty.progress <= 0;
   const formatDiscount = fmtDiscount ?? fmtPrice;
+  const formatTimeline = fmtTimeline ?? fmtPrice;
 
   return (
     <div className="space-y-6">
@@ -293,7 +297,7 @@ export function LoyaltyPageContent({
         <HorizontalLoyaltyPath
           timeline={loyalty.timeline}
           progress={loyalty.progress}
-          fmtPrice={fmtPrice}
+          fmtPrice={formatTimeline}
           reduceMotion={reduceMotion}
         />
       </section>
