@@ -7,7 +7,7 @@ import { I18nProvider } from "@/i18n/context";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { Layout } from "@/components/layout";
-import { useEffect, useRef, Suspense, type ReactNode } from "react";
+import { useEffect, Suspense, type ReactNode } from "react";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 import { RouteSEO } from "@/components/seo";
 import NotFound from "@/pages/not-found";
@@ -92,22 +92,11 @@ const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 function ScrollToTop() {
   const [location] = useLocation();
-  const prevRef = useRef(location);
 
   useEffect(() => {
-    const prev = prevRef.current;
-    prevRef.current = location;
-
-    // Dashboard tabs share one page shell — jumping to top on every subnav click feels glitchy.
-    const dashboardLang = (path: string) => {
-      const m = path.split("?")[0]?.match(/^\/([^/]+)\/dashboard(?:\/|$)/);
-      return m?.[1] ?? null;
-    };
-    const prevLang = dashboardLang(prev);
-    const nextLang = dashboardLang(location);
-    if (prevLang && prevLang === nextLang) return;
-
-    window.scrollTo({ top: 0, behavior: "instant" });
+    // Include dashboard tab switches (reports / loyalty / account / help) —
+    // staying mid-page after a mobile bottom-nav change feels broken.
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [location]);
   return null;
 }

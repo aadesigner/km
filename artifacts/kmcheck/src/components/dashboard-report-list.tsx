@@ -22,6 +22,8 @@ import {
   isVinImageSessionLoaded,
   markVinImageSessionLoaded,
 } from "@/lib/vin-image-cache";
+import { CarMakeLogo } from "@/components/car-make-logo";
+import { resolveCarMakeLogoUrl } from "@/lib/car-make-logo";
 
 const SORT_OPTIONS: DashboardLookupSort[] = [
   "newest",
@@ -82,7 +84,47 @@ function resolveReportPhotoCandidates(data: VinLookup["data"]): string[] {
   return [];
 }
 
-function ReportListThumbnail({ sources, alt }: { sources: string[]; alt: string }) {
+function ReportListMakeOrCarFallback({
+  make,
+  alt,
+  pulse = false,
+}: {
+  make?: string | null;
+  alt: string;
+  /** While a real photo is still loading — never start a logo network fetch. */
+  pulse?: boolean;
+}) {
+  if (!pulse && make && resolveCarMakeLogoUrl(make)) {
+    return (
+      <CarMakeLogo
+        make={make}
+        alt={alt}
+        className="report-list-thumb-fallback h-11 w-11 sm:h-14 sm:w-14 rounded-none"
+        iconClassName="h-4 w-4 sm:h-5 sm:w-5"
+      />
+    );
+  }
+  return (
+    <div className="report-list-thumb-fallback h-11 w-11 sm:h-14 sm:w-14 bg-primary/10 flex items-center justify-center">
+      <Car
+        className={cn(
+          "h-4 w-4 sm:h-5 sm:w-5 text-primary",
+          pulse && "animate-pulse",
+        )}
+      />
+    </div>
+  );
+}
+
+function ReportListThumbnail({
+  sources,
+  alt,
+  make,
+}: {
+  sources: string[];
+  alt: string;
+  make?: string | null;
+}) {
   const imgRef = useRef<HTMLImageElement>(null);
   const [srcIndex, setSrcIndex] = useState(0);
   const src = sources[srcIndex];
@@ -112,12 +154,9 @@ function ReportListThumbnail({ sources, alt }: { sources: string[]; alt: string 
     if (img?.complete && img.naturalWidth > 0) markReady();
   }, [src, markReady]);
 
+  // No photo (or all candidates failed) → make logo once, else car icon.
   if (!src || failed) {
-    return (
-      <div className="report-list-thumb-fallback h-11 w-11 sm:h-14 sm:w-14 bg-primary/10 flex items-center justify-center">
-        <Car className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
-      </div>
-    );
+    return <ReportListMakeOrCarFallback make={make} alt={alt} />;
   }
 
   return (
@@ -143,8 +182,8 @@ function ReportListThumbnail({ sources, alt }: { sources: string[]; alt: string 
         }}
       />
       {!ready && (
-        <div className="report-list-thumb-fallback absolute inset-0 h-11 w-11 sm:h-14 sm:w-14 bg-primary/10 flex items-center justify-center">
-          <Car className="h-4 w-4 sm:h-5 sm:w-5 text-primary animate-pulse" />
+        <div className="report-list-thumb-fallback absolute inset-0">
+          <ReportListMakeOrCarFallback make={make} alt={alt} pulse />
         </div>
       )}
     </>
@@ -210,7 +249,11 @@ function ReportCard({
 
   const thumbnail = (
     <div className="relative shrink-0">
-      <ReportListThumbnail sources={photoCandidates} alt={vehicleName ?? lookup.vin} />
+      <ReportListThumbnail
+        sources={photoCandidates}
+        alt={vehicleName ?? lookup.vin}
+        make={make}
+      />
     </div>
   );
 

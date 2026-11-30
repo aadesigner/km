@@ -113,17 +113,11 @@ export function ClientMobileNav() {
     const target = normalizeClientPath(href);
     if (currentPath === target) return;
 
-    const dashLang = (path: string) => {
-      const m = path.match(/^\/([^/]+)\/dashboard(?:\/|$)/);
-      return m?.[1] ?? null;
-    };
-    const sameDashboardShell = Boolean(dashLang(currentPath) && dashLang(currentPath) === dashLang(target));
-
     setLocation(href);
-    // Stay put when switching dashboard tabs; jump to top for real page changes.
-    if (!sameDashboardShell) {
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }
+    // Always reset scroll — including dashboard tab switches (reports/loyalty/help).
+    // ScrollToTop in App also handles route changes; this covers the same-shell case
+    // immediately on tap so mobile doesn't stay mid-page for a frame.
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [currentPath, setLocation]);
 
   if (!show) return null;

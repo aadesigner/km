@@ -54,6 +54,7 @@ import {
 import { cn } from "@/lib/utils";
 import { VinLookupDisabledBanner } from "@/components/vin-lookup-disabled-banner";
 import { CheckoutPaymentLogos, usePreloadCheckoutPaymentLogos } from "@/components/checkout-payment-logos";
+import { CarMakeLogo } from "@/components/car-make-logo";
 import { PokGuestCheckout } from "@/components/pok-guest-checkout";
 import { VinDecodeRecheckHint } from "@/components/vin-decode-recheck-hint";
 import { VinPendingDoubleCheckHint } from "@/components/vin-pending-double-check-hint";
@@ -1892,12 +1893,24 @@ export default function Checkout({ params }: Props) {
                   transition={{ duration: 0.3 }}
                   className="px-5 sm:px-6 pt-4 pb-3"
                 >
-                  <h2 className="text-foreground dark:text-white font-bold text-base sm:text-lg leading-tight break-words">
-                    {vehicleTitle}
-                  </h2>
-                  <p className="text-muted-foreground/55 dark:text-white/25 text-[10px] sm:text-[11px] font-mono tracking-wide mt-1 break-all">
-                    {peekForVin.vin}
-                  </p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <CarMakeLogo
+                      make={peekForVin.make}
+                      alt={peekForVin.make ?? undefined}
+                      priority
+                      showFallback={false}
+                      className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl ring-1 ring-border/50"
+                      iconClassName="h-4 w-4 sm:h-5 sm:w-5"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-foreground dark:text-white font-bold text-base sm:text-lg leading-tight break-words">
+                        {vehicleTitle}
+                      </h2>
+                      <p className="text-muted-foreground/55 dark:text-white/25 text-[10px] sm:text-[11px] font-mono tracking-wide mt-1 break-all">
+                        {peekForVin.vin}
+                      </p>
+                    </div>
+                  </div>
                 </motion.div>
               ) : peekForVin && vinIsValid && !peekLoadingUi ? (
                 <div className="flex flex-col items-center text-center gap-2.5 px-5 sm:px-6 py-4 sm:py-3">
@@ -2026,9 +2039,13 @@ export default function Checkout({ params }: Props) {
                     <div className="rounded-lg border border-border/50 bg-background/60 dark:bg-background/30 px-3 py-2.5">
                       {vehicleTitle ? (
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="h-7 w-7 rounded-md bg-primary/10 ring-1 ring-primary/10 flex items-center justify-center shrink-0">
-                            <Car className="h-3.5 w-3.5 text-primary" />
-                          </div>
+                          <CarMakeLogo
+                            make={peekForVin.make}
+                            alt={peekForVin.make ?? vehicleTitle}
+                            showFallback={false}
+                            className="h-7 w-7 rounded-md ring-1 ring-border/50"
+                            iconClassName="h-3.5 w-3.5"
+                          />
                           <p className="font-semibold text-sm leading-snug text-foreground truncate min-w-0 flex-1">
                             {vehicleTitle}
                           </p>
