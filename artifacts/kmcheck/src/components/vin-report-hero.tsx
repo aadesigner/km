@@ -315,17 +315,17 @@ type HeroPhotoGalleryProps = {
 
 /**
  * Mobile-only make mark (hero gallery only — not lightbox).
- * Soft white/grey plate, logo centered; shows with or without photos.
+ * Flush top-right edge; large mark, minimal plate padding.
  */
 function HeroMakeLogoBadge({ make }: { make?: string | null }) {
   if (!make || !resolveCarMakeLogoUrl(make)) return null;
   return (
     <div
       className={cn(
-        "absolute top-9 right-3 z-10 pointer-events-none sm:hidden print:hidden",
-        "flex h-10 w-10 items-center justify-center rounded-xl",
-        "bg-white/88 dark:bg-zinc-100/90 backdrop-blur-[2px]",
-        "ring-1 ring-black/[0.06] shadow-sm shadow-black/10",
+        "absolute top-1.5 right-1.5 z-10 pointer-events-none sm:hidden print:hidden",
+        "flex h-12 w-12 items-center justify-center rounded-lg p-0.5",
+        "bg-white/90 dark:bg-zinc-100/92",
+        "ring-1 ring-black/[0.07] shadow-sm shadow-black/15",
       )}
       aria-hidden
     >
@@ -334,8 +334,8 @@ function HeroMakeLogoBadge({ make }: { make?: string | null }) {
         alt={make}
         plain
         showFallback={false}
-        className="h-8 w-8"
-        imgClassName="max-h-[85%] max-w-[85%] object-contain"
+        className="h-full w-full"
+        imgClassName="max-h-full max-w-full object-contain"
       />
     </div>
   );

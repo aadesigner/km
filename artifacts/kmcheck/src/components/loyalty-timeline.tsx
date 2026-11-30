@@ -32,7 +32,7 @@ function withPriceToken(template: string, token: string, priceNode: ReactNode): 
   );
 }
 
-/** Compact one-row strip for the reports dashboard — links to the loyalty page. */
+/** Compact loyalty cue on My Reports — price-first, links to the loyalty page. */
 export function LoyaltyCompactStrip({
   loyalty,
   fmtPrice,
@@ -51,38 +51,46 @@ export function LoyaltyCompactStrip({
     <Link
       href={dashboardPath(language, "loyalty")}
       className={cn(
-        "group flex items-center gap-2.5 sm:gap-3 rounded-xl border border-emerald-500/20",
-        "bg-emerald-500/[0.06] px-3 py-2.5 sm:px-3.5 sm:py-3",
-        "hover:border-emerald-500/35 hover:bg-emerald-500/[0.09] transition-colors",
+        "group flex items-center gap-3 rounded-xl border border-border/60 bg-card/50",
+        "px-3.5 py-3 sm:px-4 hover:border-border hover:bg-card transition-colors",
         className,
       )}
     >
-      <LoyaltyLevelBadge
-        level={loyalty.level}
-        size="sm"
-        className={cn(
-          "shrink-0",
-          loyalty.level >= 5
-            ? "bg-amber-400 text-amber-950"
-            : "bg-emerald-600 text-white",
-        )}
-      />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold tracking-tight truncate">
-          {withPriceToken(t("loyalty_next_report"), "{price}", fmtPrice(loyalty.nextPrice))}
+        <div className="flex items-center gap-2 mb-1">
+          <LoyaltyLevelBadge
+            level={loyalty.level}
+            size="sm"
+            compact
+            className={cn(
+              "shrink-0",
+              loyalty.level >= 5
+                ? "bg-amber-400 text-amber-950"
+                : "bg-emerald-600 text-white",
+            )}
+          />
+          <span className="text-[11px] font-medium text-muted-foreground truncate">
+            {t("loyalty_next_label")}
+          </span>
+        </div>
+        <p className="text-xl sm:text-2xl font-bold tracking-tight leading-none tabular-nums">
+          {fmtPrice(loyalty.nextPrice)}
+          <span className="ml-1.5 text-xs font-medium text-muted-foreground">
+            {t("per_report")}
+          </span>
         </p>
-        <p className="text-[11px] text-muted-foreground truncate">
-          {loyalty.atFloor
-            ? t("loyalty_floor_locked")
-            : savings > 0.009
-              ? withPriceToken(t("loyalty_saving_vs_start"), "{amount}", fmtPrice(savings))
-              : t("loyalty_subtitle")}
-        </p>
+        {(loyalty.atFloor || savings > 0.009) && (
+          <p className="mt-1.5 text-[11px] text-muted-foreground truncate">
+            {loyalty.atFloor
+              ? t("loyalty_floor_locked")
+              : withPriceToken(t("loyalty_saving_vs_start"), "{amount}", fmtPrice(savings))}
+          </p>
+        )}
       </div>
-      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
-        <span className="hidden sm:inline">{t("loyalty_strip_cta")}</span>
-        <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-      </span>
+      <ChevronRight
+        className="h-4 w-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+        aria-hidden
+      />
     </Link>
   );
 }
@@ -228,51 +236,44 @@ export function LoyaltyPageContent({
 
   return (
     <div className="space-y-6">
-      {/* Hero */}
-      <section className="relative overflow-hidden rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.12] via-background to-background">
-        <div
-          className="pointer-events-none absolute -right-8 -top-10 h-36 w-36 rounded-full bg-emerald-400/10 blur-2xl"
-          aria-hidden
-        />
-        <div className="relative p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <LoyaltyLevelBadge
-              level={loyalty.level}
-              className={cn(
-                loyalty.level >= 5
-                  ? "bg-amber-400 text-amber-950"
-                  : "bg-emerald-600 text-white",
-              )}
-            />
-            {loyalty.atFloor ? (
-              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                {t("loyalty_floor_locked")}
-              </span>
-            ) : (
-              <span className="text-[11px] font-semibold tabular-nums text-muted-foreground">
-                {t("loyalty_overall_progress")
-                  .replace("{have}", String(have))
-                  .replace("{need}", String(PURCHASES_TO_MAX))}
-              </span>
+      {/* Hero — price-forward, quieter than the reports strip */}
+      <section className="rounded-2xl border border-border/60 bg-card/40 px-5 py-5 sm:px-6 sm:py-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <LoyaltyLevelBadge
+            level={loyalty.level}
+            className={cn(
+              loyalty.level >= 5
+                ? "bg-amber-400 text-amber-950"
+                : "bg-emerald-600 text-white",
             )}
-          </div>
-
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-              {t("loyalty_next_label")}
-            </p>
-            <p className="text-3xl sm:text-4xl font-black tracking-tight leading-none">
-              {fmtPrice(loyalty.nextPrice)}
-              <span className="ml-2 text-sm font-medium text-muted-foreground">{t("per_report")}</span>
-            </p>
-            {savings > 0.009 && (
-              <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-400 font-medium">
-                {withPriceToken(t("loyalty_saving_vs_start"), "{amount}", fmtPrice(savings))}
-              </p>
-            )}
-          </div>
-
+          />
+          {loyalty.atFloor ? (
+            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+              {t("loyalty_floor_locked")}
+            </span>
+          ) : (
+            <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+              {t("loyalty_overall_progress")
+                .replace("{have}", String(have))
+                .replace("{need}", String(PURCHASES_TO_MAX))}
+            </span>
+          )}
         </div>
+
+        <p className="text-xs font-medium text-muted-foreground mb-1.5">
+          {t("loyalty_next_label")}
+        </p>
+        <p className="text-4xl sm:text-[2.75rem] font-black tracking-tight leading-none">
+          {fmtPrice(loyalty.nextPrice)}
+          <span className="ml-2 text-sm font-medium text-muted-foreground align-baseline">
+            {t("per_report")}
+          </span>
+        </p>
+        {savings > 0.009 && (
+          <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400 font-medium">
+            {withPriceToken(t("loyalty_saving_vs_start"), "{amount}", fmtPrice(savings))}
+          </p>
+        )}
       </section>
 
       {/* Horizontal path */}
