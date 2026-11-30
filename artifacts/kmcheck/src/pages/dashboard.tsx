@@ -533,7 +533,13 @@ export default function Dashboard() {
   };
 
   const pendingBanner = showPendingBanner && pendingVin ? (
-    <div className="border-b border-primary/15 bg-primary/[0.07] dark:bg-primary/[0.1] px-4 py-3.5 sm:py-3">
+    <div
+      className={cn(
+        "border-b border-primary/15 bg-primary/[0.07] dark:bg-primary/[0.1] px-4 py-3.5 sm:py-3",
+        // Loyalty page: hide on mobile so the ladder isn’t crowded by the checkout banner.
+        activeView === "loyalty" && "hidden md:block",
+      )}
+    >
       <div className="mx-auto flex max-w-7xl flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="flex min-w-0 flex-col items-center gap-2 text-center sm:flex-row sm:items-center sm:gap-2.5 sm:text-left">
           <p className="flex items-center justify-center gap-2 text-sm font-medium text-foreground sm:justify-start">
