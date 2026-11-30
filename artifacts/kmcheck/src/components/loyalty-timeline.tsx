@@ -32,7 +32,7 @@ function withPriceToken(template: string, token: string, priceNode: ReactNode): 
   );
 }
 
-/** Compact loyalty cue on My Reports — price-first, links to the loyalty page. */
+/** Compact one-row strip for the reports dashboard — links to the loyalty page. */
 export function LoyaltyCompactStrip({
   loyalty,
   fmtPrice,
@@ -51,46 +51,38 @@ export function LoyaltyCompactStrip({
     <Link
       href={dashboardPath(language, "loyalty")}
       className={cn(
-        "group flex items-center gap-3 rounded-xl border border-border/60 bg-card/50",
-        "px-3.5 py-3 sm:px-4 hover:border-border hover:bg-card transition-colors",
+        "group flex items-center gap-2.5 sm:gap-3 rounded-xl border border-emerald-500/20",
+        "bg-emerald-500/[0.06] px-3 py-2.5 sm:px-3.5 sm:py-3",
+        "hover:border-emerald-500/35 hover:bg-emerald-500/[0.09] transition-colors",
         className,
       )}
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 mb-1">
-          <LoyaltyLevelBadge
-            level={loyalty.level}
-            size="sm"
-            compact
-            className={cn(
-              "shrink-0",
-              loyalty.level >= 5
-                ? "bg-amber-400 text-amber-950"
-                : "bg-emerald-600 text-white",
-            )}
-          />
-          <span className="text-[11px] font-medium text-muted-foreground truncate">
-            {t("loyalty_next_label")}
-          </span>
-        </div>
-        <p className="text-xl sm:text-2xl font-bold tracking-tight leading-none tabular-nums">
-          {fmtPrice(loyalty.nextPrice)}
-          <span className="ml-1.5 text-xs font-medium text-muted-foreground">
-            {t("per_report")}
-          </span>
-        </p>
-        {(loyalty.atFloor || savings > 0.009) && (
-          <p className="mt-1.5 text-[11px] text-muted-foreground truncate">
-            {loyalty.atFloor
-              ? t("loyalty_floor_locked")
-              : withPriceToken(t("loyalty_saving_vs_start"), "{amount}", fmtPrice(savings))}
-          </p>
+      <LoyaltyLevelBadge
+        level={loyalty.level}
+        size="sm"
+        className={cn(
+          "shrink-0",
+          loyalty.level >= 5
+            ? "bg-amber-400 text-amber-950"
+            : "bg-emerald-600 text-white",
         )}
-      </div>
-      <ChevronRight
-        className="h-4 w-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-        aria-hidden
       />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold tracking-tight truncate">
+          {withPriceToken(t("loyalty_next_report"), "{price}", fmtPrice(loyalty.nextPrice))}
+        </p>
+        <p className="text-[11px] text-muted-foreground truncate">
+          {loyalty.atFloor
+            ? t("loyalty_floor_locked")
+            : savings > 0.009
+              ? withPriceToken(t("loyalty_saving_vs_start"), "{amount}", fmtPrice(savings))
+              : t("loyalty_subtitle")}
+        </p>
+      </div>
+      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
+        <span className="hidden sm:inline">{t("loyalty_strip_cta")}</span>
+        <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+      </span>
     </Link>
   );
 }

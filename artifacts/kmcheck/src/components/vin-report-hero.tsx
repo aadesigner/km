@@ -16,8 +16,6 @@ import {
   warmVinImageNeighbors,
 } from "@/lib/vin-image-cache";
 import { firstAvailablePhotoIndex, nextAvailablePhotoIndex } from "@/lib/report-photos";
-import { CarMakeLogo } from "@/components/car-make-logo";
-import { resolveCarMakeLogoUrl } from "@/lib/car-make-logo";
 
 export type VinHeroScore = {
   score: string;
@@ -46,8 +44,6 @@ type VinReportHeroProps = {
   vin: string;
   country?: string | null;
   trim?: string | null;
-  /** Vehicle make — mobile photo badge when a logo is available. */
-  make?: string | null;
   photos?: string[];
   /** Per-index CDN→source fallback when Cloudflare URLs fail. */
   photoAlternates?: Array<string | null>;
@@ -303,7 +299,6 @@ type HeroPhotoGalleryProps = {
   photoIdx: number;
   onIndexChange: (next: number) => void;
   vehicleTitle: string;
-  make?: string | null;
   locked: boolean;
   lockedLabel?: string;
   photoClickable: boolean;
@@ -313,41 +308,12 @@ type HeroPhotoGalleryProps = {
   pendingPhotoScan?: boolean;
 };
 
-/**
- * Mobile-only make mark (hero gallery only — not lightbox).
- * Flush top-right edge; large mark, minimal plate padding.
- */
-function HeroMakeLogoBadge({ make }: { make?: string | null }) {
-  if (!make || !resolveCarMakeLogoUrl(make)) return null;
-  return (
-    <div
-      className={cn(
-        "absolute top-1.5 right-1.5 z-10 pointer-events-none sm:hidden print:hidden",
-        "flex h-12 w-12 items-center justify-center rounded-lg p-0.5",
-        "bg-white/90 dark:bg-zinc-100/92",
-        "ring-1 ring-black/[0.07] shadow-sm shadow-black/15",
-      )}
-      aria-hidden
-    >
-      <CarMakeLogo
-        make={make}
-        alt={make}
-        plain
-        showFallback={false}
-        className="h-full w-full"
-        imgClassName="max-h-full max-w-full object-contain"
-      />
-    </div>
-  );
-}
-
 function HeroPhotoGallery({
   photos,
   photoAlternates,
   photoIdx,
   onIndexChange,
   vehicleTitle,
-  make,
   locked,
   lockedLabel,
   photoClickable,
@@ -507,12 +473,11 @@ function HeroPhotoGallery({
         )}
 
         {lockedLabel && (
-          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-background/95 border border-border/80 shadow-md px-2.5 py-1 print:hidden z-10">
+          <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded-full bg-background/95 border border-border/80 shadow-md px-2.5 py-1 print:hidden z-10">
             <Lock className="h-3 w-3 text-primary" />
             <span className="text-[10px] font-semibold text-foreground/80">{lockedLabel}</span>
           </div>
         )}
-        <HeroMakeLogoBadge make={make} />
         <div
           className="absolute inset-x-0 bottom-0 z-[3] pointer-events-none h-14 bg-gradient-to-t from-black/25 via-black/5 to-transparent print:hidden"
           aria-hidden
@@ -573,13 +538,11 @@ function HeroPhotoGallery({
       )}
 
       {locked && lockedLabel && (
-        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-background/95 border shadow-sm px-2.5 py-1 print:hidden z-10">
+        <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded-full bg-background/95 border shadow-sm px-2.5 py-1 print:hidden z-10">
           <Lock className="h-3 w-3 text-muted-foreground" />
           <span className="text-[10px] font-medium text-muted-foreground">{lockedLabel}</span>
         </div>
       )}
-
-      <HeroMakeLogoBadge make={make} />
 
       {photos.length > 0 && (
         <div className="absolute top-2.5 left-2.5 pointer-events-none z-10 print:hidden">
@@ -686,7 +649,6 @@ export function VinReportHero({
   vin,
   country,
   trim,
-  make,
   photos: photosProp,
   photoAlternates,
   primaryPhoto,
@@ -770,7 +732,6 @@ export function VinReportHero({
             photoIdx={photoIdx}
             onIndexChange={setPhotoIdx}
             vehicleTitle={vehicleTitle}
-            make={make}
             locked={locked}
             lockedLabel={lockedLabel}
             photoClickable={photoClickable}

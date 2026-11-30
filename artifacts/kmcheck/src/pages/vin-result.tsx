@@ -1098,7 +1098,6 @@ export default function VinResult({ params }: Props) {
         vin={lookup.vin}
         country={isPendingManual ? null : data?.country}
         trim={isPendingManual ? undefined : data?.trim}
-        make={isPendingManual ? null : data?.make}
         photos={isPendingManual ? [] : photos}
         photoAlternates={isPendingManual ? undefined : photoAlternates}
         scoreData={displayScoreData}
