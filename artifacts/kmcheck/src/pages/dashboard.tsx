@@ -549,29 +549,38 @@ export default function Dashboard() {
   const pendingBanner = showPendingBanner && pendingVin ? (
     <div
       className={cn(
-        "px-4 pt-4 md:px-6 md:pt-5",
+        // Mobile: padded card. Desktop: full-bleed bar (old layout) with the new muted UI.
+        "px-4 pt-4 md:px-0 md:pt-0",
         // Loyalty page: hide on mobile so the ladder isn’t crowded by the checkout notice.
         activeView === "loyalty" && "hidden md:block",
       )}
     >
-      <div className="mx-auto flex max-w-4xl items-center gap-3 rounded-xl border border-border/60 bg-muted/35 px-3.5 py-2.5 sm:gap-4 sm:px-4">
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] sm:text-xs font-medium text-muted-foreground leading-snug">
-            {t("pending_vin_banner")}
-          </p>
-          <p className="mt-0.5 font-mono text-[13px] sm:text-sm font-semibold tracking-wide text-foreground truncate">
-            {pendingVin}
-          </p>
+      <div
+        className={cn(
+          "flex items-center gap-3 border border-border/60 bg-muted/35",
+          "rounded-xl px-3.5 py-2.5 sm:gap-4",
+          "md:mx-0 md:max-w-none md:rounded-none md:border-x-0 md:border-t-0 md:px-6 md:py-2.5",
+        )}
+      >
+        <div className="mx-auto flex w-full max-w-7xl min-w-0 items-center gap-3 sm:gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] sm:text-xs font-medium text-muted-foreground leading-snug">
+              {t("pending_vin_banner")}
+            </p>
+            <p className="mt-0.5 font-mono text-[13px] sm:text-sm font-semibold tracking-wide text-foreground truncate">
+              {pendingVin}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="h-8 shrink-0 gap-1.5 px-3 text-xs font-semibold"
+            onClick={handlePendingVinCheckout}
+          >
+            <Zap className="h-3.5 w-3.5" />
+            {t("complete_purchase")}
+          </Button>
         </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          className="h-8 shrink-0 gap-1.5 px-3 text-xs font-semibold"
-          onClick={handlePendingVinCheckout}
-        >
-          <Zap className="h-3.5 w-3.5" />
-          {t("complete_purchase")}
-        </Button>
       </div>
     </div>
   ) : null;

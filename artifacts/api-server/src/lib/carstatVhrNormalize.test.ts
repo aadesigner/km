@@ -1010,7 +1010,8 @@ describe("carstatVhrNormalize", () => {
     expect(out.serviceHistory?.some((s) => s.title === "Vehicle inspection")).toBe(true);
     expect(out.serviceHistory?.find((s) => s.title === "Vehicle inspection")?.mileage).toBe(93420);
     expect(out.photos?.[0]).toContain("v-h-r.b-cdn.net");
-    expect(out.vehicleExtras?.some((x) => x.label === "Front Bumper")).toBe(true);
+    // Body-panel issues land in kr_parts_* extras (label + value), not a flat "Front Bumper" row.
+    expect(out.vehicleExtras?.some((x) => /Front Bumper/i.test(`${x.label ?? ""} ${x.value ?? ""}`))).toBe(true);
     expect(hasStructuredVhrReport({ ...out, dataSource: "carstat_vhr" })).toBe(true);
   });
 
@@ -1773,5 +1774,150 @@ describe("carstatVhrNormalize", () => {
     expect(out.mileageHistory?.some((m) => m.odometer === 93000 && /insurance/i.test(String(m.source ?? "")))).toBe(true);
     expect(out.mileageHistory?.some((m) => m.odometer === 106526 && m.source === "Export declaration")).toBe(true);
     expect(out.odometer).toBe(106526);
+  });
+
+  it("never marks Carstat reports stolen from KR theft counts or history checks", () => {
+    const out = normalizeCarstatVhrJsonPayloads(
+      [
+        {
+          schema_version: 2,
+          source: {
+            id: 68,
+            sections: [
+              {
+                type: "korean_insurance",
+                items: [{
+                  korea_section: "special_conditions",
+                  data: {
+                    flood: { count: 0 },
+                    theft: { count: 2, date: "2022-06-01" },
+                    total_loss: { count: 0 },
+                  },
+                }],
+              },
+              {
+                type: "korean_insurance",
+                items: [{ korea_section: "summary", data: { theft: 2, total_loss: 0, flood: 0 } }],
+              },
+              {
+                type: "history",
+                items: [{
+                  checked_at: "2026-01-15",
+                  checks: [
+                    { id: "theft_history", source_label: "Theft", result_key: "present" },
+                    { id: "anti_theft", source_label: "Anti-theft system", result_key: "present" },
+                  ],
+                }],
+              },
+            ],
+          },
+        },
+      ],
+      { vin: "KNAF241BEMA915413" },
+    );
+
+    expect(out.isStolen).toBe(false);
+    expect(out.registryHistory?.some((e) => e.type === "theft")).toBe(false);
+  });
+
+  it("collapses duplicate total_loss accidents from special_conditions + export + history", () => {
+    const out = normalizeCarstatVhrJsonPayloads(
+      [
+        {
+          schema_version: 2,
+          source: {
+            id: 68,
+            sections: [
+              {
+                type: "korean_insurance",
+                items: [{
+                  korea_section: "special_conditions",
+                  data: {
+                    flood: { count: 0 },
+                    theft: { count: 0 },
+                    total_loss: { count: 1, date: "2024-03-10" },
+                  },
+                }],
+              },
+              {
+                type: "korean_insurance",
+                items: [{
+                  korea_section: "export_declaration",
+                  data: {
+                    status: "done",
+                    data: {
+                      export_date: "2026-02-01",
+                      is_total_loss: true,
+                      total_loss_description: "Economic total loss",
+                      mileage: 100000,
+                    },
+                  },
+                }],
+              },
+              {
+                type: "history",
+                items: [{
+                  checked_at: "2026-03-01",
+                  checks: [
+                    { id: "total_loss_history", source_label: "Total Loss", result_key: "present" },
+                  ],
+                }],
+              },
+            ],
+          },
+        },
+      ],
+      { vin: "KNAF241BEMA915413" },
+    );
+
+    const totalLossAccidents = (out.accidents ?? []).filter((a) => a.type === "total_loss");
+    expect(totalLossAccidents).toHaveLength(1);
+    expect(totalLossAccidents[0]?.date).toBe("2024-03-10");
+    expect(out.isSalvage).toBe(true);
+    expect(out.isStolen).toBe(false);
+  });
+
+  it("skips listing photos from a different VIN", () => {
+    const out = normalizeCarstatVhrJsonPayloads(
+      [
+        {
+          schema_version: 2,
+          source: {
+            id: 1,
+            sections: [
+              {
+                type: "listings",
+                items: [
+                  {
+                    vin: "1HGCM82633A004352",
+                    marketplace: "Copart",
+                    sale_date: "2024-06-01",
+                    odometer_km: 80000,
+                    final_bid: 5000,
+                    currency: "USD",
+                    images: ["https://v-h-r.b-cdn.net/vhr/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webp"],
+                    main_img: "https://v-h-r.b-cdn.net/vhr/media/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.webp",
+                  },
+                  {
+                    vin: "5YJSA1E26HF000001",
+                    marketplace: "Copart",
+                    sale_date: "2024-07-01",
+                    odometer_km: 40000,
+                    final_bid: 9000,
+                    currency: "USD",
+                    images: ["https://v-h-r.b-cdn.net/vhr/media/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.webp"],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+      { vin: "5YJSA1E26HF000001" },
+    );
+
+    expect(out.photos?.some((p) => p.includes("cccc"))).toBe(true);
+    expect(out.photos?.some((p) => p.includes("aaaa") || p.includes("bbbb"))).toBe(false);
+    expect(out.odometer).toBe(40000);
   });
 });
