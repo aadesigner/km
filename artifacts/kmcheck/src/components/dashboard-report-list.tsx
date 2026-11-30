@@ -99,13 +99,13 @@ function ReportListMakeOrCarFallback({
       <CarMakeLogo
         make={make}
         alt={alt}
-        className="report-list-thumb-fallback h-11 w-11 sm:h-14 sm:w-14 rounded-none"
+        className="report-list-thumb-fallback h-11 w-[3.25rem] sm:h-14 sm:w-[4.5rem] rounded-none"
         iconClassName="h-4 w-4 sm:h-5 sm:w-5"
       />
     );
   }
   return (
-    <div className="report-list-thumb-fallback h-11 w-11 sm:h-14 sm:w-14 bg-primary/10 flex items-center justify-center">
+    <div className="report-list-thumb-fallback h-11 w-[3.25rem] sm:h-14 sm:w-[4.5rem] bg-primary/10 flex items-center justify-center">
       <Car
         className={cn(
           "h-4 w-4 sm:h-5 sm:w-5 text-primary",

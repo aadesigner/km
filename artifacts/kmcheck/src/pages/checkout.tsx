@@ -1899,8 +1899,8 @@ export default function Checkout({ params }: Props) {
                       alt={peekForVin.make ?? undefined}
                       priority
                       showFallback={false}
-                      className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl ring-1 ring-border/50"
-                      iconClassName="h-4 w-4 sm:h-5 sm:w-5"
+                      className="h-12 w-12 sm:h-14 sm:w-14 rounded-xl"
+                      iconClassName="h-5 w-5 sm:h-6 sm:w-6"
                     />
                     <div className="min-w-0 flex-1">
                       <h2 className="text-foreground dark:text-white font-bold text-base sm:text-lg leading-tight break-words">
@@ -2043,8 +2043,8 @@ export default function Checkout({ params }: Props) {
                             make={peekForVin.make}
                             alt={peekForVin.make ?? vehicleTitle}
                             showFallback={false}
-                            className="h-7 w-7 rounded-md ring-1 ring-border/50"
-                            iconClassName="h-3.5 w-3.5"
+                            className="h-9 w-9 rounded-lg"
+                            iconClassName="h-4 w-4"
                           />
                           <p className="font-semibold text-sm leading-snug text-foreground truncate min-w-0 flex-1">
                             {vehicleTitle}

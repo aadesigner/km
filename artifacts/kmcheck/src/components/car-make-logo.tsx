@@ -19,6 +19,10 @@ type CarMakeLogoProps = {
   showFallback?: boolean;
 };
 
+/** Light plate in both themes — dark OEM marks stay readable at night. */
+const LOGO_PLATE =
+  "bg-[#f4f4f5] dark:bg-[#ececee] ring-1 ring-black/[0.06] dark:ring-black/10";
+
 function FallbackMark({
   alt,
   className,
@@ -78,14 +82,15 @@ export function CarMakeLogo({
   return (
     <div
       className={cn(
-        "flex items-center justify-center bg-muted/40 dark:bg-white/[0.06] shrink-0 overflow-hidden",
+        "flex items-center justify-center shrink-0 overflow-hidden",
+        LOGO_PLATE,
         className,
       )}
     >
       <img
         src={src}
         alt={alt ?? make ?? ""}
-        className={cn("max-h-[72%] max-w-[72%] object-contain", imgClassName)}
+        className={cn("max-h-[90%] max-w-[90%] object-contain", imgClassName)}
         loading={priority ? "eager" : "lazy"}
         decoding="async"
         referrerPolicy="no-referrer"
