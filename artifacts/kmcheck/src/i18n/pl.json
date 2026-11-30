@@ -2105,5 +2105,7 @@
   "checkout_error_free_coupon_fetch": "Nie udało się jeszcze dostarczyć raportu. Twój darmowy kupon nadal działa — spróbuj ponownie za chwilę.",
   "loyalty_level": "Poziom {n}",
   "loyalty_level_max": "Poziom {n} · Max",
-  "loyalty_next_label": "Twój następny raport"
+  "loyalty_next_label": "Twój następny raport",
+  "loyalty_first_report": "Twój pierwszy raport kosztuje {price}",
+  "loyalty_first_label": "Twój pierwszy raport"
 }

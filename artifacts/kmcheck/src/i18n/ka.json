@@ -2105,5 +2105,7 @@
   "coverage_explore_hint": "აირჩიე ბაზარი გასადიდებლად",
   "loyalty_level": "დონე {n}",
   "loyalty_level_max": "დონე {n} · მაქს",
-  "loyalty_next_label": "თქვენი შემდეგი რეპორტი"
+  "loyalty_next_label": "თქვენი შემდეგი რეპორტი",
+  "loyalty_first_report": "თქვენი პირველი რეპორტი ღირს {price}",
+  "loyalty_first_label": "თქვენი პირველი რეპორტი"
 }

@@ -2105,5 +2105,7 @@
   "checkout_error_free_coupon_fetch": "Все още не успяхме да доставим доклада. Безплатният ти купон остава валиден — опитай отново след малко.",
   "loyalty_level": "Ниво {n}",
   "loyalty_level_max": "Ниво {n} · Макс",
-  "loyalty_next_label": "Следващият ви доклад"
+  "loyalty_next_label": "Следващият ви доклад",
+  "loyalty_first_report": "Първият ви доклад струва {price}",
+  "loyalty_first_label": "Първият ви доклад"
 }

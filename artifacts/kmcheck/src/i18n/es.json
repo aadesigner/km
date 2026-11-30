@@ -2105,5 +2105,7 @@
   "checkout_error_free_coupon_fetch": "Aún no pudimos entregar tu informe. Tu cupón gratuito sigue válido: inténtalo de nuevo en un momento.",
   "loyalty_level": "Nivel {n}",
   "loyalty_level_max": "Nivel {n} · Máx",
-  "loyalty_next_label": "Tu próximo informe"
+  "loyalty_next_label": "Tu próximo informe",
+  "loyalty_first_report": "Tu primer informe cuesta {price}",
+  "loyalty_first_label": "Tu primer informe"
 }

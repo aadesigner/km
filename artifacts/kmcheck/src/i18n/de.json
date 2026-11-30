@@ -2105,5 +2105,7 @@
   "checkout_error_free_coupon_fetch": "Dein Bericht konnte noch nicht geliefert werden. Dein Gratis-Gutschein gilt weiter — bitte versuche es gleich noch einmal.",
   "loyalty_level": "Stufe {n}",
   "loyalty_level_max": "Stufe {n} · Max",
-  "loyalty_next_label": "Dein nächster Bericht"
+  "loyalty_next_label": "Dein nächster Bericht",
+  "loyalty_first_report": "Dein erster Bericht kostet {price}",
+  "loyalty_first_label": "Dein erster Bericht"
 }

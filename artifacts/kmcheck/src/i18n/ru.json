@@ -2105,5 +2105,7 @@
   "checkout_error_free_coupon_fetch": "Мы ещё не смогли выдать отчёт. Ваш бесплатный купон остаётся действительным — попробуйте снова через мгновение.",
   "loyalty_level": "Уровень {n}",
   "loyalty_level_max": "Уровень {n} · Макс",
-  "loyalty_next_label": "Ваш следующий отчёт"
+  "loyalty_next_label": "Ваш следующий отчёт",
+  "loyalty_first_report": "Ваш первый отчёт стоит {price}",
+  "loyalty_first_label": "Ваш первый отчёт"
 }

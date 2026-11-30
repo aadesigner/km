@@ -1059,40 +1059,55 @@ function mergeUniqueByKey<T extends Record<string, unknown>>(
   return out;
 }
 
-/** Prefer the earliest dated row; undated rows sort last. */
-function pickEarliestDatedRow<T extends { date?: string | null }>(rows: T[]): T | null {
-  if (rows.length === 0) return null;
-  if (rows.length === 1) return rows[0]!;
-  return [...rows].sort((a, b) => {
-    const da = String(a.date ?? "");
-    const db = String(b.date ?? "");
-    if (da && db) return da.localeCompare(db);
-    if (da) return -1;
-    if (db) return 1;
-    return 0;
-  })[0]!;
+/** True when `a` is a better (earlier) event date than `b`. Undated sorts last. */
+function isEarlierEventDate(a: string | null | undefined, b: string | null | undefined): boolean {
+  const da = a ?? "";
+  const db = b ?? "";
+  if (da && db) return da < db;
+  if (da) return true;
+  return false;
 }
 
 /**
- * Carstat often emits the same total-loss / flood flag from special_conditions,
- * export declaration, and history checks — each with a different date. Keep one.
+ * Keep one row per flag type (earliest date). Single pass, allocates only when
+ * duplicates exist — Carstat repeats total_loss/flood across sections.
  */
-function collapseAccidentsByType<T extends { type?: string | null; date?: string | null }>(
+function collapseFlagEventRows<T extends { type?: string | null; date?: string | null }>(
   rows: T[],
-  type: string,
+  typeA: string,
+  typeB: string,
 ): T[] {
-  const typed = rows.filter((r) => String(r.type ?? "") === type);
-  if (typed.length <= 1) return rows;
-  const rest = rows.filter((r) => String(r.type ?? "") !== type);
-  const keep = pickEarliestDatedRow(typed);
-  return keep ? [...rest, keep] : rest;
-}
+  if (rows.length < 2) return rows;
+  let aIdx = -1;
+  let bIdx = -1;
+  let aCount = 0;
+  let bCount = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const t = rows[i]!.type;
+    if (t === typeA) {
+      aCount++;
+      if (aIdx < 0 || isEarlierEventDate(rows[i]!.date, rows[aIdx]!.date)) aIdx = i;
+    } else if (t === typeB) {
+      bCount++;
+      if (bIdx < 0 || isEarlierEventDate(rows[i]!.date, rows[bIdx]!.date)) bIdx = i;
+    }
+  }
+  if (aCount <= 1 && bCount <= 1) return rows;
 
-function collapseRegistryByType<T extends { type?: string | null; date?: string | null }>(
-  rows: T[],
-  type: string,
-): T[] {
-  return collapseAccidentsByType(rows, type);
+  const out: T[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const t = rows[i]!.type;
+    if (t === typeA) {
+      if (i === aIdx) out.push(rows[i]!);
+      continue;
+    }
+    if (t === typeB) {
+      if (i === bIdx) out.push(rows[i]!);
+      continue;
+    }
+    out.push(rows[i]!);
+  }
+  return out;
 }
 
 /** Hero km = latest dated plausible reading (not global max across mashups). */
@@ -1102,10 +1117,11 @@ function latestPlausibleOdometer(
   let bestDate = "";
   let bestOdo: number | null = null;
   let undatedMax: number | null = null;
-  for (const row of rows) {
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
     const o = plausibleOdometerKm(row.odometer);
     if (o == null) continue;
-    const d = String(row.date ?? "").trim();
+    const d = row.date ?? "";
     if (!d) {
       if (undatedMax == null || o > undatedMax) undatedMax = o;
       continue;
@@ -1120,19 +1136,25 @@ function latestPlausibleOdometer(
   return bestOdo ?? undatedMax;
 }
 
+/**
+ * `reportVin` must already be uppercase. Avoids reallocating the report VIN
+ * on every listing/inspection row.
+ */
 function listingVinMatchesReport(
   item: Record<string, unknown>,
   reportVin: string | null,
 ): boolean {
   if (!reportVin) return true;
-  const raw =
-    str(item.vin)
-    ?? str(item.vehicle_vin)
-    ?? str((item.vehicle as Record<string, unknown> | undefined)?.vin);
+  let raw = str(item.vin) ?? str(item.vehicle_vin);
+  if (!raw) {
+    const vehicle = item.vehicle;
+    if (vehicle && typeof vehicle === "object" && !Array.isArray(vehicle)) {
+      raw = str((vehicle as Record<string, unknown>).vin);
+    }
+  }
   if (!raw) return true;
-  const itemVin = raw.toUpperCase().replace(/[^A-HJ-NPR-Z0-9]/g, "");
-  const want = reportVin.toUpperCase().replace(/[^A-HJ-NPR-Z0-9]/g, "");
-  return itemVin === want;
+  if (raw.length === reportVin.length) return raw.toUpperCase() === reportVin;
+  return raw.toUpperCase().replace(/[^A-HJ-NPR-Z0-9]/g, "") === reportVin;
 }
 
 function mileageSourceRank(source: unknown): number {
@@ -1268,7 +1290,8 @@ export function normalizeCarstatVhrJsonPayloads(
   let isFlooded: boolean | null = null;
   let isSalvage: boolean | null = null;
   let isTaxi: boolean | null = null;
-  let isStolen: boolean | null = null;
+  // Always false at emit — Carstat has no reliable "currently stolen" field.
+  const isStolen = false;
   let lastAuctionPrice: number | null = null;
   let lastAuctionDate: string | null = null;
   let marketCurrency: string | null = "USD";
@@ -2387,21 +2410,14 @@ export function normalizeCarstatVhrJsonPayloads(
               data.flood && typeof data.flood === "object" && !Array.isArray(data.flood)
                 ? (data.flood as Record<string, unknown>)
                 : null;
-            const theft =
-              data.theft && typeof data.theft === "object" && !Array.isArray(data.theft)
-                ? (data.theft as Record<string, unknown>)
-                : null;
             const totalLoss =
               data.total_loss && typeof data.total_loss === "object" && !Array.isArray(data.total_loss)
                 ? (data.total_loss as Record<string, unknown>)
                 : null;
             const floodCount = num(flood?.count) ?? 0;
-            const theftCount = num(theft?.count) ?? 0;
             const lossCount = num(totalLoss?.count) ?? 0;
             if (flood) isFlooded = floodCount > 0;
-            // Carstat KR "theft" counts are history claims — not "currently stolen".
-            // Never drive the stolen status card from this trigger (false positives).
-            void theftCount;
+            // Ignore data.theft entirely — Carstat theft counts are not "currently stolen".
             // Don't clear Copart/IAAI salvage when Korea reports zero total-loss events.
             if (totalLoss) {
               if (lossCount > 0) isSalvage = true;
@@ -2929,10 +2945,8 @@ export function normalizeCarstatVhrJsonPayloads(
             const result = (str(c.result_key) ?? "").toLowerCase();
             const present = result === "present" || result === "yes" || result === "true";
             const absent = result === "not_present" || result === "absent" || result === "no" || result === "false";
-            const isFlood = id === "flood_history" || /^flood(_history)?$/i.test(id);
-            const isTotalLoss = id === "total_loss_history" || /^total_loss(_history)?$/i.test(id);
-            // Exact theft-history ids only — never /theft/ on labels (matches anti_theft, coverage…).
-            const isTheft = id === "theft_history" || id === "stolen_history" || /^theft(_history)?$/i.test(id);
+            const isFlood = id === "flood_history" || id === "flood";
+            const isTotalLoss = id === "total_loss_history" || id === "total_loss";
             const isTaxiUse =
               /rental_use|taxi|has_rent_use|^rent$/i.test(id)
               || /^(rental|taxi|rent)\b/i.test(label)
@@ -2947,8 +2961,7 @@ export function normalizeCarstatVhrJsonPayloads(
               if (present) isSalvage = true;
               else if (absent && isSalvage == null) isSalvage = false;
             }
-            // Do not set isStolen from history checks — Carstat has no reliable "currently stolen".
-            void isTheft;
+            // Never set isStolen from history checks (no reliable "currently stolen" field).
             if (isTaxiUse) {
               if (present) isTaxi = true;
               else if (absent && isTaxi == null) isTaxi = false;
@@ -3340,19 +3353,9 @@ export function normalizeCarstatVhrJsonPayloads(
     })
     : accidents;
 
-  // One total-loss / flood accident (and registry row) — Carstat repeats the same flag
-  // across special_conditions + export + history with different dates.
-  cleanedAccidents = collapseAccidentsByType(
-    collapseAccidentsByType(cleanedAccidents, "total_loss"),
-    "flood",
-  );
-  const cleanedRegistry = collapseRegistryByType(
-    collapseRegistryByType(registryHistory, "total_loss"),
-    "flood",
-  );
-
-  // Carstat has no reliable "currently stolen" signal — never show stolen on these reports.
-  isStolen = false;
+  // One total-loss / flood row each (Carstat repeats flags across sections).
+  cleanedAccidents = collapseFlagEventRows(cleanedAccidents, "total_loss", "flood");
+  const cleanedRegistry = collapseFlagEventRows(registryHistory, "total_loss", "flood");
 
   const report = {
     dataSource: "carstat_vhr" as const,
@@ -3400,15 +3403,20 @@ export function normalizeCarstatVhrJsonPayloads(
       `${r.date}|${r.title}|${r.subtitle ?? ""}`,
     ) as NormalizedVinData["recallHistory"],
     registryHistory: mergeUniqueByKey((() => {
-      const rows = [...cleanedRegistry];
-      // Drop leftover theft registry rows — stolen status is never shown for Carstat.
-      const withoutTheft = rows.filter((r) => String(r.type ?? "") !== "theft");
-      // If export only landed in mileageHistory, still emit a registry timeline row.
-      const hasExportRegistry = withoutTheft.some((r) => {
-        const type = String(r.type ?? "").toLowerCase();
-        const title = String(r.title ?? "");
-        return type === "export" || /export\s*declaration|수출|экспорт/i.test(title);
-      });
+      // Single pass: drop theft rows (never shown for Carstat) without an extra copy first.
+      const rows: typeof cleanedRegistry = [];
+      let hasExportRegistry = false;
+      for (let i = 0; i < cleanedRegistry.length; i++) {
+        const r = cleanedRegistry[i]!;
+        if (r.type === "theft") continue;
+        rows.push(r);
+        if (
+          !hasExportRegistry
+          && (r.type === "export" || /export\s*declaration|수출|экспорт/i.test(String(r.title ?? "")))
+        ) {
+          hasExportRegistry = true;
+        }
+      }
       if (!hasExportRegistry) {
         const exportMileage = mileageHistory.find((m) =>
           /export\s*declaration|export\s*date|\bexport\b|수출|экспорт/i.test(String(m.source ?? "")),
@@ -3416,7 +3424,7 @@ export function normalizeCarstatVhrJsonPayloads(
         const exportDate = exportMileage?.date ? dateOnly(exportMileage.date) : null;
         if (exportDate) {
           const km = typeof exportMileage?.odometer === "number" ? exportMileage.odometer : null;
-          withoutTheft.push({
+          rows.push({
             date: exportDate,
             type: "export",
             title: "Export declaration",
@@ -3425,7 +3433,7 @@ export function normalizeCarstatVhrJsonPayloads(
           });
         }
       }
-      return withoutTheft as Array<Record<string, unknown>>;
+      return rows as Array<Record<string, unknown>>;
     })(), (r) =>
       `${r.date}|${r.type}|${r.title}|${r.subtitle ?? ""}`,
     ) as NormalizedVinData["registryHistory"],

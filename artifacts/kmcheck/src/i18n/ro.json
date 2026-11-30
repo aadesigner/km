@@ -2105,5 +2105,7 @@
   "checkout_error_free_coupon_fetch": "Nu am putut livra încă raportul. Cuponul tău gratuit rămâne valabil — încearcă din nou imediat.",
   "loyalty_level": "Nivelul {n}",
   "loyalty_level_max": "Nivelul {n} · Max",
-  "loyalty_next_label": "Următorul tău raport"
+  "loyalty_next_label": "Următorul tău raport",
+  "loyalty_first_report": "Primul tău raport costă {price}",
+  "loyalty_first_label": "Primul tău raport"
 }

@@ -2106,5 +2106,7 @@
   "checkout_error_free_coupon_fetch": "Nuk mundëm ta dorëzojmë raportin ende. Kuponi yt falas mbetet i vlefshëm — provo përsëri pas pak.",
   "loyalty_next_label": "Raporti i radhës",
   "loyalty_level": "Niveli {n}",
-  "loyalty_level_max": "Niveli {n} · Maks"
+  "loyalty_level_max": "Niveli {n} · Maks",
+  "loyalty_first_report": "Raporti juaj i parë është {price}",
+  "loyalty_first_label": "Raporti juaj i parë"
 }

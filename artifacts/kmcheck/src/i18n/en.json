@@ -271,6 +271,8 @@
   "loyalty_title": "Your loyalty price",
   "loyalty_subtitle": "The more you buy, the less you pay — forever.",
   "loyalty_next_report": "Your next report is {price}",
+  "loyalty_first_report": "Your first report is {price}",
+  "loyalty_first_label": "Your first report",
   "loyalty_saving_vs_start": "You're saving {amount} vs the starting price",
   "loyalty_you_are_here": "Now",
   "loyalty_timeline_hint": "Each paid report (and each credit in a pack) drops your price €1 until {floor}.",

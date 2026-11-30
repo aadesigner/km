@@ -46,6 +46,7 @@ export function LoyaltyCompactStrip({
 }) {
   const { t } = useTranslation();
   const savings = Math.max(0, loyalty.catalogSalePrice - loyalty.nextPrice);
+  const isFirstReport = loyalty.progress <= 0;
 
   return (
     <Link
@@ -69,7 +70,11 @@ export function LoyaltyCompactStrip({
       />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold tracking-tight truncate">
-          {withPriceToken(t("loyalty_next_report"), "{price}", fmtPrice(loyalty.nextPrice))}
+          {withPriceToken(
+            t(isFirstReport ? "loyalty_first_report" : "loyalty_next_report"),
+            "{price}",
+            fmtPrice(loyalty.nextPrice),
+          )}
         </p>
         <p className="text-[11px] text-muted-foreground truncate">
           {loyalty.atFloor
@@ -225,6 +230,7 @@ export function LoyaltyPageContent({
   const savings = Math.max(0, loyalty.catalogSalePrice - loyalty.nextPrice);
   const floorPrice = loyalty.timeline[loyalty.timeline.length - 1]?.price ?? loyalty.nextPrice;
   const have = Math.min(loyalty.progress, PURCHASES_TO_MAX);
+  const isFirstReport = loyalty.progress <= 0;
 
   return (
     <div className="space-y-6">
@@ -253,7 +259,7 @@ export function LoyaltyPageContent({
         </div>
 
         <p className="text-xs font-medium text-muted-foreground mb-1.5">
-          {t("loyalty_next_label")}
+          {t(isFirstReport ? "loyalty_first_label" : "loyalty_next_label")}
         </p>
         <p className="text-4xl sm:text-[2.75rem] font-black tracking-tight leading-none">
           {fmtPrice(loyalty.nextPrice)}

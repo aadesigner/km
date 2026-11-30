@@ -2105,5 +2105,7 @@
   "checkout_error_free_coupon_fetch": "Nous n’avons pas encore pu livrer votre rapport. Votre coupon gratuit reste valable — réessayez dans un instant.",
   "loyalty_level": "Niveau {n}",
   "loyalty_level_max": "Niveau {n} · Max",
-  "loyalty_next_label": "Votre prochain rapport"
+  "loyalty_next_label": "Votre prochain rapport",
+  "loyalty_first_report": "Votre premier rapport coûte {price}",
+  "loyalty_first_label": "Votre premier rapport"
 }

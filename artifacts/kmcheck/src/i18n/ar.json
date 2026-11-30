@@ -2105,5 +2105,7 @@
   "checkout_error_free_coupon_fetch": "تعذّر تسليم تقريرك بعد. قسيمتك المجانية ما زالت سارية — حاول مرة أخرى بعد لحظات.",
   "loyalty_level": "المستوى {n}",
   "loyalty_level_max": "المستوى {n} · أقصى",
-  "loyalty_next_label": "تقريرك التالي"
+  "loyalty_next_label": "تقريرك التالي",
+  "loyalty_first_report": "تقريرك الأول بسعر {price}",
+  "loyalty_first_label": "تقريرك الأول"
 }

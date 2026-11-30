@@ -2105,5 +2105,7 @@
   "checkout_error_free_coupon_fetch": "Ми ще не змогли видати звіт. Твій безкоштовний купон лишається дійсним — спробуй ще раз за мить.",
   "loyalty_level": "Рівень {n}",
   "loyalty_level_max": "Рівень {n} · Макс",
-  "loyalty_next_label": "Ваш наступний звіт"
+  "loyalty_next_label": "Ваш наступний звіт",
+  "loyalty_first_report": "Ваш перший звіт коштує {price}",
+  "loyalty_first_label": "Ваш перший звіт"
 }

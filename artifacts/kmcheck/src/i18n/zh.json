@@ -2105,5 +2105,7 @@
   "checkout_error_free_coupon_fetch": "报告尚未送达。你的免费优惠券仍然有效——请稍后再试。",
   "loyalty_level": "等级 {n}",
   "loyalty_level_max": "等级 {n} · 最高",
-  "loyalty_next_label": "下一份报告"
+  "loyalty_next_label": "下一份报告",
+  "loyalty_first_report": "您的第一份报告价格为 {price}",
+  "loyalty_first_label": "您的第一份报告"
 }
