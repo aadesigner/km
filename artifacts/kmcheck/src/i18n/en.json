@@ -277,6 +277,8 @@
   "loyalty_floor_locked": "Best price unlocked",
   "loyalty_pricing_tooltip": "Every paid report — and each credit in a pack — lowers your next single-report price by €1, down to €10.99 forever.",
   "loyalty_member_price": "Member Level {level}",
+  "loyalty_discount": "Loyalty discount",
+  "checkout_coupon_discount": "Coupon",
   "loyalty_strip_cta": "How it works",
   "loyalty_progress_label": "Your levels",
   "loyalty_path_title": "Your price path",

@@ -268,6 +268,8 @@
   "loyalty_timeline_hint": "Çdo raport i paguar dhe çdo kredit i paketës ul çmimin me €1, deri në {floor}.",
   "loyalty_floor_locked": "Ke çmimin më të ulët",
   "loyalty_member_price": "Niveli {level}",
+  "loyalty_discount": "Zbritje besnikërie",
+  "checkout_coupon_discount": "Kupon",
   "go_to_dashboard": "Shko te paneli",
   "pricing_report_desc": "Historia e plotë e makinës në sekonda",
   "pricing_subtitle": "Një raport historiku me shasi (VIN). Çmim transparent, pa abonim.",

@@ -6,8 +6,16 @@ import { useAuth } from "@/lib/auth-context";
 
 export interface DisplayPriceResult {
   displayPrice: number | null;
+  /** Catalog list price (e.g. €29.99). */
   basePrice: number | null;
+  /** Catalog sale price before loyalty (e.g. €15.99). */
+  catalogSalePrice: number | null;
+  /** True when catalog sale is on, or loyalty beats list price. */
   isDiscount: boolean;
+  /** Catalog list → sale savings (excludes loyalty). */
+  catalogDiscountAmount: number;
+  /** Sale → loyalty savings; 0 when Level 0 / no loyalty drop. */
+  loyaltyDiscountAmount: number;
   loading: boolean;
   currencySymbol: string;
   currency: string;
@@ -53,14 +61,30 @@ export function useDisplayPrice(): DisplayPriceResult {
       : null;
 
   const displayPrice = loyaltyPrice ?? catalogSale;
-  const isDiscount = loyaltyPrice != null
-    ? basePrice != null && displayPrice < basePrice
-    : active.discountEnabled;
+
+  const catalogDiscountAmount =
+    active.discountEnabled && basePrice != null && catalogSale != null
+      ? Math.max(0, roundCurrencyAmount(basePrice - catalogSale))
+      : 0;
+
+  // Level 1+ only (€14.99 and below when sale is €15.99) — never fold into catalog Discount.
+  const loyaltyDiscountAmount =
+    loyaltyPrice != null && catalogSale != null && loyaltyPrice < catalogSale - 1e-9
+      ? Math.max(0, roundCurrencyAmount(catalogSale - loyaltyPrice))
+      : 0;
+
+  const isDiscount =
+    catalogDiscountAmount > 0
+    || loyaltyDiscountAmount > 0
+    || (loyaltyPrice != null && basePrice != null && loyaltyPrice < basePrice);
 
   return {
     displayPrice,
     basePrice,
+    catalogSalePrice: catalogSale,
     isDiscount,
+    catalogDiscountAmount,
+    loyaltyDiscountAmount,
     loading: (isLoading && pricing == null) || (!!isSignedIn && loyaltyLoading && loyalty == null),
     currencySymbol,
     currency,

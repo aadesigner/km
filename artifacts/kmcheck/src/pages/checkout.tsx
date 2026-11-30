@@ -293,19 +293,21 @@ export default function Checkout({ params }: Props) {
     displayPrice: salePrice,
     basePrice: standardPrice,
     isDiscount,
+    catalogDiscountAmount,
+    loyaltyDiscountAmount,
     loading: pricingLoading,
     fmtPrice,
     currency,
     currencySymbol,
     loyalty,
   } = useDisplayPrice();
-  const promoDiscountAmount =
-    isDiscount && standardPrice != null && salePrice != null
-      ? Math.max(0, standardPrice - salePrice)
-      : 0;
   const subtotalPrice = salePrice ?? 0;
   const finalPrice = couponResult ? couponResult.finalPrice : subtotalPrice;
   const couponDiscountAmount = couponResult?.discountAmount ?? 0;
+  const totalSavingsVsList =
+    standardPrice != null && finalPrice > 0
+      ? Math.max(0, standardPrice - finalPrice)
+      : catalogDiscountAmount + loyaltyDiscountAmount;
   /** Prefer server `isFree`; also treat finalPrice 0 so free coupons never take a paid gateway path. */
   const isFreeCoupon = !!(
     couponResult
@@ -324,8 +326,8 @@ export default function Checkout({ params }: Props) {
     if (paypalContainerRef.current) paypalContainerRef.current.innerHTML = "";
   };
   const promoSavePercent =
-    isDiscount && standardPrice && salePrice && standardPrice > 0
-      ? Math.round((promoDiscountAmount / standardPrice) * 100)
+    isDiscount && standardPrice && standardPrice > 0 && totalSavingsVsList > 0
+      ? Math.round((totalSavingsVsList / standardPrice) * 100)
       : 0;
 
   // Redirect to sign-up if not authenticated (wait until auth has loaded).
@@ -2052,7 +2054,7 @@ export default function Checkout({ params }: Props) {
               <div className="px-5 sm:px-6 py-4 space-y-3.5">
                 {/* Price breakdown */}
                 <div className="space-y-2 text-sm">
-                  {isDiscount && standardPrice != null && promoDiscountAmount > 0 ? (
+                  {catalogDiscountAmount > 0 && standardPrice != null ? (
                     <>
                       <div className="flex justify-between items-baseline gap-3 text-muted-foreground">
                         <span>{t("checkout_standard_price")}</span>
@@ -2063,40 +2065,41 @@ export default function Checkout({ params }: Props) {
                         )}
                       </div>
                       <div className="flex justify-between items-baseline gap-3 text-green-600 dark:text-green-400 font-medium">
-                        <span>
-                          {loyalty
-                            ? t("loyalty_member_price").replace("{level}", String(loyalty.level))
-                            : t("pricing_limited_time")}
-                        </span>
+                        <span>{t("discount")}</span>
                         {pricingLoading ? (
                           <Skeleton className="h-4 w-14 rounded" />
                         ) : (
-                          <span className="tabular-nums">−{fmtPrice(promoDiscountAmount)}</span>
-                        )}
-                      </div>
-                      <div className="flex justify-between items-baseline gap-3 text-muted-foreground">
-                        <span>{t("base_price")}</span>
-                        {pricingLoading ? (
-                          <Skeleton className="h-4 w-14 rounded" />
-                        ) : (
-                          <span className="font-medium text-foreground tabular-nums">{fmtPrice(subtotalPrice)}</span>
+                          <span className="tabular-nums">−{fmtPrice(catalogDiscountAmount)}</span>
                         )}
                       </div>
                     </>
-                  ) : (
-                    <div className="flex justify-between items-baseline gap-3 text-muted-foreground">
-                      <span>{t("base_price")}</span>
+                  ) : null}
+                  {/* Level 1+ only (€14.99 and lower) — separate from catalog Discount */}
+                  {loyaltyDiscountAmount > 0 && (
+                    <div className="flex justify-between items-baseline gap-3 text-emerald-600 dark:text-emerald-400 font-medium">
+                      <span>
+                        {t("loyalty_discount")}
+                        {loyalty ? ` · ${t("loyalty_level").replace("{n}", String(loyalty.level))}` : ""}
+                      </span>
                       {pricingLoading ? (
                         <Skeleton className="h-4 w-14 rounded" />
                       ) : (
-                        <span className="font-medium text-foreground tabular-nums">{fmtPrice(subtotalPrice)}</span>
+                        <span className="tabular-nums">−{fmtPrice(loyaltyDiscountAmount)}</span>
                       )}
                     </div>
                   )}
+                  <div className="flex justify-between items-baseline gap-3 text-muted-foreground">
+                    <span>{t("base_price")}</span>
+                    {pricingLoading ? (
+                      <Skeleton className="h-4 w-14 rounded" />
+                    ) : (
+                      <span className="font-medium text-foreground tabular-nums">{fmtPrice(subtotalPrice)}</span>
+                    )}
+                  </div>
                   {couponDiscountAmount > 0 && (
                     <div className="flex justify-between items-baseline gap-3 text-green-600 dark:text-green-400 font-medium">
                       <span>
-                        {t("discount")}
+                        {t("checkout_coupon_discount")}
                         {couponResult?.type === "percent" ? ` (${couponResult.value}%)` : ""}
                       </span>
                       <span className="tabular-nums">−{fmtPrice(couponDiscountAmount)}</span>
