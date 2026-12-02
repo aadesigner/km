@@ -182,39 +182,33 @@ function HorizontalLoyaltyPath({
   const fillPct = (have / PURCHASES_TO_MAX) * 100;
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-border/50 bg-gradient-to-b from-card/80 to-card/30 px-2.5 py-5 sm:px-5 sm:py-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]">
+    <div className="relative rounded-2xl border border-border/60 bg-card/40 px-2.5 py-5 sm:px-5 sm:py-6">
       <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(16,185,129,0.07),transparent_55%),radial-gradient(ellipse_at_90%_100%,rgba(245,158,11,0.05),transparent_50%)]"
+        className="pointer-events-none absolute left-[8%] right-[8%] top-[20px] sm:top-[22px] h-[3px] rounded-full bg-border/50"
         aria-hidden
-      />
-      <div className="relative">
-        <div
-          className="pointer-events-none absolute left-[8%] right-[8%] top-[20px] sm:top-[22px] h-[3px] rounded-full bg-border/50"
-          aria-hidden
-        >
-          <motion.div
-            className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-amber-400"
-            initial={reduceMotion ? false : { width: 0 }}
-            animate={{ width: `${fillPct}%` }}
-            transition={{ duration: reduceMotion ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }}
-          />
-        </div>
-
-        <ol className="relative flex w-full items-start justify-between gap-0">
-          {timeline.map((step, index) => (
-            <HorizontalLevelNode
-              key={step.level}
-              level={step.level}
-              price={step.price}
-              status={step.status}
-              fmtPrice={fmtPrice}
-              currentLabel={t("loyalty_you_are_here")}
-              reduceMotion={reduceMotion}
-              index={index}
-            />
-          ))}
-        </ol>
+      >
+        <motion.div
+          className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-amber-400"
+          initial={reduceMotion ? false : { width: 0 }}
+          animate={{ width: `${fillPct}%` }}
+          transition={{ duration: reduceMotion ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }}
+        />
       </div>
+
+      <ol className="relative flex w-full items-start justify-between gap-0">
+        {timeline.map((step, index) => (
+          <HorizontalLevelNode
+            key={step.level}
+            level={step.level}
+            price={step.price}
+            status={step.status}
+            fmtPrice={fmtPrice}
+            currentLabel={t("loyalty_you_are_here")}
+            reduceMotion={reduceMotion}
+            index={index}
+          />
+        ))}
+      </ol>
     </div>
   );
 }
@@ -256,13 +250,7 @@ export function LoyaltyPageContent({
         };
 
   return (
-    <div className="relative space-y-8 sm:space-y-10">
-      {/* Ambient page wash */}
-      <div
-        className="pointer-events-none absolute -inset-x-4 -top-2 h-[28rem] -z-10 rounded-[2rem] bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.09),transparent_58%),radial-gradient(ellipse_at_80%_20%,rgba(245,158,11,0.05),transparent_45%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.12),transparent_55%),radial-gradient(ellipse_at_85%_15%,rgba(245,158,11,0.06),transparent_40%)]"
-        aria-hidden
-      />
-
+    <div className="space-y-8 sm:space-y-10">
       {/* Main card — top border: 6 level steps (L0 = first segment only) */}
       <motion.section
         {...fadeUp(0)}
