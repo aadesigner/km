@@ -170,8 +170,16 @@ function dateOnly(raw: unknown): string | null {
   }
   const s = str(raw);
   if (!s) return null;
+  // Bare numeric codes (part ids) are not dates — "101700" must not become a year.
+  if (/^\d+$/.test(s.trim()) && !/^\d{8}$/.test(s.trim()) && !/^\d{10,13}$/.test(s.trim())) {
+    return null;
+  }
   const iso = s.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (iso?.[1]) return iso[1];
+  if (iso?.[1]) {
+    const y = Number(iso[1].slice(0, 4));
+    if (y >= 1980 && y <= 2100) return iso[1];
+    return null;
+  }
   // "2026-10-24T12:00:00Z" already handled; also "24 Oct 2026" / "Oct 24, 2026"
   if (/[A-Za-z]/.test(s) || /^\d{1,2}[./]\d{1,2}[./]\d{2,4}$/.test(s)) {
     const parsed = Date.parse(s);
@@ -567,6 +575,11 @@ function normalizeRepairPartName(raw: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+/** Skip pure numeric part codes (UI would mis-read them as dates). */
+function isNumericPartCode(raw: string): boolean {
+  return /^\d{3,}$/.test(raw.trim());
+}
+
 /** Merge part names into kr_parts_* without duplicating (insurance + inspection + history). */
 function pushRepairPartExtra(
   extras: NonNullable<NormalizedVinData["vehicleExtras"]>,
@@ -574,8 +587,9 @@ function pushRepairPartExtra(
   partName: string,
   observedAt: string | null = null,
 ): void {
+  if (isNumericPartCode(partName)) return;
   const part = normalizeRepairPartName(partName);
-  if (!part || part.length < 2) return;
+  if (!part || part.length < 2 || isNumericPartCode(part)) return;
   const key = `kr_parts_${category}`;
   const label = `Repair parts · ${titleCaseLabel(category) ?? category}`;
   const partKey = part.toLowerCase();
@@ -622,7 +636,25 @@ function isAbsentFinding(raw: unknown): boolean {
   const s = str(raw)?.toLowerCase();
   if (!s) return false;
   return /^(없음|무|none|n\/a|na|absent|not\s*present|no|false|0)$/i.test(s)
-    || /없음|not\s*present|no\s*(accident|history|record)/i.test(s);
+    || /없음|완전\s*무사고|무사고|not\s*present|no\s*(accident|history|record)/i.test(s);
+}
+
+/** Inspection “no accident / 완전무사고” extras — drop when real accidents[] exist. */
+function isContradictoryNoAccidentExtra(extra: {
+  key?: string | null;
+  label?: string | null;
+  value?: string | null;
+}): boolean {
+  const blob = `${extra.key ?? ""} ${extra.label ?? ""} ${extra.value ?? ""}`.toLowerCase();
+  if (!/accident|무사고|사고/.test(blob)) return false;
+  return (
+    /no[_\s-]*accident|accident[_\s-]*history|no_accident_history|inspection\s*accident\s*status|완전\s*무사고|무사고/.test(
+      blob,
+    )
+    && /none|clear|ok|없음|무사고|not\s*recorded|no\s*accident|absent|pass/i.test(
+      `${extra.value ?? ""} ${extra.key ?? ""} ${extra.label ?? ""}`,
+    )
+  );
 }
 
 function isPresentFinding(raw: unknown): boolean {
@@ -3236,7 +3268,8 @@ export function normalizeCarstatVhrJsonPayloads(
   // Skip when this report is a real Korean market dossier (insurance / inspection).
   const naOrigin = isNorthAmericanCountry(decodedCountry ?? country) && !hasKoreanMarketEvidence;
   const koreanVinFinal = !!vin && /^K/i.test(vin);
-  const cleanedExtras = naOrigin
+  const hasRealAccidents = accidents.length > 0;
+  const cleanedExtras = (naOrigin
     ? vehicleExtras.filter((extra) => {
       const label = (extra.label ?? "").toLowerCase();
       const value = (extra.value ?? "").toLowerCase();
@@ -3256,7 +3289,12 @@ export function normalizeCarstatVhrJsonPayloads(
       }
       return true;
     })
-    : vehicleExtras;
+    : vehicleExtras
+  ).filter((extra) => {
+    // Inspection "완전무사고 / No Accident History" must not contradict insurance accidents.
+    if (hasRealAccidents && isContradictoryNoAccidentExtra(extra)) return false;
+    return true;
+  });
 
   const cleanedService = serviceHistory.filter((row) => {
     const loc = String(row.location ?? "");
@@ -3365,9 +3403,9 @@ export function normalizeCarstatVhrJsonPayloads(
     trim,
     engine,
     transmission,
-    fuelType: fuelType ? translateRuToEn(fuelType) : fuelType,
-    bodyType: bodyType ? translateRuToEn(bodyType) : bodyType,
-    color: color ? translateRuToEn(color) : color,
+    fuelType: fuelType ? translateKoToEn(translateRuToEn(fuelType)) : fuelType,
+    bodyType: bodyType ? translateKoToEn(translateRuToEn(bodyType)) : bodyType,
+    color: color ? translateKoToEn(translateRuToEn(color)) : color,
     country,
     hp,
     cylinders,

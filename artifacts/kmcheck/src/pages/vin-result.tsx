@@ -62,7 +62,11 @@ import {
   resolveLatestRecordedOdometer,
 } from "@/lib/resolve-latest-odometer";
 import { sortHistoryNewestFirst } from "@/lib/history-sort";
-import { translateKoreanProviderPhrase, localizeProviderDate } from "@/lib/korean-provider-text";
+import {
+  translateKoreanProviderPhrase,
+  translateKoreanProviderText,
+  localizeProviderDate,
+} from "@/lib/korean-provider-text";
 import { formatMarketAuctionDate } from "@/lib/market-chart-data";
 import {
   formatAccidentNarrativeDescription,
@@ -1708,8 +1712,23 @@ export default function VinResult({ params }: Props) {
                   { key: "country", label: t("country"), value: fmtCountry(data?.country) },
                   { key: "engine", label: t("engine"), value: data?.engine },
                   { key: "hp", label: t("hp"), value: data?.hp ? `${data.hp} hp` : null },
-                  { key: "body", label: t("body_type"), value: cleanLabel(data?.bodyType) ?? translateValue(data?.bodyType, BODY_KEYS, t) },
-                  { key: "color", label: t("color"), value: translateColor(t, data?.color) ?? data?.color },
+                  {
+                    key: "body",
+                    label: t("body_type"),
+                    value:
+                      translateValue(data?.bodyType, BODY_KEYS, t)
+                      ?? translateKoreanProviderText(t, data?.bodyType ?? "")
+                      ?? cleanLabel(data?.bodyType),
+                  },
+                  {
+                    key: "color",
+                    label: t("color"),
+                    value:
+                      translateColor(t, data?.color)
+                      ?? translateKoreanProviderText(t, data?.color ?? "")
+                      ?? cleanLabel(data?.color)
+                      ?? data?.color,
+                  },
                   { key: "cylinders", label: t("cylinders"), value: data?.cylinders ? `${data.cylinders} cyl` : null },
                 ]}
               />

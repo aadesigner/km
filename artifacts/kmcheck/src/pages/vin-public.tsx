@@ -68,7 +68,11 @@ import {
   translateMappedValue,
 } from "@/lib/vehicle-attr-options";
 import { sortHistoryNewestFirst } from "@/lib/history-sort";
-import { translateKoreanProviderPhrase, localizeProviderDate } from "@/lib/korean-provider-text";
+import {
+  translateKoreanProviderPhrase,
+  translateKoreanProviderText,
+  localizeProviderDate,
+} from "@/lib/korean-provider-text";
 import { formatMarketAuctionDate } from "@/lib/market-chart-data";
 import {
   formatAccidentNarrativeDescription,
@@ -972,10 +976,21 @@ export default function VinPublic({ params }: Props) {
     { key: "transmission", label: t("free_decoder_field_transmission"), value: translateValue(data.transmission, TRANSMISSION_KEYS, t) },
     { key: "country", label: t("country"), value: fmtCountry(data.country) },
     { key: "engine", label: t("free_decoder_field_engine"), value: data.engine },
-    { key: "color", label: t("color"), value: translateColor(t, data.color) ?? data.color },
+    {
+      key: "color",
+      label: t("color"),
+      value: translateColor(t, data.color) ?? translateKoreanProviderText(t, data.color ?? "") ?? data.color,
+    },
     ...(data.isUnlocked
       ? [
-          { key: "body", label: t("free_decoder_field_body_type"), value: translateValue(data.bodyType, BODY_KEYS, t) ?? cleanLabel(data.bodyType) },
+          {
+            key: "body",
+            label: t("free_decoder_field_body_type"),
+            value:
+              translateValue(data.bodyType, BODY_KEYS, t)
+              ?? translateKoreanProviderText(t, data.bodyType ?? "")
+              ?? cleanLabel(data.bodyType),
+          },
           { key: "hp", label: t("hp"), value: data.hp ? `${data.hp} hp` : null },
           { key: "cylinders", label: t("cylinders"), value: data.cylinders ? String(data.cylinders) : null },
         ]

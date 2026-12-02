@@ -625,8 +625,30 @@ const HANGUL_DISPLAY_MAP: Array<[string, string]> = [
   ["영업용", "Commercial use"],
   ["관용", "Government use"],
   ["승용", "Passenger car"],
+  ["세단", "Sedan"],
+  ["해치백", "Hatchback"],
+  ["쿠페", "Coupe"],
+  ["컨버터블", "Convertible"],
+  ["왜건", "Wagon"],
+  ["완전무사고", "No structural accidents (inspection)"],
+  ["완전 무사고", "No structural accidents (inspection)"],
+  ["무사고", "No structural accidents (inspection)"],
   ["일렉트릭 실버", "Electric Silver"],
   ["일렉트릭실버", "Electric Silver"],
+  ["버니나", "Vanilla"],
+  ["바닐라", "Vanilla"],
+  ["그레이", "Gray"],
+  ["화이트", "White"],
+  ["블랙", "Black"],
+  ["실버", "Silver"],
+  ["베이지", "Beige"],
+  ["브라운", "Brown"],
+  ["블루", "Blue"],
+  ["레드", "Red"],
+  ["흰색", "White"],
+  ["검정", "Black"],
+  ["은색", "Silver"],
+  ["회색", "Gray"],
   ["스티어링 라인 누유", "Steering line leak"],
   ["흡기라인 누유", "Intake line leak"],
   ["프론트케이스 누유", "Front case leak"],
@@ -719,6 +741,7 @@ export function translateProviderDate(
     const year = Number(isoDayMatch[1]);
     const month = Number(isoDayMatch[2]) - 1;
     const day = Number(isoDayMatch[3]);
+    if (year < 1980 || year > 2100 || month < 0 || month > 11 || day < 1 || day > 31) return null;
     if (day === 1) return formatLocalizedMonthYear(locale, year, month);
     return formatIsoDateParts(locale, year, month, day);
   }
@@ -738,12 +761,11 @@ export function translateProviderDate(
 
   const compactIso = trimmed.match(/^(\d{4})(\d{2})(\d{2})$/);
   if (compactIso) {
-    return formatIsoDateParts(
-      locale,
-      Number(compactIso[1]),
-      Number(compactIso[2]) - 1,
-      Number(compactIso[3]),
-    );
+    const year = Number(compactIso[1]);
+    const month = Number(compactIso[2]) - 1;
+    const day = Number(compactIso[3]);
+    if (year < 1980 || year > 2100 || month < 0 || month > 11 || day < 1 || day > 31) return null;
+    return formatIsoDateParts(locale, year, month, day);
   }
 
   const encarMonthYy = parseEncarMonthYearLabel(trimmed);
@@ -786,8 +808,13 @@ export function translateProviderDate(
     }
   }
 
+  // Never Date.parse bare digit codes (e.g. part id "101700" → "January 1, 101700").
+  if (/^\d+$/.test(trimmed)) return null;
+
   const fallback = new Date(trimmed);
   if (!Number.isNaN(fallback.getTime()) && /\d{4}/.test(trimmed)) {
+    const year = fallback.getFullYear();
+    if (year < 1980 || year > 2100) return null;
     const formatted = new Intl.DateTimeFormat(locale, { year: "numeric", month: "long", day: "numeric" }).format(fallback);
     if (language === "en" || !containsEnglishMonth(formatted)) return formatted;
   }

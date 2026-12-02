@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyCarstatAccidentConsistencyForServe,
   applyCarstatNotStolenForServe,
   isCarstatSourcedReport,
   untriggerCarstatStolen,
@@ -29,5 +30,20 @@ describe("carstatStolenUntrigger", () => {
     expect(
       applyCarstatNotStolenForServe({ dataSource: "getcarapi", isStolen: true }).isStolen,
     ).toBe(true);
+  });
+
+  it("drops contradictory no-accident extras and numeric part codes on serve", () => {
+    const out = applyCarstatAccidentConsistencyForServe({
+      dataSource: "carstat_vhr",
+      accidents: [{ date: "2022-07-12", type: "insurance" }],
+      vehicleExtras: [
+        { key: "no_accident_history", label: "Accident history", value: "완전무사고" },
+        { key: "kr_parts_repair", label: "Repair parts", value: "101700" },
+        { key: "kr_parts_repair", label: "Repair parts", value: "Front Bumper" },
+      ],
+    });
+    const extras = out.vehicleExtras as Array<{ value?: string }>;
+    expect(extras).toHaveLength(1);
+    expect(extras[0]?.value).toBe("Front Bumper");
   });
 });

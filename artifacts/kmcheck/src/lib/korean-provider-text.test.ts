@@ -48,6 +48,11 @@ describe("translateProviderDate", () => {
     expect(result).toMatch(/24/);
   });
 
+  it("does not treat bare part codes as dates", () => {
+    expect(translateProviderDate("101700", "en")).toBeNull();
+    expect(translateProviderDate("101700", "de")).toBeNull();
+  });
+
   it("localizes ISO timestamps", () => {
     const result = translateProviderDate("2025-11-13T21:55:12.000000Z", "sq");
     expect(result).toMatch(/2025/);

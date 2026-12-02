@@ -1920,4 +1920,118 @@ describe("carstatVhrNormalize", () => {
     expect(out.photos?.some((p) => p.includes("aaaa") || p.includes("bbbb"))).toBe(false);
     expect(out.odometer).toBe(40000);
   });
+
+  it("drops inspection 완전무사고 extras when insurance accidents exist", () => {
+    const out = normalizeCarstatVhrJsonPayloads(
+      [
+        {
+          schema_version: 2,
+          source: {
+            id: 4,
+            sections: [
+              {
+                type: "inspections",
+                items: [
+                  {
+                    vin: "KMHXX00XXXX000001",
+                    inspected_at: "2023-01-10",
+                    source_claims: [
+                      {
+                        id: "nah",
+                        type_key: "no_accident_history",
+                        source_label: "Accident history",
+                        description: "완전무사고",
+                        result_key: "ok",
+                      },
+                    ],
+                    checked_items: [
+                      {
+                        id: "p1",
+                        part_key: "101700",
+                        visual_map_id: "body_map",
+                        result_key: "issue",
+                        issue_type_keys: ["repair"],
+                        description: "repaired",
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        {
+          schema_version: 2,
+          source: {
+            id: 68,
+            sections: [
+              {
+                type: "korean_insurance",
+                items: [
+                  {
+                    korea_section: "accidents_detail",
+                    data: {
+                      items: [
+                        {
+                          date: "2022-07-12",
+                          left: [{ type: "2", paid: 1_218_537 }],
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+      { vin: "KMHXX00XXXX000001" },
+    );
+
+    expect(out.accidents?.some((a) => a.date === "2022-07-12")).toBe(true);
+    const extrasBlob = JSON.stringify(out.vehicleExtras ?? []);
+    expect(extrasBlob).not.toMatch(/no_accident_history|Accident history|완전무사고|None recorded/i);
+    expect(extrasBlob).not.toMatch(/101700/);
+  });
+
+  it("translates Korean body type and color", () => {
+    const out = normalizeCarstatVhrJsonPayloads(
+      [
+        {
+          schema_version: 2,
+          source: {
+            id: 68,
+            sections: [
+              {
+                type: "korean_insurance",
+                items: [
+                  {
+                    korea_section: "car_info",
+                    data: { body: "세단", brand: "Kia", model: "K5", year: 2020 },
+                  },
+                  {
+                    korea_section: "export_declaration",
+                    data: {
+                      status: "done",
+                      data: {
+                        export_date: "2024-01-01",
+                        color_name: "버니나 Gray",
+                        mileage: 50000,
+                      },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+      { vin: "KMHXX00XXXX000002" },
+    );
+
+    expect(out.bodyType?.toLowerCase()).toContain("sedan");
+    expect(out.color?.toLowerCase()).toContain("vanilla");
+    expect(out.color).not.toMatch(/버니나/);
+    expect(out.bodyType).not.toMatch(/세단/);
+  });
 });
