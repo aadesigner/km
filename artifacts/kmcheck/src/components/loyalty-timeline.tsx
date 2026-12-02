@@ -241,7 +241,6 @@ export function LoyaltyPageContent({
   const savings = Math.max(0, loyalty.catalogSalePrice - loyalty.nextPrice);
   const floorPrice = loyalty.timeline[loyalty.timeline.length - 1]?.price ?? loyalty.nextPrice;
   const have = Math.min(loyalty.progress, PURCHASES_TO_MAX);
-  const progressPct = (have / PURCHASES_TO_MAX) * 100;
   const isFirstReport = loyalty.progress <= 0;
   const formatDiscount = fmtDiscount ?? fmtPrice;
   const formatTimeline = fmtTimeline ?? fmtPrice;
@@ -264,11 +263,43 @@ export function LoyaltyPageContent({
         aria-hidden
       />
 
-      {/* Main card */}
+      {/* Main card — top border: 6 level steps (L0 = first segment only) */}
       <motion.section
         {...fadeUp(0)}
-        className="relative rounded-2xl border border-border/60 bg-card/40 px-5 py-5 sm:px-6 sm:py-6"
+        className="relative overflow-hidden rounded-2xl border border-border/60 border-t-0 bg-card/40 px-5 py-5 sm:px-6 sm:py-6"
       >
+        <div
+          className="absolute inset-x-0 top-0 flex h-[3px] gap-px"
+          aria-hidden
+          title={t("loyalty_level").replace("{n}", String(Math.min(5, Math.max(0, loyalty.level))))}
+        >
+          {Array.from({ length: PURCHASES_TO_MAX + 1 }, (_, i) => {
+            const lit = i <= Math.min(PURCHASES_TO_MAX, Math.max(0, loyalty.level));
+            const isLast = i === PURCHASES_TO_MAX;
+            return (
+              <motion.span
+                key={i}
+                className={cn(
+                  "h-full flex-1 first:rounded-tl-[0.9rem] last:rounded-tr-[0.9rem]",
+                  lit
+                    ? isLast
+                      ? "bg-amber-400"
+                      : "bg-gradient-to-r from-emerald-500 to-emerald-400"
+                    : "bg-border/50",
+                )}
+                initial={reduceMotion ? false : { opacity: 0.35, scaleX: 0.85 }}
+                animate={{ opacity: lit ? 1 : 0.55, scaleX: 1 }}
+                transition={{
+                  delay: reduceMotion ? 0 : 0.04 * i,
+                  duration: 0.35,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                style={{ transformOrigin: "left center" }}
+              />
+            );
+          })}
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <LoyaltyLevelBadge
             level={loyalty.level}
@@ -309,20 +340,6 @@ export function LoyaltyPageContent({
             {withPriceToken(t("loyalty_saving_vs_start"), "{amount}", formatDiscount(savings))}
           </p>
         )}
-
-        <div className="mt-5">
-          <div className="h-1 rounded-full bg-border/70 overflow-hidden">
-            <motion.div
-              className={cn(
-                "h-full rounded-full",
-                atMax ? "bg-amber-400" : "bg-emerald-500",
-              )}
-              initial={reduceMotion ? false : { width: 0 }}
-              animate={{ width: `${progressPct}%` }}
-              transition={{ duration: reduceMotion ? 0 : 0.7, delay: reduceMotion ? 0 : 0.1, ease: [0.22, 1, 0.36, 1] }}
-            />
-          </div>
-        </div>
       </motion.section>
 
       {/* Path */}
