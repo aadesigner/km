@@ -2076,7 +2076,7 @@
   "checkout_coupon_discount": "Купон",
   "loyalty_strip_cta": "Як це працює",
   "loyalty_progress_label": "Ваші рівні",
-  "loyalty_path_title": "Твій шлях ціни",
+  "loyalty_path_title": "Ваш шлях рівнів",
   "loyalty_path_subtitle": "Кожен оплачений звіт або кредит у пакеті знижує наступну ціну окремого звіту на €1.",
   "loyalty_overall_progress": "{have} з {need} покупок до найкращої ціни",
   "loyalty_overall_hint": "Ще {left}, щоб відкрити свою постійну ставку.",

@@ -2076,7 +2076,7 @@
   "checkout_coupon_discount": "优惠券",
   "loyalty_strip_cta": "如何运作",
   "loyalty_progress_label": "您的等级",
-  "loyalty_path_title": "你的价格路径",
+  "loyalty_path_title": "您的等级路径",
   "loyalty_path_subtitle": "每份付费报告或套餐中的每个积分，都会让下一次单份报告价格降低 €1。",
   "loyalty_overall_progress": "已完成 {have}/{need} 次购买，迈向最优价",
   "loyalty_overall_hint": "再完成 {left} 次即可锁定终身优惠价。",

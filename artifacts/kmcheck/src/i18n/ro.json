@@ -2076,7 +2076,7 @@
   "checkout_coupon_discount": "Cupon",
   "loyalty_strip_cta": "Cum funcționează",
   "loyalty_progress_label": "Nivelurile tale",
-  "loyalty_path_title": "Traseul tău de preț",
+  "loyalty_path_title": "Traseul tău de niveluri",
   "loyalty_path_subtitle": "Fiecare raport plătit sau credit din pachet scade următorul preț unitar cu €1.",
   "loyalty_overall_progress": "{have} din {need} achiziții până la cel mai bun preț",
   "loyalty_overall_hint": "Încă {left} pentru a debloca tariful pe viață.",

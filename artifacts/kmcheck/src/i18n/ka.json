@@ -2077,7 +2077,7 @@
   "checkout_coupon_discount": "კუპონი",
   "loyalty_strip_cta": "როგორ მუშაობს",
   "loyalty_progress_label": "თქვენი დონეები",
-  "loyalty_path_title": "შენი ფასის გზა",
+  "loyalty_path_title": "თქვენი დონეების გზა",
   "loyalty_path_subtitle": "ყოველი გადახდილი ანგარიში ან პაკეტის კრედიტი ამცირებს შემდეგ ერთეულ ფასს €1-ით.",
   "loyalty_overall_progress": "{have}/{need} შესყიდვა საუკეთესო ფასამდე",
   "loyalty_overall_hint": "კიდევ {left} სამუდამო ტარიფის გასახსნელად.",

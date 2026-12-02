@@ -2076,7 +2076,7 @@
   "checkout_coupon_discount": "قسيمة",
   "loyalty_strip_cta": "كيف يعمل",
   "loyalty_progress_label": "مستوياتك",
-  "loyalty_path_title": "مسار سعرك",
+  "loyalty_path_title": "مسار مستوياتك",
   "loyalty_path_subtitle": "كل تقرير مدفوع أو رصيد في الباقة يخفض سعر التقرير التالي بمقدار €1.",
   "loyalty_overall_progress": "{have} من {need} مشتريات حتى أفضل سعر",
   "loyalty_overall_hint": "يتبقى {left} لفتح سعرك الدائم.",

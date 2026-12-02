@@ -2077,7 +2077,7 @@
   "loyalty_pricing_tooltip": "Me çdo raport të paguar (dhe me çdo kredit të paketës) çmimi i radhës ulet me €1, deri në €10.99 — përgjithmonë.",
   "loyalty_strip_cta": "Mëso më shumë",
   "loyalty_progress_label": "Nivelet e tua",
-  "loyalty_path_title": "Rruga e çmimit tënd",
+  "loyalty_path_title": "Rruga jote e niveleve",
   "loyalty_path_subtitle": "Çdo raport i paguar ose kredit pakete e ul çmimin e radhës me €1.",
   "loyalty_overall_progress": "{have} nga {need} blerje deri te çmimi më i mirë",
   "loyalty_overall_hint": "{left} të tjera për të hapur tarifën tënde përgjithmonë.",

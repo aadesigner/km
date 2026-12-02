@@ -2076,7 +2076,7 @@
   "checkout_coupon_discount": "Купон",
   "loyalty_strip_cta": "Как это работает",
   "loyalty_progress_label": "Ваши уровни",
-  "loyalty_path_title": "Ваш путь цены",
+  "loyalty_path_title": "Ваш путь уровней",
   "loyalty_path_subtitle": "Каждый оплаченный отчёт или кредит в пакете снижает следующую цену одного отчёта на €1.",
   "loyalty_overall_progress": "{have} из {need} покупок до лучшей цены",
   "loyalty_overall_hint": "Ещё {left}, чтобы открыть вашу постоянную ставку.",

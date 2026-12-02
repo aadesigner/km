@@ -283,7 +283,7 @@
   "checkout_coupon_discount": "Coupon",
   "loyalty_strip_cta": "How it works",
   "loyalty_progress_label": "Your levels",
-  "loyalty_path_title": "Your price path",
+  "loyalty_path_title": "Your level path",
   "loyalty_path_subtitle": "Each paid report or pack credit drops your next single-report price by €1.",
   "loyalty_overall_progress": "{have} of {need} purchases to best price",
   "loyalty_overall_hint": "{left} more to unlock your forever rate.",

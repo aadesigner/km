@@ -2076,7 +2076,7 @@
   "checkout_coupon_discount": "Gutschein",
   "loyalty_strip_cta": "So funktioniert’s",
   "loyalty_progress_label": "Deine Stufen",
-  "loyalty_path_title": "Dein Preispfad",
+  "loyalty_path_title": "Dein Stufenpfad",
   "loyalty_path_subtitle": "Jeder bezahlte Bericht oder jedes Paket-Guthaben senkt den nächsten Einzelpreis um €1.",
   "loyalty_overall_progress": "{have} von {need} Käufen bis zum Bestpreis",
   "loyalty_overall_hint": "Noch {left}, um deinen Dauerpreis freizuschalten.",

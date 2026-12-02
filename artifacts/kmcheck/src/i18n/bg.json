@@ -2076,7 +2076,7 @@
   "checkout_coupon_discount": "Купон",
   "loyalty_strip_cta": "Как работи",
   "loyalty_progress_label": "Вашите нива",
-  "loyalty_path_title": "Твоят ценови път",
+  "loyalty_path_title": "Вашият път на нива",
   "loyalty_path_subtitle": "Всеки платен доклад или кредит от пакет намалява следващата единична цена с €1.",
   "loyalty_overall_progress": "{have} от {need} покупки до най-добрата цена",
   "loyalty_overall_hint": "Още {left}, за да отключиш постоянната си цена.",

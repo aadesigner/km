@@ -2076,7 +2076,7 @@
   "checkout_coupon_discount": "Kupon",
   "loyalty_strip_cta": "Jak to działa",
   "loyalty_progress_label": "Twoje poziomy",
-  "loyalty_path_title": "Twoja ścieżka cenowa",
+  "loyalty_path_title": "Twoja ścieżka poziomów",
   "loyalty_path_subtitle": "Każdy opłacony raport lub kredyt w pakiecie obniża kolejną cenę pojedynczego raportu o €1.",
   "loyalty_overall_progress": "{have} z {need} zakupów do najlepszej ceny",
   "loyalty_overall_hint": "Jeszcze {left}, by odblokować stałą stawkę.",

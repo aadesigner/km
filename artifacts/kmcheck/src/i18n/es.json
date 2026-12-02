@@ -2076,7 +2076,7 @@
   "checkout_coupon_discount": "Cupón",
   "loyalty_strip_cta": "Cómo funciona",
   "loyalty_progress_label": "Tus niveles",
-  "loyalty_path_title": "Tu recorrido de precios",
+  "loyalty_path_title": "Tu ruta de niveles",
   "loyalty_path_subtitle": "Cada informe de pago o crédito del pack baja el próximo precio unitario en €1.",
   "loyalty_overall_progress": "{have} de {need} compras hasta el mejor precio",
   "loyalty_overall_hint": "Quedan {left} para desbloquear tu tarifa para siempre.",
