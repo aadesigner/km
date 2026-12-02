@@ -182,33 +182,36 @@ function HorizontalLoyaltyPath({
   const fillPct = (have / PURCHASES_TO_MAX) * 100;
 
   return (
-    <div className="relative rounded-2xl border border-border/60 bg-card/40 px-2.5 py-5 sm:px-5 sm:py-6">
-      <div
-        className="pointer-events-none absolute left-[8%] right-[8%] top-[20px] sm:top-[22px] h-[3px] rounded-full bg-border/50"
-        aria-hidden
-      >
-        <motion.div
-          className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-amber-400"
-          initial={reduceMotion ? false : { width: 0 }}
-          animate={{ width: `${fillPct}%` }}
-          transition={{ duration: reduceMotion ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }}
-        />
-      </div>
-
-      <ol className="relative flex w-full items-start justify-between gap-0">
-        {timeline.map((step, index) => (
-          <HorizontalLevelNode
-            key={step.level}
-            level={step.level}
-            price={step.price}
-            status={step.status}
-            fmtPrice={fmtPrice}
-            currentLabel={t("loyalty_you_are_here")}
-            reduceMotion={reduceMotion}
-            index={index}
+    <div className="relative overflow-hidden rounded-2xl border border-border/50 bg-gradient-to-b from-card/80 to-card/30 px-2.5 py-5 sm:px-5 sm:py-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]">
+      <div className="relative">
+        {/* Track centered on circle midpoints (h-10 / sm:h-11 → 20px / 22px). */}
+        <div
+          className="pointer-events-none absolute left-[8%] right-[8%] top-5 sm:top-[22px] h-[3px] -translate-y-1/2 rounded-full bg-border/50"
+          aria-hidden
+        >
+          <motion.div
+            className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-amber-400"
+            initial={reduceMotion ? false : { width: 0 }}
+            animate={{ width: `${fillPct}%` }}
+            transition={{ duration: reduceMotion ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }}
           />
-        ))}
-      </ol>
+        </div>
+
+        <ol className="relative flex w-full items-start justify-between gap-0">
+          {timeline.map((step, index) => (
+            <HorizontalLevelNode
+              key={step.level}
+              level={step.level}
+              price={step.price}
+              status={step.status}
+              fmtPrice={fmtPrice}
+              currentLabel={t("loyalty_you_are_here")}
+              reduceMotion={reduceMotion}
+              index={index}
+            />
+          ))}
+        </ol>
+      </div>
     </div>
   );
 }
