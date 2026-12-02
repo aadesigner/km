@@ -15,7 +15,7 @@ export function loyaltyLevelCode(level: number): string {
 export function useLoyaltyLevelLabel(level: number): string {
   const { t } = useTranslation();
   const n = Math.max(0, Math.min(5, Math.floor(level)));
-  if (n >= 5) return t("loyalty_level_max").replace("{n}", String(n));
+  // Same “Level N” wording for the top step — no “Max” suffix.
   return t("loyalty_level").replace("{n}", String(n));
 }
 

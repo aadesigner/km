@@ -264,38 +264,26 @@ export function LoyaltyPageContent({
         aria-hidden
       />
 
-      {/* Main membership card — brand primary */}
+      {/* Main card */}
       <motion.section
         {...fadeUp(0)}
-        className={cn(
-          "relative overflow-hidden rounded-2xl",
-          "border border-primary/20",
-          atMax
-            ? "bg-gradient-to-br from-primary via-primary to-amber-600/90"
-            : "bg-gradient-to-br from-primary via-primary to-primary/85",
-          "px-5 py-6 sm:px-7 sm:py-7 text-primary-foreground",
-        )}
+        className="relative rounded-2xl border border-border/60 bg-card/40 px-5 py-5 sm:px-6 sm:py-6"
       >
-        <div
-          className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-primary-foreground/10 blur-2xl"
-          aria-hidden
-        />
-
-        <div className="relative flex flex-wrap items-center justify-between gap-2 mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <LoyaltyLevelBadge
             level={loyalty.level}
             className={cn(
               atMax
                 ? "bg-amber-400 text-amber-950"
-                : "bg-primary-foreground/15 text-primary-foreground ring-1 ring-primary-foreground/20",
+                : "bg-emerald-600 text-white",
             )}
           />
           {loyalty.atFloor ? (
-            <span className="text-[11px] font-semibold tracking-wide text-primary-foreground/85">
+            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
               {t("loyalty_floor_locked")}
             </span>
           ) : (
-            <span className="text-[11px] font-medium tabular-nums text-primary-foreground/55">
+            <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
               {t("loyalty_overall_progress")
                 .replace("{have}", String(have))
                 .replace("{need}", String(PURCHASES_TO_MAX))}
@@ -303,31 +291,31 @@ export function LoyaltyPageContent({
           )}
         </div>
 
-        <p className="relative text-[11px] font-medium uppercase tracking-[0.12em] text-primary-foreground/50 mb-2">
+        <p className="text-xs font-medium text-muted-foreground mb-1.5">
           {t(isFirstReport ? "loyalty_first_label" : "loyalty_next_label")}
         </p>
 
-        <div className="relative flex flex-wrap items-end gap-x-2.5 gap-y-1">
-          <p className="text-[2.75rem] sm:text-[3.25rem] font-black tracking-tight leading-none text-primary-foreground">
+        <div className="flex flex-wrap items-end gap-x-2.5 gap-y-1">
+          <p className="text-4xl sm:text-[2.75rem] font-black tracking-tight leading-none">
             {fmtPrice(loyalty.nextPrice)}
           </p>
-          <span className="mb-1.5 text-sm font-medium text-primary-foreground/55">
+          <span className="mb-1 text-sm font-medium text-muted-foreground">
             {t("per_report")}
           </span>
         </div>
 
         {savings > 0.009 && (
-          <p className="relative mt-3.5 text-sm font-medium text-primary-foreground/85">
+          <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400 font-medium">
             {withPriceToken(t("loyalty_saving_vs_start"), "{amount}", formatDiscount(savings))}
           </p>
         )}
 
-        <div className="relative mt-6">
-          <div className="h-1 rounded-full bg-primary-foreground/15 overflow-hidden">
+        <div className="mt-5">
+          <div className="h-1 rounded-full bg-border/70 overflow-hidden">
             <motion.div
               className={cn(
                 "h-full rounded-full",
-                atMax ? "bg-amber-300" : "bg-primary-foreground/80",
+                atMax ? "bg-amber-400" : "bg-emerald-500",
               )}
               initial={reduceMotion ? false : { width: 0 }}
               animate={{ width: `${progressPct}%` }}
