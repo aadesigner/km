@@ -220,9 +220,205 @@ export function dedupeOwnerHistory<T extends OwnerHistoryEntry>(
 export type MileageHistoryEntry = {
   date?: string | null;
   odometer?: number | null;
+  unit?: string | null;
+  source?: string | null;
   condition?: string | null;
+  damage?: string | null;
   primaryDamage?: string | null;
+  secondaryDamage?: string | null;
+  auctionPrice?: number | null;
+  currency?: string | null;
+  lotStatus?: string | null;
+  titleStatus?: string | null;
+  location?: string | null;
+  description?: string | null;
 };
+
+/** Prefer real auction houses / Korean registry over marketplace listing stubs. */
+export function mileageSourceRank(source: string | null | undefined): number {
+  const s = normalizeToken(source);
+  if (!s) return 0;
+  if (/copart/.test(s)) return 100;
+  if (/iaai|insurance\s*auto\s*auction/.test(s)) return 95;
+  if (/encar/.test(s)) return 85;
+  if (/manheim/.test(s)) return 80;
+  // Ownership Change date beats a later Encar listing that reuses the same km.
+  if (/korean\s*ownership|\bownership\b|owner\s*change/.test(s)) return 78;
+  if (/korean\s*inspection|korean\s*registry|\binspection\b|\bregistry\b|\binsurance\b|\bexport\b/.test(s)) {
+    return 70;
+  }
+  if (/first\s*registration|initial\s*registration/.test(s)) return 60;
+  if (
+    /sale\s*listing|european\s*marketplace|korean\s*marketplace|us\s*auction|^listing$|^marketplace$/.test(s)
+  ) {
+    return 5;
+  }
+  return 40;
+}
+
+export function isWeakMileageSource(source: string | null | undefined): boolean {
+  return mileageSourceRank(source) <= 5;
+}
+
+/** Same-day scrapes often disagree by tens of km — not three real readings. */
+export function sameDayOdometersClose(a: number, b: number): boolean {
+  const left = Number(a);
+  const right = Number(b);
+  if (!Number.isFinite(left) || !Number.isFinite(right) || left <= 0 || right <= 0) return false;
+  const diff = Math.abs(left - right);
+  if (diff <= 500) return true;
+  const max = Math.max(left, right);
+  return max > 0 && diff / max <= 0.015;
+}
+
+/**
+ * Cross-date “same reading” — tight only.
+ * Do NOT reuse same-day ±500 km tolerance across months (that would erase real driving).
+ */
+export function sameOdometerReading(a: number, b: number): boolean {
+  const left = Number(a);
+  const right = Number(b);
+  if (!Number.isFinite(left) || !Number.isFinite(right) || left <= 0 || right <= 0) return false;
+  return Math.abs(left - right) <= 10;
+}
+
+function earlierDateValue(
+  a: string | null | undefined,
+  b: string | null | undefined,
+  vehicleYear?: number | null,
+): string | null | undefined {
+  const left = (a ?? "").trim();
+  const right = (b ?? "").trim();
+  if (!left) return right || b;
+  if (!right) return left;
+  const leftKey = normalizedDateKey(left, vehicleYear);
+  const rightKey = normalizedDateKey(right, vehicleYear);
+  if (!leftKey) return right;
+  if (!rightKey) return left;
+  return leftKey <= rightKey ? left : right;
+}
+
+function pickAuctionLotStatus(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): string | null | undefined {
+  const rank = (value: string | null | undefined) => {
+    const token = normalizeToken(value);
+    if (/sold|sale/.test(token)) return 3;
+    if (/listed|active/.test(token)) return 2;
+    if (token) return 1;
+    return 0;
+  };
+  return rank(a) >= rank(b) ? (a || b) : (b || a);
+}
+
+function mileageDamageRichness(entry: MileageHistoryEntry): number {
+  const primary = (entry.primaryDamage ?? entry.damage ?? "").trim();
+  const secondary = (entry.secondaryDamage ?? "").trim();
+  let score = primary.length + (secondary ? secondary.length + 12 : 0);
+  if (/^cosmetic$/i.test(primary) && !secondary) score -= 8;
+  return score;
+}
+
+export function mergeMileageHistoryEntries<T extends MileageHistoryEntry>(
+  a: T,
+  b: T,
+  vehicleYear?: number | null,
+): T {
+  const aRank = mileageSourceRank(a.source);
+  const bRank = mileageSourceRank(b.source);
+  let preferA =
+    aRank > bRank
+    || (aRank === bRank && mileageDamageRichness(a) >= mileageDamageRichness(b));
+  if (aRank === bRank && sameOdometerReading(Number(a.odometer), Number(b.odometer))) {
+    const earlier = earlierDateValue(a.date, b.date, vehicleYear);
+    const aKey = normalizedDateKey(a.date, vehicleYear);
+    if (earlier && aKey && earlier === (a.date ?? "").trim()) preferA = true;
+    else if (earlier) preferA = false;
+  }
+  const primary = preferA ? a : b;
+  const secondary = preferA ? b : a;
+  const aOdo = Number(a.odometer);
+  const bOdo = Number(b.odometer);
+  const odometer =
+    preferA && Number.isFinite(aOdo) && aOdo > 0
+      ? aOdo
+      : (!preferA && Number.isFinite(bOdo) && bOdo > 0
+        ? bOdo
+        : pickPositiveNumber(a.odometer, b.odometer) ?? a.odometer ?? b.odometer);
+
+  return {
+    ...secondary,
+    ...primary,
+    date: primary.date || secondary.date,
+    odometer,
+    unit: primary.unit || secondary.unit,
+    source: primary.source || secondary.source,
+    condition: pickLongerText(primary.condition, secondary.condition),
+    damage: pickLongerText(primary.damage, secondary.damage),
+    primaryDamage:
+      mileageDamageRichness(primary) >= mileageDamageRichness(secondary)
+        ? (primary.primaryDamage || primary.damage || secondary.primaryDamage || secondary.damage)
+        : (secondary.primaryDamage || secondary.damage || primary.primaryDamage || primary.damage),
+    secondaryDamage: primary.secondaryDamage || secondary.secondaryDamage,
+    auctionPrice: primary.auctionPrice ?? secondary.auctionPrice,
+    currency: primary.currency || secondary.currency,
+    lotStatus: pickAuctionLotStatus(primary.lotStatus, secondary.lotStatus),
+    titleStatus: pickLongerText(primary.titleStatus, secondary.titleStatus),
+    location: pickLongerText(primary.location, secondary.location),
+    description: pickLongerText(primary.description, secondary.description),
+  };
+}
+
+/**
+ * Same odometer on far-apart dates is almost always one reading republished
+ * (e.g. Korean ownership 2025 180k + listing updated_at 2026). Keep one row.
+ */
+export function collapseCrossDateSameOdometer<T extends MileageHistoryEntry>(
+  entries: T[],
+  vehicleYear?: number | null,
+): T[] {
+  if (entries.length <= 1) return entries;
+
+  const clusters: T[][] = [];
+  for (const entry of entries) {
+    const odo = Number(entry.odometer);
+    let placed = false;
+    for (const cluster of clusters) {
+      const seed = Number(cluster[0]?.odometer);
+      if (Number.isFinite(odo) && Number.isFinite(seed) && sameOdometerReading(odo, seed)) {
+        cluster.push(entry);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) clusters.push([entry]);
+  }
+
+  const out: T[] = [];
+  for (const cluster of clusters) {
+    if (cluster.length === 1) {
+      out.push(cluster[0]!);
+      continue;
+    }
+    const dateKeys = new Set(
+      cluster
+        .map((e) => normalizedDateKey(e.date, vehicleYear))
+        .filter(Boolean),
+    );
+    const hasUndated = cluster.some((e) => !normalizedDateKey(e.date, vehicleYear));
+    if (dateKeys.size <= 1 && !hasUndated) {
+      out.push(...cluster);
+      continue;
+    }
+    const hasStrong = cluster.some((e) => !isWeakMileageSource(e.source));
+    const usable = hasStrong
+      ? cluster.filter((e) => !isWeakMileageSource(e.source))
+      : cluster;
+    out.push(usable.reduce((acc, cur) => mergeMileageHistoryEntries(acc, cur, vehicleYear)));
+  }
+  return out;
+}
 
 export function mileageHistoryDedupeKey(
   entry: MileageHistoryEntry,
@@ -234,11 +430,65 @@ export function mileageHistoryDedupeKey(
   return `${date}|${odometer}|${primary}`;
 }
 
+/**
+ * Collapse provider mashups:
+ * 1) same calendar day + near-equal odometer
+ * 2) exact/near-exact same odometer on far-apart dates
+ * Far-apart same-day readings (possible rollback) stay separate.
+ * Keep aligned with artifacts/kmcheck/src/lib/history-dedupe.ts
+ */
 export function dedupeMileageHistory<T extends MileageHistoryEntry>(
   entries: T[],
   vehicleYear?: number | null,
 ): T[] {
-  return dedupeByKey(entries, (entry) => mileageHistoryDedupeKey(entry, vehicleYear));
+  if (entries.length <= 1) return entries;
+
+  const byDate = new Map<string, T[]>();
+  const undated: T[] = [];
+  for (const entry of entries) {
+    const dateKey = normalizedDateKey(entry.date, vehicleYear);
+    if (!dateKey) {
+      undated.push(entry);
+      continue;
+    }
+    const bucket = byDate.get(dateKey) ?? [];
+    bucket.push(entry);
+    byDate.set(dateKey, bucket);
+  }
+
+  const out: T[] = [...undated];
+  for (const group of byDate.values()) {
+    const clusters: T[][] = [];
+    for (const entry of group) {
+      const odo = Number(entry.odometer);
+      let placed = false;
+      for (const cluster of clusters) {
+        const seed = Number(cluster[0]?.odometer);
+        if (
+          Number.isFinite(odo)
+          && Number.isFinite(seed)
+          && sameDayOdometersClose(odo, seed)
+        ) {
+          cluster.push(entry);
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) clusters.push([entry]);
+    }
+
+    for (const cluster of clusters) {
+      const hasStrong = cluster.some((e) => !isWeakMileageSource(e.source));
+      const usable = hasStrong
+        ? cluster.filter((e) => !isWeakMileageSource(e.source))
+        : cluster;
+      out.push(
+        usable.reduce((acc, cur) => mergeMileageHistoryEntries(acc, cur, vehicleYear)),
+      );
+    }
+  }
+
+  return collapseCrossDateSameOdometer(out, vehicleYear);
 }
 
 export type AuctionHistoryEntry = {

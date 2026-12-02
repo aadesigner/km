@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dedupeAccidents,
   dedupeAuctionHistory,
+  dedupeMileageHistory,
   dedupeServiceHistory,
   dedupeVehicleExtras,
   extractServiceRecordId,
@@ -71,5 +72,25 @@ describe("same-day auction / total-loss / extra collapse", () => {
     ]);
     expect(rows).toHaveLength(2);
     expect(rows.find((r) => r.label === "Damage")?.value?.toLowerCase()).toContain("theft");
+  });
+});
+
+describe("dedupeMileageHistory cross-date same odometer", () => {
+  it("keeps Korean ownership date over a later listing with the same km", () => {
+    const rows = dedupeMileageHistory([
+      { date: "2026-03-10", odometer: 180_000, source: "listing" },
+      { date: "2025-06-15", odometer: 180_000, source: "Korean ownership" },
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.source).toBe("Korean ownership");
+    expect(rows[0]?.date).toBe("2025-06-15");
+  });
+
+  it("does not collapse different km across months", () => {
+    const rows = dedupeMileageHistory([
+      { date: "2025-06-15", odometer: 180_000, source: "Korean ownership" },
+      { date: "2026-03-10", odometer: 195_000, source: "listing" },
+    ]);
+    expect(rows).toHaveLength(2);
   });
 });

@@ -865,6 +865,7 @@ export default function VinResult({ params }: Props) {
       ensureRegistryMileageHistory(
         sanitizeMileageHistory(repairDatedRecords(data?.mileageHistory, data?.year), data?.year),
         registryForMileage,
+        data?.year,
       ),
       {
         firstRegistrationDate: resolveFirstRegistrationDate(

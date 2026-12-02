@@ -88,6 +88,17 @@ describe("ensureRegistryMileageHistory", () => {
     );
     expect(out).toHaveLength(1);
   });
+
+  it("replaces a later listing scrape of the same km with Korean ownership date", () => {
+    const out = ensureRegistryMileageHistory(
+      [{ date: "2026-03-10", odometer: 180_000, unit: "km", source: "Sale listing" }],
+      [{ date: "2025-06-15", type: "owner_change", title: "Owner change", mileage: 180_000 }],
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]?.source).toBe("Korean ownership");
+    expect(out[0]?.date).toBe("2025-06-15");
+    expect(out[0]?.odometer).toBe(180_000);
+  });
 });
 
 describe("sanitizeMileageHistory listing price", () => {

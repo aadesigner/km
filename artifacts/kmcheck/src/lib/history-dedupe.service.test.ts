@@ -168,4 +168,23 @@ describe("dedupeMileageHistory", () => {
     ]);
     expect(rows).toHaveLength(2);
   });
+
+  it("collapses same km on far-apart dates, keeping Korean ownership over listing", () => {
+    const rows = dedupeMileageHistory([
+      { date: "2026-03-10", odometer: 180_000, source: "Sale listing" },
+      { date: "2025-06-15", odometer: 180_000, source: "Korean ownership" },
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.source).toBe("Korean ownership");
+    expect(rows[0]?.date).toBe("2025-06-15");
+    expect(rows[0]?.odometer).toBe(180_000);
+  });
+
+  it("does not collapse different km across months (real driving)", () => {
+    const rows = dedupeMileageHistory([
+      { date: "2025-06-15", odometer: 180_000, source: "Korean ownership" },
+      { date: "2026-03-10", odometer: 195_000, source: "Sale listing" },
+    ]);
+    expect(rows).toHaveLength(2);
+  });
 });

@@ -452,6 +452,10 @@ function registryMileageSource(
 /**
  * Local Carstat keeps KOTSA/Encar km on registryHistory only. Mirror dated registry
  * readings into the mileage timeline (same idea as VHR Korean insurance).
+ *
+ * Do not skip solely because the same km already exists on another date — a later
+ * listing scrape often reuses the ownership odometer. Cross-date collapse in
+ * dedupeMileageHistory then keeps the stronger Korean ownership/registry row.
  */
 export function ensureRegistryMileageHistory<T extends MileageHistoryLike>(
   mileage: T[],
@@ -461,6 +465,7 @@ export function ensureRegistryMileageHistory<T extends MileageHistoryLike>(
     title?: string | null;
     mileage?: number | null;
   }> | null,
+  vehicleYear?: number | null,
 ): T[] {
   if (!registry?.length) return mileage;
 
@@ -470,12 +475,6 @@ export function ensureRegistryMileageHistory<T extends MileageHistoryLike>(
       const date = cleanDisplayText(row.date) ?? "";
       return Number.isFinite(odo) && odo > 0 ? `${date}|${Math.round(odo)}` : "";
     }).filter(Boolean),
-  );
-  const existingOdo = new Set(
-    mileage
-      .map((row) => Number(row.odometer))
-      .filter((n) => Number.isFinite(n) && n > 0)
-      .map((n) => Math.round(n)),
   );
 
   const extras: T[] = [];
@@ -488,7 +487,7 @@ export function ensureRegistryMileageHistory<T extends MileageHistoryLike>(
     if (!date) continue;
     const rounded = Math.round(km);
     const key = `${date}|${rounded}`;
-    if (existingKeys.has(key) || existingOdo.has(rounded)) continue;
+    if (existingKeys.has(key)) continue;
     extras.push({
       date,
       odometer: rounded,
@@ -496,10 +495,10 @@ export function ensureRegistryMileageHistory<T extends MileageHistoryLike>(
       source: registryMileageSource(event.type, event.title),
     } as T);
     existingKeys.add(key);
-    existingOdo.add(rounded);
   }
 
-  return extras.length > 0 ? [...mileage, ...extras] : mileage;
+  if (extras.length === 0) return mileage;
+  return dedupeMileageHistory([...mileage, ...extras], vehicleYear);
 }
 
 function looksLikeDateText(value: string): boolean {
