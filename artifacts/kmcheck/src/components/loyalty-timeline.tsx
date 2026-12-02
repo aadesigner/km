@@ -268,52 +268,37 @@ export function LoyaltyPageContent({
       <motion.section
         {...fadeUp(0)}
         className={cn(
-          "relative overflow-hidden rounded-[1.5rem] sm:rounded-[1.75rem]",
+          "relative overflow-hidden rounded-2xl",
           "border border-white/10",
           atMax
-            ? "bg-gradient-to-br from-stone-900 via-stone-900 to-amber-950"
-            : "bg-gradient-to-br from-emerald-950 via-emerald-950 to-emerald-900",
-          "px-5 py-7 sm:px-8 sm:py-9 text-white shadow-xl shadow-emerald-950/20 dark:shadow-black/40",
+            ? "bg-gradient-to-br from-stone-900 to-amber-950"
+            : "bg-gradient-to-br from-emerald-950 to-emerald-900",
+          "px-5 py-6 sm:px-7 sm:py-7 text-white",
         )}
       >
-        {/* Atmosphere */}
         <div
           className={cn(
-            "pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full blur-3xl",
-            atMax ? "bg-amber-400/20" : "bg-emerald-400/25",
+            "pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full blur-3xl opacity-50",
+            atMax ? "bg-amber-400/25" : "bg-emerald-400/30",
           )}
           aria-hidden
         />
-        <div
-          className="pointer-events-none absolute -bottom-28 left-0 h-56 w-56 rounded-full bg-teal-400/10 blur-3xl"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.07)_0%,transparent_42%,transparent_58%,rgba(255,255,255,0.03)_100%)]"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent"
-          aria-hidden
-        />
 
-        <div className="relative flex flex-wrap items-start justify-between gap-3 mb-8">
+        <div className="relative flex flex-wrap items-center justify-between gap-2 mb-5">
           <LoyaltyLevelBadge
             level={loyalty.level}
             className={cn(
-              "shadow-md ring-1 ring-white/15",
               atMax
                 ? "bg-amber-400 text-amber-950"
-                : "bg-white/15 text-white backdrop-blur-md",
+                : "bg-white/15 text-white",
             )}
           />
           {loyalty.atFloor ? (
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-emerald-100 ring-1 ring-white/10 backdrop-blur-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" aria-hidden />
+            <span className="text-[11px] font-semibold tracking-wide text-emerald-200/90">
               {t("loyalty_floor_locked")}
             </span>
           ) : (
-            <span className="text-[11px] font-medium tabular-nums tracking-wide text-white/55">
+            <span className="text-[11px] font-medium tabular-nums text-white/50">
               {t("loyalty_overall_progress")
                 .replace("{have}", String(have))
                 .replace("{need}", String(PURCHASES_TO_MAX))}
@@ -321,50 +306,39 @@ export function LoyaltyPageContent({
           )}
         </div>
 
-        <p className="relative text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-white/50 mb-3">
+        <p className="relative text-[11px] font-medium uppercase tracking-[0.12em] text-white/45 mb-2">
           {t(isFirstReport ? "loyalty_first_label" : "loyalty_next_label")}
         </p>
 
-        <div className="relative flex flex-wrap items-end gap-x-3 gap-y-2">
-          <p className="text-[3rem] sm:text-[3.5rem] md:text-[3.85rem] font-black tracking-[-0.04em] leading-none text-white">
+        <div className="relative flex flex-wrap items-end gap-x-2.5 gap-y-1">
+          <p className="text-[2.75rem] sm:text-[3.25rem] font-black tracking-tight leading-none text-white">
             {fmtPrice(loyalty.nextPrice)}
           </p>
-          <div className="mb-2 flex flex-col gap-0.5">
-            <span className="text-sm font-medium text-white/55">
-              {t("per_report")}
-            </span>
-            {loyalty.catalogSalePrice > loyalty.nextPrice + 0.009 && (
-              <span className="text-xs tabular-nums text-white/35 line-through decoration-white/30">
-                {fmtPrice(loyalty.catalogSalePrice)}
-              </span>
-            )}
-          </div>
+          <span className="mb-1.5 text-sm font-medium text-white/50">
+            {t("per_report")}
+          </span>
         </div>
 
         {savings > 0.009 && (
-          <div className="relative mt-5 inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-emerald-100 ring-1 ring-white/10 backdrop-blur-sm">
-            <TrendingDown className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden />
+          <p className="relative mt-3.5 text-sm font-medium text-emerald-200/90">
             {withPriceToken(t("loyalty_saving_vs_start"), "{amount}", formatDiscount(savings))}
-          </div>
+          </p>
         )}
 
-        {/* Progress on dark card */}
-        <div className="relative mt-8 sm:mt-9">
-          <div className="h-1.5 rounded-full bg-white/10 overflow-hidden ring-1 ring-inset ring-white/5">
+        <div className="relative mt-6">
+          <div className="h-1 rounded-full bg-white/10 overflow-hidden">
             <motion.div
               className={cn(
                 "h-full rounded-full",
-                atMax
-                  ? "bg-gradient-to-r from-amber-300 to-amber-200"
-                  : "bg-gradient-to-r from-emerald-300 via-emerald-200 to-teal-200",
+                atMax ? "bg-amber-300" : "bg-emerald-300",
               )}
               initial={reduceMotion ? false : { width: 0 }}
               animate={{ width: `${progressPct}%` }}
-              transition={{ duration: reduceMotion ? 0 : 0.85, delay: reduceMotion ? 0 : 0.12, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: reduceMotion ? 0 : 0.7, delay: reduceMotion ? 0 : 0.1, ease: [0.22, 1, 0.36, 1] }}
             />
           </div>
           {!loyalty.atFloor && (
-            <p className="mt-3 text-[11px] text-white/45 leading-snug">
+            <p className="mt-2.5 text-[11px] text-white/40 leading-snug">
               {t("loyalty_overall_hint").replace("{left}", String(Math.max(0, PURCHASES_TO_MAX - have)))}
             </p>
           )}

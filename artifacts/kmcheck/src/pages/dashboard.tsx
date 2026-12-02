@@ -269,6 +269,7 @@ export default function Dashboard() {
     const cur = loyalty?.currency ?? "EUR";
     return cur === "EUR" ? "€" : cur === "USD" ? "$" : cur;
   }, [loyalty?.currency]);
+  /** Reports strip — uniform comma price. */
   const loyaltyFmtPrice = useCallback(
     (amount: number) => (
       <PriceAmount
@@ -291,7 +292,19 @@ export default function Dashboard() {
     ),
     [loyaltyCurrencySymbol],
   );
-  /** Timeline step prices — smaller/faded cents (previous look). */
+  /** Loyalty page main card — smaller, quieter cents. */
+  const loyaltyFmtHero = useCallback(
+    (amount: number) => (
+      <PriceAmount
+        amount={amount}
+        currencySymbol={loyaltyCurrencySymbol}
+        wholeClassName="text-[calc(1em-1px)]"
+        centsClassName="text-[0.48em] font-semibold text-current/45"
+      />
+    ),
+    [loyaltyCurrencySymbol],
+  );
+  /** Timeline step prices — smaller/faded cents. */
   const loyaltyFmtTimeline = useCallback(
     (amount: number) => (
       <PriceAmount
@@ -957,7 +970,7 @@ export default function Dashboard() {
               {loyalty ? (
                 <LoyaltyPageContent
                   loyalty={loyalty}
-                  fmtPrice={loyaltyFmtPrice}
+                  fmtPrice={loyaltyFmtHero}
                   fmtDiscount={loyaltyFmtDiscount}
                   fmtTimeline={loyaltyFmtTimeline}
                   language={language}
