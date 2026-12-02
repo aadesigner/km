@@ -595,7 +595,9 @@ export default function Dashboard() {
         className={cn(
           "flex items-center gap-3 border border-border/60 bg-muted/35",
           "rounded-xl px-3.5 py-2.5 sm:gap-4",
-          "md:mx-0 md:max-w-none md:rounded-none md:border-x-0 md:border-t-0 md:px-6 md:py-2.5",
+          // Desktop: fuller muted bar so it reads as a strip above the page content.
+          "md:mx-0 md:max-w-none md:rounded-none md:border-x-0 md:border-t-0 md:border-b md:border-border/80",
+          "md:bg-muted md:dark:bg-muted/80 md:px-6 md:py-2.5",
         )}
       >
         <div className="mx-auto flex w-full max-w-7xl min-w-0 items-center gap-3 sm:gap-4">

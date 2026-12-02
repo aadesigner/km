@@ -264,23 +264,20 @@ export function LoyaltyPageContent({
         aria-hidden
       />
 
-      {/* Main membership card */}
+      {/* Main membership card — brand primary */}
       <motion.section
         {...fadeUp(0)}
         className={cn(
           "relative overflow-hidden rounded-2xl",
-          "border border-white/10",
+          "border border-primary/20",
           atMax
-            ? "bg-gradient-to-br from-stone-900 to-amber-950"
-            : "bg-gradient-to-br from-emerald-950 to-emerald-900",
-          "px-5 py-6 sm:px-7 sm:py-7 text-white",
+            ? "bg-gradient-to-br from-primary via-primary to-amber-600/90"
+            : "bg-gradient-to-br from-primary via-primary to-primary/85",
+          "px-5 py-6 sm:px-7 sm:py-7 text-primary-foreground",
         )}
       >
         <div
-          className={cn(
-            "pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full blur-3xl opacity-50",
-            atMax ? "bg-amber-400/25" : "bg-emerald-400/30",
-          )}
+          className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-primary-foreground/10 blur-2xl"
           aria-hidden
         />
 
@@ -290,15 +287,15 @@ export function LoyaltyPageContent({
             className={cn(
               atMax
                 ? "bg-amber-400 text-amber-950"
-                : "bg-white/15 text-white",
+                : "bg-primary-foreground/15 text-primary-foreground ring-1 ring-primary-foreground/20",
             )}
           />
           {loyalty.atFloor ? (
-            <span className="text-[11px] font-semibold tracking-wide text-emerald-200/90">
+            <span className="text-[11px] font-semibold tracking-wide text-primary-foreground/85">
               {t("loyalty_floor_locked")}
             </span>
           ) : (
-            <span className="text-[11px] font-medium tabular-nums text-white/50">
+            <span className="text-[11px] font-medium tabular-nums text-primary-foreground/55">
               {t("loyalty_overall_progress")
                 .replace("{have}", String(have))
                 .replace("{need}", String(PURCHASES_TO_MAX))}
@@ -306,42 +303,37 @@ export function LoyaltyPageContent({
           )}
         </div>
 
-        <p className="relative text-[11px] font-medium uppercase tracking-[0.12em] text-white/45 mb-2">
+        <p className="relative text-[11px] font-medium uppercase tracking-[0.12em] text-primary-foreground/50 mb-2">
           {t(isFirstReport ? "loyalty_first_label" : "loyalty_next_label")}
         </p>
 
         <div className="relative flex flex-wrap items-end gap-x-2.5 gap-y-1">
-          <p className="text-[2.75rem] sm:text-[3.25rem] font-black tracking-tight leading-none text-white">
+          <p className="text-[2.75rem] sm:text-[3.25rem] font-black tracking-tight leading-none text-primary-foreground">
             {fmtPrice(loyalty.nextPrice)}
           </p>
-          <span className="mb-1.5 text-sm font-medium text-white/50">
+          <span className="mb-1.5 text-sm font-medium text-primary-foreground/55">
             {t("per_report")}
           </span>
         </div>
 
         {savings > 0.009 && (
-          <p className="relative mt-3.5 text-sm font-medium text-emerald-200/90">
+          <p className="relative mt-3.5 text-sm font-medium text-primary-foreground/85">
             {withPriceToken(t("loyalty_saving_vs_start"), "{amount}", formatDiscount(savings))}
           </p>
         )}
 
         <div className="relative mt-6">
-          <div className="h-1 rounded-full bg-white/10 overflow-hidden">
+          <div className="h-1 rounded-full bg-primary-foreground/15 overflow-hidden">
             <motion.div
               className={cn(
                 "h-full rounded-full",
-                atMax ? "bg-amber-300" : "bg-emerald-300",
+                atMax ? "bg-amber-300" : "bg-primary-foreground/80",
               )}
               initial={reduceMotion ? false : { width: 0 }}
               animate={{ width: `${progressPct}%` }}
               transition={{ duration: reduceMotion ? 0 : 0.7, delay: reduceMotion ? 0 : 0.1, ease: [0.22, 1, 0.36, 1] }}
             />
           </div>
-          {!loyalty.atFloor && (
-            <p className="mt-2.5 text-[11px] text-white/40 leading-snug">
-              {t("loyalty_overall_hint").replace("{left}", String(Math.max(0, PURCHASES_TO_MAX - have)))}
-            </p>
-          )}
         </div>
       </motion.section>
 
