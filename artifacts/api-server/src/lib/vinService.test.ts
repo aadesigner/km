@@ -554,7 +554,10 @@ describe("normalizeCarstatResponse", () => {
     expect(normalized.insuranceClaims?.[0]?.type).toBe("insurance_third_party");
     expect(normalized.insuranceClaims?.[0]?.lossAmount).toBe(7060220);
     expect(normalized.auctionHistory).toHaveLength(1);
-    expect(normalized.mileageHistory).toHaveLength(1);
+    // Listing lots (~101,410 / 101,404) collapse to one; inspection 77,675 stays separate.
+    expect(normalized.mileageHistory).toHaveLength(2);
+    expect(normalized.mileageHistory?.some((m) => m.odometer === 77_675 && m.source === "Korean inspection")).toBe(true);
+    expect(normalized.mileageHistory?.some((m) => m.odometer != null && m.odometer >= 101_400 && m.odometer <= 101_410)).toBe(true);
     expect(normalized.registryHistory?.length).toBeGreaterThan(0);
     expect(normalized.registryHistory?.some((e) => e.type === "inspection")).toBe(true);
   });
