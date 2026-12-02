@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "wouter";
 import type { LoyaltySnapshot } from "@workspace/api-client-react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, ChevronRight, Infinity, Sparkles, TrendingDown } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Infinity, Sparkles, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n/context";
 import {
@@ -121,20 +121,20 @@ function HorizontalLevelNode({
 
   return (
     <motion.li
-      initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: reduceMotion ? 0 : 0.04 * index, duration: 0.28 }}
+      transition={{ delay: reduceMotion ? 0 : 0.05 * index, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       className="relative z-[1] flex flex-1 min-w-0 flex-col items-center text-center"
       title={fullLabel}
     >
       <motion.span
         className={cn(
-          "flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border-2 text-[10px] sm:text-[11px] font-bold tabular-nums",
-          isDone && "border-emerald-500 bg-emerald-500 text-white",
-          isCurrent && !isMax && "border-emerald-500 bg-emerald-600 text-white shadow-md shadow-emerald-600/25 ring-4 ring-emerald-500/15",
-          isCurrent && isMax && "border-amber-400 bg-amber-400 text-amber-950 shadow-md shadow-amber-400/25 ring-4 ring-amber-400/20",
-          status === "upcoming" && "border-border bg-background text-muted-foreground",
-          isDone && isMax && "border-amber-400 bg-amber-400 text-amber-950",
+          "flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border text-[10px] sm:text-[11px] font-bold tabular-nums transition-shadow",
+          isDone && "border-emerald-500/80 bg-emerald-500 text-white shadow-sm shadow-emerald-600/20",
+          isCurrent && !isMax && "border-emerald-400 bg-emerald-600 text-white shadow-lg shadow-emerald-600/30 ring-[5px] ring-emerald-500/12",
+          isCurrent && isMax && "border-amber-300 bg-amber-400 text-amber-950 shadow-lg shadow-amber-500/25 ring-[5px] ring-amber-400/15",
+          status === "upcoming" && "border-border/80 bg-background/80 text-muted-foreground backdrop-blur-sm",
+          isDone && isMax && "border-amber-400/90 bg-amber-400 text-amber-950",
         )}
         aria-label={fullLabel}
       >
@@ -143,23 +143,23 @@ function HorizontalLevelNode({
 
       <p
         className={cn(
-          "mt-2.5 text-sm sm:text-base font-bold leading-none tracking-tight",
-          isCurrent ? "text-foreground" : "text-muted-foreground",
+          "mt-3 text-sm sm:text-base font-bold leading-none tracking-tight",
+          isCurrent ? "text-foreground" : "text-muted-foreground/80",
         )}
       >
         {fmtPrice(price)}
       </p>
 
-      <p className="mt-1.5 hidden sm:block text-[11px] font-medium text-muted-foreground truncate max-w-full px-0.5">
+      <p className="mt-1.5 hidden sm:block text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground/70 truncate max-w-full px-0.5">
         {fullLabel}
       </p>
 
       {isCurrent ? (
-        <span className="mt-1.5 inline-flex rounded-full bg-emerald-600 px-1.5 py-0.5 text-[8px] sm:text-[9px] font-semibold text-white leading-none">
+        <span className="mt-2 inline-flex rounded-md bg-emerald-600/90 px-1.5 py-0.5 text-[8px] sm:text-[9px] font-semibold text-white leading-none tracking-wide">
           {currentLabel}
         </span>
       ) : (
-        <span className="mt-1.5 h-[14px]" aria-hidden />
+        <span className="mt-2 h-[14px]" aria-hidden />
       )}
     </motion.li>
   );
@@ -179,22 +179,24 @@ function HorizontalLoyaltyPath({
 }) {
   const { t } = useTranslation();
   const have = Math.min(Math.max(0, progress), PURCHASES_TO_MAX);
-  // Fill spans the connectors between 6 nodes (5 segments).
   const fillPct = (have / PURCHASES_TO_MAX) * 100;
 
   return (
-    <div className="rounded-2xl border border-border/60 bg-card/40 px-2.5 py-4 sm:px-4 sm:py-5">
+    <div className="relative overflow-hidden rounded-2xl border border-border/50 bg-gradient-to-b from-card/80 to-card/30 px-2.5 py-5 sm:px-5 sm:py-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]">
+      <div
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(16,185,129,0.07),transparent_55%),radial-gradient(ellipse_at_90%_100%,rgba(245,158,11,0.05),transparent_50%)]"
+        aria-hidden
+      />
       <div className="relative">
-        {/* Track behind nodes — full width */}
         <div
-          className="pointer-events-none absolute left-[8%] right-[8%] top-[18px] sm:top-[20px] h-0.5 rounded-full bg-border/70"
+          className="pointer-events-none absolute left-[8%] right-[8%] top-[20px] sm:top-[22px] h-[3px] rounded-full bg-border/50"
           aria-hidden
         >
           <motion.div
             className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-amber-400"
             initial={reduceMotion ? false : { width: 0 }}
             animate={{ width: `${fillPct}%` }}
-            transition={{ duration: reduceMotion ? 0 : 0.65, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reduceMotion ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }}
           />
         </div>
 
@@ -239,29 +241,79 @@ export function LoyaltyPageContent({
   const savings = Math.max(0, loyalty.catalogSalePrice - loyalty.nextPrice);
   const floorPrice = loyalty.timeline[loyalty.timeline.length - 1]?.price ?? loyalty.nextPrice;
   const have = Math.min(loyalty.progress, PURCHASES_TO_MAX);
+  const progressPct = (have / PURCHASES_TO_MAX) * 100;
   const isFirstReport = loyalty.progress <= 0;
   const formatDiscount = fmtDiscount ?? fmtPrice;
   const formatTimeline = fmtTimeline ?? fmtPrice;
+  const atMax = loyalty.level >= 5 || loyalty.atFloor;
+
+  const fadeUp = (delay: number) =>
+    reduceMotion
+      ? undefined
+      : {
+          initial: { opacity: 0, y: 12 },
+          animate: { opacity: 1, y: 0 },
+          transition: { delay, duration: 0.45, ease: [0.22, 1, 0.36, 1] as const },
+        };
 
   return (
-    <div className="space-y-6">
-      {/* Hero — price-forward, quieter than the reports strip */}
-      <section className="rounded-2xl border border-border/60 bg-card/40 px-5 py-5 sm:px-6 sm:py-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+    <div className="relative space-y-8 sm:space-y-10">
+      {/* Ambient page wash */}
+      <div
+        className="pointer-events-none absolute -inset-x-4 -top-2 h-[28rem] -z-10 rounded-[2rem] bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.09),transparent_58%),radial-gradient(ellipse_at_80%_20%,rgba(245,158,11,0.05),transparent_45%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.12),transparent_55%),radial-gradient(ellipse_at_85%_15%,rgba(245,158,11,0.06),transparent_40%)]"
+        aria-hidden
+      />
+
+      {/* Main membership card */}
+      <motion.section
+        {...fadeUp(0)}
+        className={cn(
+          "relative overflow-hidden rounded-[1.5rem] sm:rounded-[1.75rem]",
+          "border border-white/10",
+          atMax
+            ? "bg-gradient-to-br from-stone-900 via-stone-900 to-amber-950"
+            : "bg-gradient-to-br from-emerald-950 via-emerald-950 to-emerald-900",
+          "px-5 py-7 sm:px-8 sm:py-9 text-white shadow-xl shadow-emerald-950/20 dark:shadow-black/40",
+        )}
+      >
+        {/* Atmosphere */}
+        <div
+          className={cn(
+            "pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full blur-3xl",
+            atMax ? "bg-amber-400/20" : "bg-emerald-400/25",
+          )}
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute -bottom-28 left-0 h-56 w-56 rounded-full bg-teal-400/10 blur-3xl"
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.07)_0%,transparent_42%,transparent_58%,rgba(255,255,255,0.03)_100%)]"
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent"
+          aria-hidden
+        />
+
+        <div className="relative flex flex-wrap items-start justify-between gap-3 mb-8">
           <LoyaltyLevelBadge
             level={loyalty.level}
             className={cn(
-              loyalty.level >= 5
+              "shadow-md ring-1 ring-white/15",
+              atMax
                 ? "bg-amber-400 text-amber-950"
-                : "bg-emerald-600 text-white",
+                : "bg-white/15 text-white backdrop-blur-md",
             )}
           />
           {loyalty.atFloor ? (
-            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-emerald-100 ring-1 ring-white/10 backdrop-blur-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" aria-hidden />
               {t("loyalty_floor_locked")}
             </span>
           ) : (
-            <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+            <span className="text-[11px] font-medium tabular-nums tracking-wide text-white/55">
               {t("loyalty_overall_progress")
                 .replace("{have}", String(have))
                 .replace("{need}", String(PURCHASES_TO_MAX))}
@@ -269,29 +321,65 @@ export function LoyaltyPageContent({
           )}
         </div>
 
-        <p className="text-xs font-medium text-muted-foreground mb-1.5">
+        <p className="relative text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-white/50 mb-3">
           {t(isFirstReport ? "loyalty_first_label" : "loyalty_next_label")}
         </p>
-        <p className="text-4xl sm:text-[2.75rem] font-black tracking-tight leading-none">
-          {fmtPrice(loyalty.nextPrice)}
-          <span className="ml-2 text-sm font-medium text-muted-foreground align-baseline">
-            {t("per_report")}
-          </span>
-        </p>
-        {savings > 0.009 && (
-          <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400 font-medium">
-            {withPriceToken(t("loyalty_saving_vs_start"), "{amount}", formatDiscount(savings))}
-          </p>
-        )}
-      </section>
 
-      {/* Horizontal path */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-base sm:text-lg font-bold">{t("loyalty_path_title")}</h2>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            {t("loyalty_path_subtitle")}
+        <div className="relative flex flex-wrap items-end gap-x-3 gap-y-2">
+          <p className="text-[3rem] sm:text-[3.5rem] md:text-[3.85rem] font-black tracking-[-0.04em] leading-none text-white">
+            {fmtPrice(loyalty.nextPrice)}
           </p>
+          <div className="mb-2 flex flex-col gap-0.5">
+            <span className="text-sm font-medium text-white/55">
+              {t("per_report")}
+            </span>
+            {loyalty.catalogSalePrice > loyalty.nextPrice + 0.009 && (
+              <span className="text-xs tabular-nums text-white/35 line-through decoration-white/30">
+                {fmtPrice(loyalty.catalogSalePrice)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {savings > 0.009 && (
+          <div className="relative mt-5 inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-emerald-100 ring-1 ring-white/10 backdrop-blur-sm">
+            <TrendingDown className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden />
+            {withPriceToken(t("loyalty_saving_vs_start"), "{amount}", formatDiscount(savings))}
+          </div>
+        )}
+
+        {/* Progress on dark card */}
+        <div className="relative mt-8 sm:mt-9">
+          <div className="h-1.5 rounded-full bg-white/10 overflow-hidden ring-1 ring-inset ring-white/5">
+            <motion.div
+              className={cn(
+                "h-full rounded-full",
+                atMax
+                  ? "bg-gradient-to-r from-amber-300 to-amber-200"
+                  : "bg-gradient-to-r from-emerald-300 via-emerald-200 to-teal-200",
+              )}
+              initial={reduceMotion ? false : { width: 0 }}
+              animate={{ width: `${progressPct}%` }}
+              transition={{ duration: reduceMotion ? 0 : 0.85, delay: reduceMotion ? 0 : 0.12, ease: [0.22, 1, 0.36, 1] }}
+            />
+          </div>
+          {!loyalty.atFloor && (
+            <p className="mt-3 text-[11px] text-white/45 leading-snug">
+              {t("loyalty_overall_hint").replace("{left}", String(Math.max(0, PURCHASES_TO_MAX - have)))}
+            </p>
+          )}
+        </div>
+      </motion.section>
+
+      {/* Path */}
+      <motion.section {...fadeUp(0.08)} className="space-y-4">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight">{t("loyalty_path_title")}</h2>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-md leading-relaxed">
+              {t("loyalty_path_subtitle")}
+            </p>
+          </div>
         </div>
 
         <HorizontalLoyaltyPath
@@ -300,12 +388,16 @@ export function LoyaltyPageContent({
           fmtPrice={formatTimeline}
           reduceMotion={reduceMotion}
         />
-      </section>
+      </motion.section>
 
       {/* How it works */}
-      <section className="space-y-3">
-        <h2 className="text-base sm:text-lg font-bold">{t("loyalty_how_title")}</h2>
-        <ol className="space-y-2">
+      <motion.section {...fadeUp(0.14)} className="space-y-4">
+        <h2 className="text-lg sm:text-xl font-bold tracking-tight">{t("loyalty_how_title")}</h2>
+        <ol className="relative space-y-0">
+          <div
+            className="pointer-events-none absolute left-[17px] sm:left-[19px] top-3 bottom-3 w-px bg-gradient-to-b from-emerald-500/40 via-border to-amber-400/30"
+            aria-hidden
+          />
           {([
             { icon: Sparkles, title: t("loyalty_how_1_title"), body: t("loyalty_how_1_body"), n: "1" },
             { icon: TrendingDown, title: t("loyalty_how_2_title"), body: t("loyalty_how_2_body"), n: "2" },
@@ -315,52 +407,62 @@ export function LoyaltyPageContent({
               body: withPriceToken(t("loyalty_how_3_body"), "{floor}", fmtPrice(floorPrice)),
               n: "3",
             },
-          ] as const).map(({ icon: Icon, title, body, n }) => (
-            <li
+          ] as const).map(({ icon: Icon, title, body, n }, i) => (
+            <motion.li
               key={n}
-              className="flex gap-3 rounded-xl border border-border/50 bg-card/40 px-3.5 py-3"
+              initial={reduceMotion ? false : { opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: reduceMotion ? 0 : 0.18 + i * 0.06, duration: 0.35 }}
+              className="relative flex gap-3.5 sm:gap-4 py-3.5 first:pt-0 last:pb-0"
             >
-              <div className="relative shrink-0">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                  <Icon className="h-4 w-4" strokeWidth={2} />
-                </div>
-                <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-background border border-border text-[9px] font-bold text-muted-foreground">
-                  {n}
-                </span>
+              <div className="relative z-[1] flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/20 bg-background text-emerald-700 dark:text-emerald-400 shadow-sm">
+                <Icon className="h-4 w-4" strokeWidth={2} />
               </div>
-              <div className="min-w-0 pt-0.5">
-                <p className="text-sm font-semibold leading-snug">{title}</p>
-                <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed mt-0.5">
+              <div className="min-w-0 pt-1.5 pb-1">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70 mb-1">
+                  {n.padStart(2, "0")}
+                </p>
+                <p className="text-sm sm:text-[15px] font-semibold leading-snug tracking-tight">{title}</p>
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mt-1 max-w-prose">
                   {body}
                 </p>
               </div>
-            </li>
+            </motion.li>
           ))}
         </ol>
-      </section>
+      </motion.section>
 
-      <aside className="rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3.5 flex gap-3">
-        <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-400/20 text-amber-800 dark:text-amber-200">
-          <Infinity className="h-4 w-4" />
+      {/* Forever note */}
+      <motion.aside
+        {...fadeUp(0.2)}
+        className="relative overflow-hidden rounded-2xl border border-amber-500/15 bg-gradient-to-r from-amber-500/[0.07] via-transparent to-emerald-500/[0.05] px-5 py-4 sm:px-6 sm:py-5"
+      >
+        <div className="flex gap-3.5 sm:gap-4">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-800 dark:text-amber-200 ring-1 ring-amber-400/20">
+            <Infinity className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold tracking-tight text-foreground">
+              {t("loyalty_forever_title")}
+            </p>
+            <p className="mt-1 text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-prose">
+              {t("loyalty_forever_body")}
+            </p>
+          </div>
         </div>
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-amber-950 dark:text-amber-100">
-            {t("loyalty_forever_title")}
-          </p>
-          <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            {t("loyalty_forever_body")}
-          </p>
-        </div>
-      </aside>
+      </motion.aside>
 
-      <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-        <Button asChild className="rounded-xl h-11 font-semibold flex-1 sm:flex-none">
-          <Link href={`/${language}`}>{t("loyalty_cta_check")}</Link>
+      <motion.div {...fadeUp(0.24)} className="flex flex-col sm:flex-row gap-2.5 pt-1">
+        <Button asChild className="rounded-xl h-11 font-semibold flex-1 sm:flex-none sm:min-w-[10.5rem] group">
+          <Link href={`/${language}`}>
+            {t("loyalty_cta_check")}
+            <ArrowRight className="ml-1.5 h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          </Link>
         </Button>
-        <Button asChild variant="outline" className="rounded-xl h-11 font-semibold flex-1 sm:flex-none">
+        <Button asChild variant="outline" className="rounded-xl h-11 font-semibold flex-1 sm:flex-none border-border/70 bg-background/50 backdrop-blur-sm">
           <Link href={`/${language}/pricing`}>{t("loyalty_cta_pricing")}</Link>
         </Button>
-      </div>
+      </motion.div>
     </div>
   );
 }

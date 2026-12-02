@@ -957,7 +957,7 @@ export default function Dashboard() {
               {loyalty ? (
                 <LoyaltyPageContent
                   loyalty={loyalty}
-                  fmtPrice={loyaltyFmtTimeline}
+                  fmtPrice={loyaltyFmtPrice}
                   fmtDiscount={loyaltyFmtDiscount}
                   fmtTimeline={loyaltyFmtTimeline}
                   language={language}
