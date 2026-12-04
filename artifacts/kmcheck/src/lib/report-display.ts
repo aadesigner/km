@@ -472,23 +472,45 @@ function registryEventMileageKm(event: {
   details?: Array<{ label?: string | null; value?: string | null }> | null;
 }): number | null {
   const direct = Number(event.mileage);
-  if (Number.isFinite(direct) && direct > 0) return Math.round(direct);
+  if (Number.isFinite(direct) && direct > 0 && direct < 1_000_000) return Math.round(direct);
 
   for (const row of event.details ?? []) {
     const label = String(row.label ?? "");
     const value = String(row.value ?? "");
     if (!value) continue;
-    if (REGISTRY_MILEAGE_FIELD_PATTERN.test(label) || /km|킬로|주행/i.test(value)) {
+    // Explicit mileage field: allow "86,730 km" or bare digits on that label only.
+    if (REGISTRY_MILEAGE_FIELD_PATTERN.test(label)) {
       const parsed = parseKmFromText(value);
-      if (parsed != null && parsed > 0) return parsed;
+      if (parsed != null && parsed > 0 && parsed < 1_000_000) return parsed;
+      const bare = value.trim();
+      if (
+        !/년|월|won|krw|₩|만원/i.test(bare)
+        && (/^\d{1,3}(?:,\d{3})*$|^\d{1,6}$/.test(bare))
+      ) {
+        const n = Number(bare.replace(/,/g, ""));
+        if (Number.isFinite(n) && n > 0 && n < 1_000_000) return Math.round(n);
+      }
+      continue;
     }
+    // Non-mileage fields: only a clear "… km" token (never dates/amounts).
+    const parsed = parseKmFromText(value);
+    if (parsed != null && parsed > 0 && parsed < 1_000_000) return parsed;
   }
 
-  return (
-    parseKmFromText(event.subtitle)
-    ?? parseKmFromText(event.title)
-    ?? null
-  );
+  // Subtitle/title must include an explicit km token — not year/period digits.
+  const fromSubtitle = parseKmFromText(event.subtitle);
+  if (fromSubtitle != null && fromSubtitle < 1_000_000) return fromSubtitle;
+  const fromTitle = parseKmFromText(event.title);
+  if (fromTitle != null && fromTitle < 1_000_000) return fromTitle;
+  // Hangul "주행거리 66,075" without latin "km"
+  for (const text of [event.subtitle, event.title]) {
+    if (!text) continue;
+    const hangul = String(text).match(/주행거리\s*[:：]?\s*([\d,]+)/);
+    if (!hangul?.[1]) continue;
+    const n = Number(hangul[1].replace(/,/g, ""));
+    if (Number.isFinite(n) && n > 0 && n < 1_000_000) return Math.round(n);
+  }
+  return null;
 }
 
 export function ensureRegistryMileageHistory<T extends MileageHistoryLike>(

@@ -1007,8 +1007,55 @@ function formatHistoryDetailsSubtitle(
   return use.map((p) => `${p.label}: ${p.value}`).join(" · ");
 }
 
+/**
+ * Odometer from free text — only explicit km / 킬로 / 주행거리 readings.
+ * Never strip bare digits from dates ("2018년 06월"), amounts ("461만원"), or years.
+ */
+export function extractExplicitRegistryMileageKm(
+  text: string | null | undefined,
+): number | null {
+  if (!text) return null;
+  const s = text.trim();
+  if (!s) return null;
+  if (/만원|krw|₩|\bwon\b|\$|usd|eur|€/i.test(s) && !/(?:km|킬로|주행거리)/i.test(s)) {
+    return null;
+  }
+
+  // "주행거리 66,075km" / "주행거리: 66075" / "Driving distance 49,837 km"
+  const hangul = s.match(/주행거리\s*[:：]?\s*([\d,.\s]+)\s*(?:km|킬로)?/i);
+  if (hangul?.[1]) {
+    const n = Number(hangul[1].replace(/[^\d]/g, ""));
+    const km = plausibleOdometerKm(Number.isFinite(n) ? n : null);
+    if (km != null && km > 0) return km;
+  }
+
+  const withUnit = s.match(/(\d[\d\s.,]*)\s*(?:km|킬로)/i);
+  if (withUnit?.[1]) {
+    const n = Number(withUnit[1].replace(/[^\d]/g, ""));
+    const km = plausibleOdometerKm(Number.isFinite(n) ? n : null);
+    if (km != null && km > 0) return km;
+  }
+
+  return null;
+}
+
+function mileageFieldBareDigits(value: string): number | null {
+  const t = value.trim();
+  // Reject date-like / period / currency bags even on a mileage-labeled field.
+  if (
+    /년|월|일|january|february|march|april|may|june|july|august|september|october|november|december|\d{4}\s*[-~./]\s*\d{1,2}|만원|won|krw|₩/i.test(
+      t,
+    )
+  ) {
+    return null;
+  }
+  if (!/^\d{1,3}(?:[,\s]\d{3})*$|^\d{1,6}$/.test(t)) return null;
+  const n = Number(t.replace(/[^\d]/g, ""));
+  return plausibleOdometerKm(Number.isFinite(n) ? n : null);
+}
+
 /** Pull odometer km from VHR history detail bags / Hangul "주행거리 … km" subtitles. */
-function historyEventMileageKm(
+export function historyEventMileageKm(
   pairs: Array<{ label: string; value: string }>,
   subtitle: string | null,
   title: string,
@@ -1019,18 +1066,19 @@ function historyEventMileageKm(
       /driving.?distance|mileage|odometer|주행거리|drown|drone/i.test(p.label)
       || /driving_distance|mileage|odometer/.test(labelKey);
     if (labelLooksMileage) {
-      const km = plausibleOdometerKm(parseKmish(p.value));
+      const km =
+        extractExplicitRegistryMileageKm(p.value)
+        ?? mileageFieldBareDigits(p.value);
       if (km != null && km > 0) return km;
     }
-    if (/km|킬로|주행/i.test(p.value)) {
-      const km = plausibleOdometerKm(parseKmish(p.value));
-      if (km != null && km > 0) return km;
-    }
+    const fromValue = extractExplicitRegistryMileageKm(p.value);
+    if (fromValue != null) return fromValue;
   }
-  const fromText =
-    plausibleOdometerKm(parseKmish(subtitle))
-    ?? plausibleOdometerKm(parseKmish(title));
-  return fromText != null && fromText > 0 ? fromText : null;
+  // Subtitle/title: unit or 주행거리 required — never bare digit scrape.
+  return (
+    extractExplicitRegistryMileageKm(subtitle)
+    ?? extractExplicitRegistryMileageKm(title)
+  );
 }
 
 function registryMileageTimelineSource(type: string, title: string): string {

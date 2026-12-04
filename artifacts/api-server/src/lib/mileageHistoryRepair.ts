@@ -59,12 +59,18 @@ function registryHasMileage(registryHistory: unknown): boolean {
     const m = Number(e.mileage);
     if (Number.isFinite(m) && m > 0) return true;
     for (const row of e.details ?? []) {
-      if (typeof row?.value === "string" && /\d/.test(row.value) && /km|킬로|주행/i.test(row.value)) {
+      if (
+        typeof row?.value === "string"
+        && /(?:주행거리\s*[:：]?\s*[\d,]+|[\d,]+\s*(?:km|킬로))/i.test(row.value)
+      ) {
         return true;
       }
     }
     for (const text of [e.subtitle, e.title]) {
-      if (typeof text === "string" && /\d/.test(text) && /km|킬로|주행거리/i.test(text)) {
+      if (
+        typeof text === "string"
+        && /(?:주행거리\s*[:：]?\s*[\d,]+|[\d,]+\s*(?:km|킬로))/i.test(text)
+      ) {
         return true;
       }
     }
@@ -97,7 +103,8 @@ function mileageEntriesFromRegistry(registryHistory: unknown): RepairableMileage
     const type = String(e.type ?? "").trim().toLowerCase();
     if (REGISTRY_TYPES_SKIP_MILEAGE.has(type)) continue;
     let km = Number(e.mileage);
-    if (!Number.isFinite(km) || km <= 0) {
+    if (!Number.isFinite(km) || km <= 0 || km >= 1_000_000) {
+      km = NaN;
       const texts: string[] = [];
       for (const row of e.details ?? []) {
         if (typeof row?.value === "string") texts.push(row.value);
@@ -105,16 +112,20 @@ function mileageEntriesFromRegistry(registryHistory: unknown): RepairableMileage
       if (typeof e.subtitle === "string") texts.push(e.subtitle);
       if (typeof e.title === "string") texts.push(e.title);
       for (const text of texts) {
-        const match = text.match(/([\d,]+)\s*km/i);
+        // Require explicit km / 킬로 / 주행거리 — never bare dates or won amounts.
+        if (/만원|won|krw|₩/i.test(text) && !/(?:km|킬로|주행거리)/i.test(text)) continue;
+        const match =
+          text.match(/주행거리\s*[:：]?\s*([\d,]+)/i)
+          ?? text.match(/([\d,]+)\s*(?:km|킬로)/i);
         if (!match) continue;
         const n = Number(match[1]!.replace(/,/g, ""));
-        if (Number.isFinite(n) && n > 0) {
+        if (Number.isFinite(n) && n > 0 && n < 1_000_000) {
           km = n;
           break;
         }
       }
     }
-    if (!Number.isFinite(km) || km <= 0) continue;
+    if (!Number.isFinite(km) || km <= 0 || km >= 1_000_000) continue;
     const date = typeof e.date === "string" ? e.date.trim() : "";
     if (!date) continue;
     const rounded = Math.round(km);

@@ -121,6 +121,40 @@ describe("ensureRegistryMileageHistory", () => {
     expect(out.some((e) => e.odometer === 66_075 && e.source === "Korean inspection")).toBe(true);
     expect(out.some((e) => e.odometer === 34_020 && e.source === "Korean ownership")).toBe(true);
   });
+
+  it("does not treat dates, periods, or won amounts as mileage", () => {
+    const out = ensureRegistryMileageHistory(
+      [],
+      [
+        {
+          date: "2018-06-01",
+          type: "owner_change",
+          title: "Owner change",
+          subtitle: "미가입 기간: 2016년 12월 ~ 2018년 06월",
+        },
+        {
+          date: "2019-01-01",
+          type: "inspection",
+          title: "Car inspection completed",
+          subtitle: "총 461만원",
+        },
+        {
+          date: "2020-02-01",
+          type: "inspection",
+          title: "Car inspection completed",
+          subtitle: "February 2020",
+        },
+        {
+          date: "2020-03-01",
+          type: "owner_change",
+          title: "Owner change",
+          subtitle: "서울특별시 강남구",
+          details: [{ label: "Date of change", value: "2018-06-15" }],
+        },
+      ],
+    );
+    expect(out).toEqual([]);
+  });
 });
 
 describe("sanitizeMileageHistory listing price", () => {

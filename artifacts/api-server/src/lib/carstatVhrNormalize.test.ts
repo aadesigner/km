@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  extractExplicitRegistryMileageKm,
   hasStructuredVhrReport,
+  historyEventMileageKm,
   normalizeCarstatVhrJsonPayloads,
   parseVehicleTitle,
   simplifyInspectionAccidentDescription,
@@ -2033,5 +2035,41 @@ describe("carstatVhrNormalize", () => {
     expect(out.color?.toLowerCase()).toContain("vanilla");
     expect(out.color).not.toMatch(/버니나/);
     expect(out.bodyType).not.toMatch(/세단/);
+  });
+
+  it("extracts only explicit registry km — not dates, years, or won amounts", () => {
+    expect(extractExplicitRegistryMileageKm("종합검사(경과) · 주행거리 66,075km")).toBe(66_075);
+    expect(extractExplicitRegistryMileageKm("정기검사 · 주행거리 49,837km")).toBe(49_837);
+    expect(extractExplicitRegistryMileageKm("Driving distance 61,074 km")).toBe(61_074);
+    expect(extractExplicitRegistryMileageKm("주행거리 34,020")).toBe(34_020);
+
+    expect(extractExplicitRegistryMileageKm("February 2020")).toBeNull();
+    expect(extractExplicitRegistryMileageKm("미가입 기간: 2016년 12월 ~ 2018년 06월")).toBeNull();
+    expect(extractExplicitRegistryMileageKm("총 461만원")).toBeNull();
+    expect(extractExplicitRegistryMileageKm("서울특별시 강남구")).toBeNull();
+    expect(extractExplicitRegistryMileageKm("2018-06-15")).toBeNull();
+    expect(extractExplicitRegistryMileageKm("2020")).toBeNull();
+
+    expect(
+      historyEventMileageKm(
+        [{ label: "Driving distance during inspection", value: "66,075" }],
+        null,
+        "Car inspection completed",
+      ),
+    ).toBe(66_075);
+    expect(
+      historyEventMileageKm(
+        [{ label: "Date of change", value: "2018-06-15" }],
+        "February 2020",
+        "Owner change",
+      ),
+    ).toBeNull();
+    expect(
+      historyEventMileageKm(
+        [{ label: "Insurance payout", value: "461만원" }],
+        "총 461만원",
+        "Own vehicle accident",
+      ),
+    ).toBeNull();
   });
 });
