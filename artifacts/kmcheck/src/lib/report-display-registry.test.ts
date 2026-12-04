@@ -9,6 +9,29 @@ import {
 import { historyDateSortKey, sortHistoryNewestFirst } from "./history-sort";
 
 describe("Korean registry date / label cleanup", () => {
+  it("keeps previously-good English registry titles intact", () => {
+    const t = (k: string) => k;
+    // Already-English strings must not be mangled by Hangul maps / glue fixes.
+    expect(translateKoreanProviderText(t, "Car inspection completed")).toBe("Car inspection completed");
+    expect(translateKoreanProviderText(t, "Owner change")).toBe("Owner change");
+    expect(translateKoreanProviderText(t, "Change registration")).toBe("Change registration");
+    expect(translateKoreanProviderText(t, "New car delivery")).toBe("New car delivery");
+    expect(translateKoreanProviderText(t, "Transfer of transactions between parties")).toBe(
+      "Transfer of transactions between parties",
+    );
+    expect(translateKoreanProviderText(t, "Insurance processing after damage to my car")).toBe(
+      "Insurance processing after damage to my car",
+    );
+    expect(translateKoreanProviderText(t, "Driving distance during inspection")).toBe(
+      "Driving distance during inspection",
+    );
+    expect(translateKoreanProviderText(t, "Date of change")).toBe("Date of change");
+    expect(translateKoreanProviderText(t, "Periodic inspection")).toBe("Periodic inspection");
+    expect(translateKoreanProviderText(t, "Comprehensive inspection (overdue)")).toBe(
+      "Comprehensive inspection (overdue)",
+    );
+  });
+
   it("parses Korean YMD and period ends", () => {
     expect(parseKoreanYmdToIso("2013년 12월 10일")).toBe("2013-12-10");
     expect(parseKoreanYmdToIso("2018년 06월")).toBe("2018-06-01");
