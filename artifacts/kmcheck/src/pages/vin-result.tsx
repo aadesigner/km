@@ -440,7 +440,7 @@ function MileageTimeline({
         const cond = translateLotStatus(t, cleanStr(entry.condition));
         const primaryDmg = translateDamageLabel(t, cleanStr(entry.primaryDamage) ?? cleanStr(entry.damage));
         const secondaryDmg = translateDamageLabel(t, cleanStr(entry.secondaryDamage));
-        const sourceLabel = formatMileageHistorySource(entry.source, t);
+        const sourceLabel = formatMileageHistorySource(entry.source, t, { isLatest: isFirst });
         const statusRaw = translateLotStatus(t, cleanStr(entry.lotStatus));
         // Don't repeat "Copart" under the source line, or show lot numbers.
         const statusClean = statusRaw && !/#\d{4,}\b/.test(statusRaw) ? statusRaw : null;

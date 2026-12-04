@@ -64,6 +64,20 @@ describe("formatMileageHistorySource", () => {
     expect(formatMileageHistorySource("inspection", t)).toBe("Inspektim");
     expect(formatMileageHistorySource("Inspection", t)).toBe("Inspektim");
   });
+
+  it("labels reasonless latest mileage as Latest, not Sale listing", () => {
+    const t = (k: string) => {
+      if (k === "latest") return "Më i fundit";
+      if (k === "provider_mileage_source_sale_listing") return "Listim shitjeje";
+      return k;
+    };
+    expect(formatMileageHistorySource("Sale listing", t, { isLatest: true })).toBe("Më i fundit");
+    expect(formatMileageHistorySource("listing", t, { isLatest: true })).toBe("Më i fundit");
+    expect(formatMileageHistorySource("Sale listing", t)).toBe("Listim shitjeje");
+    expect(formatMileageHistorySource("Korean inspection", t, { isLatest: true })).toBe(
+      "Korean inspection",
+    );
+  });
 });
 
 describe("ensureRegistryMileageHistory", () => {

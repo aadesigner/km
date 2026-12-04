@@ -6,7 +6,7 @@ import { localizeRegistrySubtitle, translateRegistryEventType } from "@/lib/regi
 import { translateDamageLabel } from "@/lib/translate-damage-label";
 import { translateTitleStatus } from "@/lib/translate-title-status";
 import { translateLotStatus } from "@/lib/translate-lot-status";
-import { cleanDisplayStr } from "@/lib/report-display";
+import { cleanDisplayStr, formatMileageHistorySource } from "@/lib/report-display";
 import { formatCountryName, formatLocationLabel, type CountryLabelOverrides } from "@/lib/format-country-name";
 import type { Language } from "@/i18n/context";
 
@@ -189,13 +189,14 @@ export function buildMileagePrintRows(
   vehicleCountry?: string | null,
   countryLabels?: CountryLabelOverrides,
 ): PrintMileageRow[] {
-  return entries.slice(0, PRINT_MILEAGE_LIMIT).map((entry) => {
+  return entries.slice(0, PRINT_MILEAGE_LIMIT).map((entry, index) => {
     const damage = translateDamageLabel(t, entry.primaryDamage)
       ?? translateDamageLabel(t, entry.damage);
     const location = entry.location
       ? formatLocationLabel(entry.location, language, countryLabels)
       : null;
-    const detail = [entry.source, damage, entry.titleStatus, entry.lotStatus, location, entry.description]
+    const sourceLabel = formatMileageHistorySource(entry.source, t, { isLatest: index === 0 });
+    const detail = [sourceLabel, damage, entry.titleStatus, entry.lotStatus, location, entry.description]
       .filter(Boolean)
       .join(" · ") || null;
     return {

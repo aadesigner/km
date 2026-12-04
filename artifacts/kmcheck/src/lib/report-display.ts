@@ -836,6 +836,7 @@ export function ensureInitialRegistrationMileage<T extends MileageHistoryLike>(
 export function formatMileageHistorySource(
   source: string | null | undefined,
   t: (key: string) => string,
+  opts?: { isLatest?: boolean },
 ): string | null {
   const raw = cleanDisplayText(source);
   if (!raw) return null;
@@ -851,7 +852,13 @@ export function formatMileageHistorySource(
     if (label !== "provider_inspection") return label;
   }
   // Odometer from a sale/auction ad (Alpha/Beta archives) — not registry/export.
+  // Top row with no real reason → show translated "Latest" instead of "Sale listing".
   if (/^(listing|sale\s*listing|marketplace(\s*listing)?)$/i.test(raw)) {
+    if (opts?.isLatest) {
+      const latest = t("latest");
+      if (latest !== "latest") return latest;
+      return "Latest";
+    }
     const label = t("provider_mileage_source_sale_listing");
     if (label !== "provider_mileage_source_sale_listing") return label;
     return "Sale listing";
