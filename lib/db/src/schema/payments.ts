@@ -19,6 +19,18 @@ export const paymentsTable = pgTable("payments", {
   couponCode: text("coupon_code"),
   discountAmount: real("discount_amount"),
   vinLookupId: integer("vin_lookup_id"),
+  /** Meta Pixel / CAPI attribution captured at checkout start */
+  metaFbp: text("meta_fbp"),
+  metaFbc: text("meta_fbc"),
+  clientIp: text("client_ip"),
+  clientUserAgent: text("client_user_agent"),
+  eventSourceUrl: text("event_source_url"),
+  utmSource: text("utm_source"),
+  utmMedium: text("utm_medium"),
+  utmCampaign: text("utm_campaign"),
+  utmContent: text("utm_content"),
+  /** Set when Conversions API Purchase was sent (dedupe retries). */
+  metaCapiPurchaseSentAt: timestamp("meta_capi_purchase_sent_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (table) => [

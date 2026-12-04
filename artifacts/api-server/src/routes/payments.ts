@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, paymentsTable, pricingTable, usersTable, systemSettingsTable, couponsTable, DEFAULT_PRICING, normalizePricingAmounts } from "@workspace/db";
+import { db, paymentsTable, pricingTable, usersTable, systemSettingsTable, couponsTable, DEFAULT_PRICING, normalizePricingAmounts, type Payment } from "@workspace/db";
 import { eq, desc, and, lt, sql, gte, isNull, isNotNull } from "drizzle-orm";
 import { requireAuth } from "../lib/auth.js";
 import { logger } from "../lib/logger.js";
@@ -44,6 +44,23 @@ import {
 } from "../lib/pokClient.js";
 import { confirmPokPaymentByOrderId } from "../lib/pokPaymentConfirm.js";
 import { handlePokWebhook } from "../lib/pokWebhook.js";
+import { parseCheckoutAttribution, voidMetaPurchaseCapi } from "../lib/metaCapi.js";
+
+/** Fire Meta CAPI without ever throwing into the payment response path. */
+function fireMetaPurchaseCapiSafe(payment: Payment, userId: string): void {
+  void (async () => {
+    try {
+      const [buyer] = await db
+        .select({ email: usersTable.email })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      voidMetaPurchaseCapi({ payment, email: buyer?.email });
+    } catch (err) {
+      logger.warn({ err, paymentId: payment.id }, "meta_capi_enqueue_failed");
+    }
+  })();
+}
 
 const couponLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -415,9 +432,21 @@ router.post("/payments/validate-coupon", requireAuth, couponLimiter, async (req,
 // POST /payments/create-paypal-order — creates a PayPal order and returns orderId
 router.post("/payments/create-paypal-order", paypalOrderCreateLimiter, requireAuth, async (req, res) => {
   const userId = req.userId!;
-  const { vin, couponCode, recaptchaToken } = req.body as {
-    vin: string; couponCode?: string; recaptchaToken?: string;
+  const { vin, couponCode, recaptchaToken, attribution } = req.body as {
+    vin: string;
+    couponCode?: string;
+    recaptchaToken?: string;
+    attribution?: {
+      fbp?: string | null;
+      fbc?: string | null;
+      eventSourceUrl?: string | null;
+      utmSource?: string | null;
+      utmMedium?: string | null;
+      utmCampaign?: string | null;
+      utmContent?: string | null;
+    };
   };
+  const checkoutAttribution = parseCheckoutAttribution(attribution, req);
 
   const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/i;
   if (!vin || !VIN_RE.test(vin)) { res.status(400).json({ error: "Invalid VIN — must be 17 alphanumeric characters (no I, O, or Q)" }); return; }
@@ -563,6 +592,15 @@ router.post("/payments/create-paypal-order", paypalOrderCreateLimiter, requireAu
       paypalOrderId: order.id,
       couponCode: appliedCoupon?.code ?? null,
       discountAmount: discountAmount > 0 ? discountAmount : null,
+      metaFbp: checkoutAttribution.metaFbp,
+      metaFbc: checkoutAttribution.metaFbc,
+      clientIp: checkoutAttribution.clientIp,
+      clientUserAgent: checkoutAttribution.clientUserAgent,
+      eventSourceUrl: checkoutAttribution.eventSourceUrl,
+      utmSource: checkoutAttribution.utmSource,
+      utmMedium: checkoutAttribution.utmMedium,
+      utmCampaign: checkoutAttribution.utmCampaign,
+      utmContent: checkoutAttribution.utmContent,
     });
     reservedCouponId = null;
 
@@ -598,7 +636,14 @@ router.post("/payments/capture-paypal-order", paypalCaptureLimiter, requireAuth,
   }
 
   if (payment.status === "completed") {
-    res.json({ success: true, vin: payment.vin, paymentId: payment.id });
+    res.json({
+      success: true,
+      vin: payment.vin,
+      paymentId: payment.id,
+      amount: payment.amount,
+      currency: payment.currency,
+    });
+    fireMetaPurchaseCapiSafe(payment, userId);
     return;
   }
 
@@ -681,7 +726,14 @@ router.post("/payments/capture-paypal-order", paypalCaptureLimiter, requireAuth,
       currency: payment.currency,
     });
 
-    res.json({ success: true, vin: payment.vin, paymentId: payment.id });
+    res.json({
+      success: true,
+      vin: payment.vin,
+      paymentId: payment.id,
+      amount: payment.amount,
+      currency: payment.currency,
+    });
+    fireMetaPurchaseCapiSafe({ ...payment, status: "completed" }, userId);
   } catch (err) {
     logger.error({ err, orderId }, "PayPal capture failed");
 
@@ -693,7 +745,14 @@ router.post("/payments/capture-paypal-order", paypalCaptureLimiter, requireAuth,
           .set({ status: "completed", updatedAt: new Date() })
           .where(eq(paymentsTable.paypalOrderId, orderId));
         logger.info({ msg: "payment_captured_recovered", orderId, paymentId: payment.id, userId, vin: payment.vin });
-        res.json({ success: true, vin: payment.vin, paymentId: payment.id });
+        res.json({
+          success: true,
+          vin: payment.vin,
+          paymentId: payment.id,
+          amount: payment.amount,
+          currency: payment.currency,
+        });
+        fireMetaPurchaseCapiSafe({ ...payment, status: "completed" }, userId);
         return;
       }
     } catch (recoverErr) {
@@ -704,7 +763,14 @@ router.post("/payments/capture-paypal-order", paypalCaptureLimiter, requireAuth,
       .where(eq(paymentsTable.paypalOrderId, orderId))
       .limit(1);
     if (fresh?.status === "completed") {
-      res.json({ success: true, vin: fresh.vin, paymentId: fresh.id });
+      res.json({
+        success: true,
+        vin: fresh.vin,
+        paymentId: fresh.id,
+        amount: fresh.amount,
+        currency: fresh.currency,
+      });
+      fireMetaPurchaseCapiSafe(fresh, userId);
       return;
     }
 
@@ -1173,9 +1239,21 @@ router.post("/payments/create-pok-order", pokOrderCreateLimiter, requireAuth, as
   }, 12_000);
 
   try {
-    const { vin, couponCode, recaptchaToken } = req.body as {
-      vin: string; couponCode?: string; recaptchaToken?: string;
+    const { vin, couponCode, recaptchaToken, attribution } = req.body as {
+      vin: string;
+      couponCode?: string;
+      recaptchaToken?: string;
+      attribution?: {
+        fbp?: string | null;
+        fbc?: string | null;
+        eventSourceUrl?: string | null;
+        utmSource?: string | null;
+        utmMedium?: string | null;
+        utmCampaign?: string | null;
+        utmContent?: string | null;
+      };
     };
+    const checkoutAttribution = parseCheckoutAttribution(attribution, req);
 
     const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/i;
     if (!vin || !VIN_RE.test(vin)) {
@@ -1364,6 +1442,15 @@ router.post("/payments/create-pok-order", pokOrderCreateLimiter, requireAuth, as
       pokOrderId: order.id,
       couponCode: appliedCoupon?.code ?? null,
       discountAmount: discountAmount > 0 ? discountAmount : null,
+      metaFbp: checkoutAttribution.metaFbp,
+      metaFbc: checkoutAttribution.metaFbc,
+      clientIp: checkoutAttribution.clientIp,
+      clientUserAgent: checkoutAttribution.clientUserAgent,
+      eventSourceUrl: checkoutAttribution.eventSourceUrl,
+      utmSource: checkoutAttribution.utmSource,
+      utmMedium: checkoutAttribution.utmMedium,
+      utmCampaign: checkoutAttribution.utmCampaign,
+      utmContent: checkoutAttribution.utmContent,
     }).returning();
     reservedCouponId = null;
 

@@ -23,6 +23,12 @@ import { CHECKOUT_QUERY_OPTIONS, VIN_PEEK_QUERY_OPTIONS, spreadQueryExtras } fro
 import { isPublicPaymentSettingsHydrated } from "@/lib/public-settings";
 import { refreshClientAreaAfterUnlock } from "@/lib/client-area-queries";
 import { invalidateVinReportCaches } from "@/lib/vin-report-cache";
+import { getCheckoutAttribution } from "@/lib/acquisition";
+import {
+  trackMetaViewContent,
+  trackMetaInitiateCheckout,
+  trackMetaPurchase,
+} from "@/lib/meta-pixel";
 import {
   formatVehicleTitle,
   isTrustworthyVinDecode,
@@ -246,6 +252,8 @@ export default function Checkout({ params }: Props) {
   const paypalReturnHandledRef = useRef(false);
   /** Blocks PayPal resume / delivery retry until user explicitly starts payment (post-auth landing). */
   const postAuthPrefillLandingRef = useRef(false);
+  /** Last PayPal order amount/currency for Meta Purchase if capture omits them. */
+  const metaCheckoutBidRef = useRef<{ value: number; currency: string } | null>(null);
 
   const { data: pubSettings, isLoading: pubSettingsLoading, isError: pubSettingsError, isFetching: pubSettingsFetching, dataUpdatedAt: pubSettingsUpdatedAt, refetch: refetchPubSettings } = useQuery<PublicSettings>({
     queryKey: ["/api/payments/public-settings"],
@@ -289,6 +297,12 @@ export default function Checkout({ params }: Props) {
   const peekStale = !!peek && !peekMatchesVin(peek, normalizedVin);
   const peekLoadingUi = peekLoading || (vinIsValid && !!isSignedIn && peekStale);
   const vinLookupDisabled = useVinLookupDisabledForUser(user?.isAdmin);
+
+  // Meta ViewContent when VIN peek confirms data is available.
+  useEffect(() => {
+    if (!peekForVin?.dataAvailable || !normalizedVin || normalizedVin.length !== 17) return;
+    trackMetaViewContent(normalizedVin);
+  }, [peekForVin?.dataAvailable, normalizedVin]);
 
   const {
     displayPrice: salePrice,
@@ -792,11 +806,12 @@ export default function Checkout({ params }: Props) {
         body: JSON.stringify({
           vin: nvin,
           couponCode: String(couponResult?.code ?? couponCode ?? "").trim().toUpperCase() || undefined,
+          attribution: getCheckoutAttribution(),
         }),
       });
       const data = await resp.json() as {
         orderId?: string; free?: boolean; paymentId?: number; error?: string; code?: string; alreadyUnlocked?: boolean;
-        lookupId?: number | null;
+        lookupId?: number | null; finalPrice?: number;
       };
       if (resp.status === 409 || data.code === "ALREADY_UNLOCKED") {
         goToVinReport(nvin, data.lookupId ?? undefined, { refreshClientArea: true });
@@ -821,6 +836,19 @@ export default function Checkout({ params }: Props) {
         freeCouponPaymentIdRef.current = data.paymentId;
         await submitVinLookup(nvin, undefined, data.paymentId);
         return null;
+      }
+      if (data.orderId) {
+        const orderValue = Number(data.finalPrice ?? finalPrice);
+        metaCheckoutBidRef.current = {
+          value: Number.isFinite(orderValue) ? orderValue : finalPrice,
+          currency,
+        };
+        trackMetaInitiateCheckout({
+          value: metaCheckoutBidRef.current.value,
+          currency,
+          vin: nvin,
+          orderOrSessionId: data.orderId,
+        });
       }
       return data.orderId ?? null;
     } catch {
@@ -947,7 +975,15 @@ export default function Checkout({ params }: Props) {
         body: JSON.stringify({ orderId }),
       });
       if (!checkoutActiveRef.current) return;
-      const result = await resp.json() as { success?: boolean; error?: string; code?: string; vin?: string; paymentId?: number };
+      const result = await resp.json() as {
+        success?: boolean;
+        error?: string;
+        code?: string;
+        vin?: string;
+        paymentId?: number;
+        amount?: number;
+        currency?: string;
+      };
       if (!resp.ok || !result.success) {
         if (result.code === "PAYMENT_NOT_COMPLETED") {
           markPaypalCheckoutAwaitingApproval(orderId, nvin);
@@ -968,6 +1004,16 @@ export default function Checkout({ params }: Props) {
         paypalFlowPhaseRef.current = "idle";
         return;
       }
+      const purchaseValue = Number(result.amount ?? metaCheckoutBidRef.current?.value ?? finalPrice);
+      const purchaseCurrency = (result.currency ?? metaCheckoutBidRef.current?.currency ?? currency).toUpperCase();
+      if (Number.isFinite(purchaseValue) && purchaseCurrency) {
+        trackMetaPurchase({
+          orderId,
+          value: purchaseValue,
+          currency: purchaseCurrency,
+          vin: result.vin ?? nvin,
+        });
+      }
       paypalFlowPhaseRef.current = "fulfilling";
       const delivered = await submitVinLookupRef.current(result.vin ?? nvin, orderId, result.paymentId);
       if (!delivered) {
@@ -979,7 +1025,7 @@ export default function Checkout({ params }: Props) {
       setStatus("error");
       paypalFlowPhaseRef.current = "idle";
     }
-  }, [t]);
+  }, [t, finalPrice, currency]);
 
   const mountPaypalButtons = useCallback(async (nvin: string, orderId: string): Promise<boolean> => {
     if (!checkoutActiveRef.current) return false;
@@ -1317,6 +1363,7 @@ export default function Checkout({ params }: Props) {
           body: JSON.stringify({
             vin: nvin,
             couponCode: appliedCouponCode,
+            attribution: getCheckoutAttribution(),
           }),
         });
         let data: {
@@ -1328,6 +1375,7 @@ export default function Checkout({ params }: Props) {
           alreadyUnlocked?: boolean;
           lookupId?: number | null;
           pokEnv?: string;
+          finalPrice?: number;
         };
         const rawText = await resp.text();
         try {
@@ -1379,6 +1427,13 @@ export default function Checkout({ params }: Props) {
         const orderId = typeof data.orderId === "string" ? data.orderId.trim() : "";
         // Mount card fields whenever POK returned an order id — even if paymentId is missing.
         if (orderId) {
+          const orderValue = Number(data.finalPrice ?? finalPrice);
+          trackMetaInitiateCheckout({
+            value: Number.isFinite(orderValue) ? orderValue : finalPrice,
+            currency,
+            vin: nvin,
+            orderOrSessionId: orderId,
+          });
           pokOrderIdRef.current = orderId;
           setPokOrderId(orderId);
           setPokSdkEnv(
@@ -1420,11 +1475,15 @@ export default function Checkout({ params }: Props) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ vin: nvin, couponCode: appliedCouponCode }),
+        body: JSON.stringify({
+          vin: nvin,
+          couponCode: appliedCouponCode,
+          attribution: getCheckoutAttribution(),
+        }),
       });
       const data = await resp.json() as {
         orderId?: string; free?: boolean; paymentId?: number; error?: string; code?: string; alreadyUnlocked?: boolean;
-        lookupId?: number | null;
+        lookupId?: number | null; finalPrice?: number;
       };
       if (resp.status === 409 || data.code === "ALREADY_UNLOCKED") {
         goToVinReport(nvin, data.lookupId ?? undefined, { refreshClientArea: true });
@@ -1440,6 +1499,17 @@ export default function Checkout({ params }: Props) {
         throw new Error("__free__");
       }
       if (!data.orderId) throw new Error("No order ID returned");
+      const orderValue = Number(data.finalPrice ?? finalPrice);
+      metaCheckoutBidRef.current = {
+        value: Number.isFinite(orderValue) ? orderValue : finalPrice,
+        currency,
+      };
+      trackMetaInitiateCheckout({
+        value: metaCheckoutBidRef.current.value,
+        currency,
+        vin: nvin,
+        orderOrSessionId: data.orderId,
+      });
       return data.orderId;
     };
     setStatus("creating");
