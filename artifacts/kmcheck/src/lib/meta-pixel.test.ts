@@ -41,6 +41,7 @@ describe("meta-pixel helpers", () => {
       currency: "eur",
       vin: "WVWZZZ3CZWE123456",
       orderOrSessionId: "ORDER123",
+      paymentMethod: "paypal",
     });
     expect(fbq).toHaveBeenCalledWith(
       "track",
@@ -50,6 +51,7 @@ describe("meta-pixel helpers", () => {
         currency: "EUR",
         content_ids: ["WVWZZZ3CZWE123456"],
         num_items: 1,
+        payment_method: "paypal",
       },
       { eventID: "ic_ORDER123" },
     );

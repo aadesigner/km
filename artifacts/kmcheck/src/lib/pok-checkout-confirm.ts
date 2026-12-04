@@ -74,6 +74,8 @@ export type PokConfirmApiResult = {
   retryable?: boolean;
   vin?: string;
   paymentId?: number;
+  amount?: number;
+  currency?: string;
   creditsAdded?: number;
   creditBalance?: number;
 };

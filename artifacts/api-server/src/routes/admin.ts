@@ -3353,6 +3353,44 @@ router.post("/admin/email/pending-reminder", requireAdmin, async (req, res) => {
   res.json(result);
 });
 
+// ── META CAPI TEST ────────────────────────────────────────────────────────────
+
+router.post("/admin/meta-test-event", requireAdmin, async (req, res) => {
+  try {
+    const { sendMetaTestPageView } = await import("../lib/metaCapi.js");
+    const rawIp =
+      (String(req.headers["x-forwarded-for"] ?? "")).split(",")[0]?.trim()
+      || req.socket.remoteAddress
+      || null;
+    const ua = typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : null;
+    const result = await sendMetaTestPageView({
+      eventSourceUrl: process.env.SITE_URL?.trim() || "https://kmcheck.com",
+      clientIp: rawIp,
+      userAgent: ua,
+    });
+    if (result.skipped) {
+      res.status(400).json({
+        ok: false,
+        error: result.reason === "missing_token"
+          ? "META_CAPI_ACCESS_TOKEN is not set"
+          : "META_PIXEL_ID (or admin Meta Pixel ID) is missing",
+        reason: result.reason,
+      });
+      return;
+    }
+    res.json({
+      ok: result.ok,
+      events_received: result.events_received ?? null,
+      fbtrace_id: result.fbtrace_id ?? null,
+      status: result.status ?? null,
+      meta: result.body ?? null,
+    });
+  } catch (err) {
+    logger.error({ err }, "meta_test_event_failed");
+    res.status(502).json({ ok: false, error: "Failed to call Meta Conversions API" });
+  }
+});
+
 // ── RECAPTCHA TEST ────────────────────────────────────────────────────────────
 
 router.post("/admin/settings/test-recaptcha", requireAdmin, async (_req, res) => {

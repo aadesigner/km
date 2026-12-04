@@ -13,6 +13,7 @@ import {
   waitForPokOrderCompleted,
   type PokSdkOrder,
 } from "./pokClient.js";
+import { voidTrackPurchase } from "./metaCapi.js";
 
 export type PokConfirmSource = "client" | "webhook";
 
@@ -166,6 +167,7 @@ export async function confirmPokPaymentRecord(
         creditBalance: user?.creditBalance ?? 0,
       };
     }
+    voidTrackPurchase(payment);
     return { ok: true, payment, alreadyCompleted: true };
   }
 
@@ -255,6 +257,7 @@ export async function confirmPokPaymentRecord(
         .where(eq(paymentsTable.id, payment.id))
         .limit(1);
       if (fresh?.status === "completed") {
+        voidTrackPurchase(fresh);
         return { ok: true, payment: fresh, alreadyCompleted: true };
       }
       return {
@@ -278,6 +281,7 @@ export async function confirmPokPaymentRecord(
       source: opts.source,
     });
 
+    voidTrackPurchase(updated);
     return { ok: true, payment: updated, alreadyCompleted: false };
   } catch (err) {
     logger.error({ err, orderId, paymentId: payment.id, source: opts.source }, "POK confirm failed");
@@ -298,6 +302,7 @@ export async function confirmPokPaymentRecord(
           creditBalance: user?.creditBalance ?? 0,
         };
       }
+      voidTrackPurchase(fresh);
       return { ok: true, payment: fresh, alreadyCompleted: true };
     }
 

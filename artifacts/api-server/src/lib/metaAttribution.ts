@@ -12,6 +12,7 @@ export type CheckoutAttributionInput = {
   utmMedium?: string | null;
   utmCampaign?: string | null;
   utmContent?: string | null;
+  utmTerm?: string | null;
 };
 
 export type ParsedCheckoutAttribution = {
@@ -24,6 +25,7 @@ export type ParsedCheckoutAttribution = {
   utmMedium: string | null;
   utmCampaign: string | null;
   utmContent: string | null;
+  utmTerm: string | null;
 };
 
 function trimAttr(raw: unknown, max: number): string | null {
@@ -66,5 +68,6 @@ export function parseCheckoutAttribution(
     utmMedium: trimAttr(body?.utmMedium, 128),
     utmCampaign: trimAttr(body?.utmCampaign, 128),
     utmContent: trimAttr(body?.utmContent, 128),
+    utmTerm: trimAttr(body?.utmTerm, 128),
   };
 }

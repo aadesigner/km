@@ -1,6 +1,7 @@
 /**
  * Safe Meta Pixel conversion helpers.
- * No-ops when fbq is missing (pixel disabled / not yet loaded).
+ * No-ops when fbq is missing (pixel disabled / not yet loaded / ad-blocked).
+ * Base pixel snippet is loaded by SiteAnalytics from admin settings — do not re-init here.
  */
 
 type FbqFn = ((...args: unknown[]) => void) & {
@@ -13,6 +14,8 @@ declare global {
     fbq?: FbqFn;
   }
 }
+
+export type MetaBrowserPaymentMethod = "paypal" | "pok";
 
 function safeFbq(...args: unknown[]): boolean {
   if (typeof window === "undefined") return false;
@@ -55,12 +58,13 @@ export function trackMetaViewContent(vin: string): void {
   sessionSet(guardKey, "1");
 }
 
-/** InitiateCheckout — user starts pay / PayPal opens. */
+/** InitiateCheckout — PayPal or POK pay started. */
 export function trackMetaInitiateCheckout(opts: {
   value: number;
   currency: string;
   vin: string;
   orderOrSessionId: string;
+  paymentMethod: MetaBrowserPaymentMethod;
 }): void {
   const vin = opts.vin.trim().toUpperCase();
   const currency = opts.currency.trim().toUpperCase();
@@ -74,13 +78,14 @@ export function trackMetaInitiateCheckout(opts: {
       currency,
       content_ids: [vin],
       num_items: 1,
+      payment_method: opts.paymentMethod,
     },
     { eventID: eventId },
   );
 }
 
 /**
- * Purchase — only after PayPal payment is confirmed.
+ * Purchase — only after PayPal or POK payment is confirmed.
  * Deduped once per order via sessionStorage `px_purchase_${orderId}`.
  */
 export function trackMetaPurchase(opts: {
@@ -88,6 +93,7 @@ export function trackMetaPurchase(opts: {
   value: number;
   currency: string;
   vin: string;
+  paymentMethod?: MetaBrowserPaymentMethod;
 }): void {
   const orderId = opts.orderId.trim();
   const vin = opts.vin.trim().toUpperCase();
@@ -97,15 +103,18 @@ export function trackMetaPurchase(opts: {
   const guardKey = `px_purchase_${orderId}`;
   if (sessionGet(guardKey) === "1") return;
 
+  const custom: Record<string, unknown> = {
+    value: opts.value,
+    currency,
+    content_ids: [vin],
+    content_type: "product",
+  };
+  if (opts.paymentMethod) custom.payment_method = opts.paymentMethod;
+
   const ok = safeFbq(
     "track",
     "Purchase",
-    {
-      value: opts.value,
-      currency,
-      content_ids: [vin],
-      content_type: "product",
-    },
+    custom,
     { eventID: `purchase_${orderId}` },
   );
   if (ok) sessionSet(guardKey, "1");

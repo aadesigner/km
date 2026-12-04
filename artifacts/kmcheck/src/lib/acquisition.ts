@@ -19,12 +19,15 @@ const COOKIE_NAME = "km_acq";
 const UTM_COOKIE_NAME = "km_utm";
 const TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const COOKIE_MAX_AGE_SEC = 90 * 24 * 60 * 60;
+/** Dedicated UTM cookie for ad attribution on orders — 30 days. */
+const UTM_COOKIE_MAX_AGE_SEC = 30 * 24 * 60 * 60;
 
 export type CheckoutUtmAttribution = {
   utmSource: string | null;
   utmMedium: string | null;
   utmCampaign: string | null;
   utmContent: string | null;
+  utmTerm: string | null;
 };
 
 export type CheckoutMetaAttribution = {
@@ -115,7 +118,7 @@ function readRawCookie(name: string): string | null {
   }
 }
 
-/** Persist landing UTMs in a dedicated first-party cookie (90 days) for order attribution. */
+/** Persist landing UTMs in a dedicated first-party cookie (30 days) for order attribution. */
 export function syncUtmCookie(payload?: AcquisitionPayload | null): void {
   if (typeof document === "undefined") return;
   const p = payload ?? getStoredAcquisition();
@@ -125,11 +128,14 @@ export function syncUtmCookie(payload?: AcquisitionPayload | null): void {
     utm_medium: p.medium ?? null,
     utm_campaign: p.campaign ?? null,
     utm_content: p.content ?? null,
+    utm_term: p.term ?? null,
   };
-  if (!utm.utm_source && !utm.utm_medium && !utm.utm_campaign && !utm.utm_content) return;
+  if (!utm.utm_source && !utm.utm_medium && !utm.utm_campaign && !utm.utm_content && !utm.utm_term) {
+    return;
+  }
   try {
     const val = toBase64Url(JSON.stringify(utm));
-    document.cookie = `${UTM_COOKIE_NAME}=${val}; Path=/; Max-Age=${COOKIE_MAX_AGE_SEC}; SameSite=Lax${cookieSecureSuffix()}`;
+    document.cookie = `${UTM_COOKIE_NAME}=${val}; Path=/; Max-Age=${UTM_COOKIE_MAX_AGE_SEC}; SameSite=Lax${cookieSecureSuffix()}`;
   } catch {
     // ignore
   }
@@ -146,6 +152,7 @@ function readUtmCookie(): CheckoutUtmAttribution | null {
       utmMedium: typeof parsed.utm_medium === "string" ? parsed.utm_medium : null,
       utmCampaign: typeof parsed.utm_campaign === "string" ? parsed.utm_campaign : null,
       utmContent: typeof parsed.utm_content === "string" ? parsed.utm_content : null,
+      utmTerm: typeof parsed.utm_term === "string" ? parsed.utm_term : null,
     };
   } catch {
     return null;
@@ -200,6 +207,7 @@ export function getCheckoutAttribution(): CheckoutMetaAttribution {
     utmMedium: acq?.medium ?? fromUtmCookie?.utmMedium ?? null,
     utmCampaign: acq?.campaign ?? fromUtmCookie?.utmCampaign ?? null,
     utmContent: acq?.content ?? fromUtmCookie?.utmContent ?? null,
+    utmTerm: acq?.term ?? fromUtmCookie?.utmTerm ?? null,
   };
 }
 

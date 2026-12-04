@@ -29,7 +29,8 @@ export const paymentsTable = pgTable("payments", {
   utmMedium: text("utm_medium"),
   utmCampaign: text("utm_campaign"),
   utmContent: text("utm_content"),
-  /** Set when Conversions API Purchase was sent (dedupe retries). */
+  utmTerm: text("utm_term"),
+  /** purchase_tracked — set when Conversions API Purchase was sent (dedupe). */
   metaCapiPurchaseSentAt: timestamp("meta_capi_purchase_sent_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

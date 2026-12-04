@@ -44,22 +44,11 @@ import {
 } from "../lib/pokClient.js";
 import { confirmPokPaymentByOrderId } from "../lib/pokPaymentConfirm.js";
 import { handlePokWebhook } from "../lib/pokWebhook.js";
-import { parseCheckoutAttribution, voidMetaPurchaseCapi } from "../lib/metaCapi.js";
+import { parseCheckoutAttribution, voidTrackPurchase } from "../lib/metaCapi.js";
 
-/** Fire Meta CAPI without ever throwing into the payment response path. */
-function fireMetaPurchaseCapiSafe(payment: Payment, userId: string): void {
-  void (async () => {
-    try {
-      const [buyer] = await db
-        .select({ email: usersTable.email })
-        .from(usersTable)
-        .where(eq(usersTable.id, userId))
-        .limit(1);
-      voidMetaPurchaseCapi({ payment, email: buyer?.email });
-    } catch (err) {
-      logger.warn({ err, paymentId: payment.id }, "meta_capi_enqueue_failed");
-    }
-  })();
+/** Fire Meta CAPI Purchase without ever throwing into the payment response path. */
+function fireMetaPurchaseCapiSafe(payment: Payment, _userId?: string): void {
+  voidTrackPurchase(payment);
 }
 
 const couponLimiter = rateLimit({
@@ -444,6 +433,7 @@ router.post("/payments/create-paypal-order", paypalOrderCreateLimiter, requireAu
       utmMedium?: string | null;
       utmCampaign?: string | null;
       utmContent?: string | null;
+      utmTerm?: string | null;
     };
   };
   const checkoutAttribution = parseCheckoutAttribution(attribution, req);
@@ -601,6 +591,7 @@ router.post("/payments/create-paypal-order", paypalOrderCreateLimiter, requireAu
       utmMedium: checkoutAttribution.utmMedium,
       utmCampaign: checkoutAttribution.utmCampaign,
       utmContent: checkoutAttribution.utmContent,
+      utmTerm: checkoutAttribution.utmTerm,
     });
     reservedCouponId = null;
 
@@ -1251,6 +1242,7 @@ router.post("/payments/create-pok-order", pokOrderCreateLimiter, requireAuth, as
         utmMedium?: string | null;
         utmCampaign?: string | null;
         utmContent?: string | null;
+        utmTerm?: string | null;
       };
     };
     const checkoutAttribution = parseCheckoutAttribution(attribution, req);
@@ -1451,6 +1443,7 @@ router.post("/payments/create-pok-order", pokOrderCreateLimiter, requireAuth, as
       utmMedium: checkoutAttribution.utmMedium,
       utmCampaign: checkoutAttribution.utmCampaign,
       utmContent: checkoutAttribution.utmContent,
+      utmTerm: checkoutAttribution.utmTerm,
     }).returning();
     reservedCouponId = null;
 
@@ -1524,9 +1517,13 @@ router.post("/payments/confirm-pok-order", pokConfirmLimiter, requireAuth, async
       success: true,
       vin: result.payment.vin,
       paymentId: result.payment.id,
+      amount: result.payment.amount,
+      currency: result.payment.currency,
       alreadyCompleted: result.alreadyCompleted,
       retryable: false,
     });
+    // CAPI also fires inside confirmPokPaymentRecord; safe/idempotent if called twice.
+    fireMetaPurchaseCapiSafe(result.payment, userId);
     return;
   }
 

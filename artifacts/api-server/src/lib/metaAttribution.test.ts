@@ -22,6 +22,7 @@ describe("parseCheckoutAttribution", () => {
         utmMedium: "cpc",
         utmCampaign: "spring",
         utmContent: "ad1",
+        utmTerm: "vin+report",
         eventSourceUrl: "https://kmcheck.com/en/checkout?vin=X",
       },
       mockReq({
@@ -38,6 +39,7 @@ describe("parseCheckoutAttribution", () => {
     expect(attr.utmMedium).toBe("cpc");
     expect(attr.utmCampaign).toBe("spring");
     expect(attr.utmContent).toBe("ad1");
+    expect(attr.utmTerm).toBe("vin+report");
     expect(attr.clientIp).toBe("203.0.113.9");
     expect(attr.clientUserAgent).toBe("TestAgent/1.0");
     expect(attr.eventSourceUrl).toContain("/checkout");

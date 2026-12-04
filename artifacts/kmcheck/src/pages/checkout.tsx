@@ -848,6 +848,7 @@ export default function Checkout({ params }: Props) {
           currency,
           vin: nvin,
           orderOrSessionId: data.orderId,
+          paymentMethod: "paypal",
         });
       }
       return data.orderId ?? null;
@@ -1012,6 +1013,7 @@ export default function Checkout({ params }: Props) {
           value: purchaseValue,
           currency: purchaseCurrency,
           vin: result.vin ?? nvin,
+          paymentMethod: "paypal",
         });
       }
       paypalFlowPhaseRef.current = "fulfilling";
@@ -1433,6 +1435,7 @@ export default function Checkout({ params }: Props) {
             currency,
             vin: nvin,
             orderOrSessionId: orderId,
+            paymentMethod: "pok",
           });
           pokOrderIdRef.current = orderId;
           setPokOrderId(orderId);
@@ -1509,6 +1512,7 @@ export default function Checkout({ params }: Props) {
         currency,
         vin: nvin,
         orderOrSessionId: data.orderId,
+        paymentMethod: "paypal",
       });
       return data.orderId;
     };
@@ -1565,6 +1569,21 @@ export default function Checkout({ params }: Props) {
         setStatus("error");
         return;
       }
+      const purchaseValue = Number(
+        outcome.data.amount ?? metaCheckoutBidRef.current?.value ?? finalPrice,
+      );
+      const purchaseCurrency = String(
+        outcome.data.currency ?? metaCheckoutBidRef.current?.currency ?? currency,
+      ).toUpperCase();
+      if (Number.isFinite(purchaseValue) && purchaseCurrency) {
+        trackMetaPurchase({
+          orderId,
+          value: purchaseValue,
+          currency: purchaseCurrency,
+          vin: outcome.data.vin ?? nvin,
+          paymentMethod: "pok",
+        });
+      }
       clearPokCheckoutSession();
       setPayingPhase("report");
       await submitVinLookupRef.current(
@@ -1579,7 +1598,7 @@ export default function Checkout({ params }: Props) {
     } finally {
       pokConfirmingRef.current = false;
     }
-  }, [basePath, pokPaymentId, t]);
+  }, [basePath, pokPaymentId, t, finalPrice, currency]);
 
   const handlePokSuccess = async () => {
     const orderId = pokOrderIdRef.current ?? pokOrderId;

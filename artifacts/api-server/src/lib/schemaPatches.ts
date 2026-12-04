@@ -66,6 +66,7 @@ const SYSTEM_SETTINGS_PATCHES = [
   `ALTER TABLE payments ADD COLUMN IF NOT EXISTS utm_medium text`,
   `ALTER TABLE payments ADD COLUMN IF NOT EXISTS utm_campaign text`,
   `ALTER TABLE payments ADD COLUMN IF NOT EXISTS utm_content text`,
+  `ALTER TABLE payments ADD COLUMN IF NOT EXISTS utm_term text`,
   `ALTER TABLE payments ADD COLUMN IF NOT EXISTS meta_capi_purchase_sent_at timestamp`,
   `ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS pok_merchant_id text`,
   `ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS pok_key_id text`,
