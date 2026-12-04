@@ -30,6 +30,67 @@ describe("Korean registry date / label cleanup", () => {
     expect(translateKoreanProviderText(t, "신차 정가")).toBe("New car list price");
     expect(translateKoreanProviderText(t, "최초등록일")).toBe("First registration date");
     expect(translateKoreanProviderText(t, "독일")).toBe("Germany");
+    expect(translateKoreanProviderText(t, "검사일자")).toBe("Inspection date");
+    expect(translateKoreanProviderText(t, "검사시 Driving distance")).toBe(
+      "Driving distance during inspection",
+    );
+    expect(translateKoreanProviderText(t, "검사구분")).toBe("Inspection category");
+    expect(translateKoreanProviderText(t, "검사소")).toBe("Inspection station");
+    expect(translateKoreanProviderText(t, "변경일자")).toBe("Date of change");
+    expect(translateKoreanProviderText(t, "변경시 Driving distance")).toBe(
+      "Driving distance when changing",
+    );
+    expect(translateKoreanProviderText(t, "거래유형")).toBe("Transaction type");
+    expect(translateKoreanProviderText(t, "현대자동차공업주식회사-동두천")).toBe(
+      "현대자동차공업 Co., Ltd.-동두천",
+    );
+  });
+
+  it("copies inspection km into mileage when date is only on 검사일자", async () => {
+    const { ensureRegistryMileageHistory } = await import("./report-display");
+    const out = ensureRegistryMileageHistory(
+      [],
+      [
+        {
+          type: "inspection",
+          title: "Inspection completed",
+          subtitle: "Periodic inspection",
+          date: null,
+          mileage: 49_837,
+          details: [
+            { label: "검사일자", value: "December 11, 2017" },
+            { label: "검사시 Driving distance", value: "49,837 km" },
+            { label: "검사구분", value: "Periodic Inspection" },
+            { label: "검사소", value: "현대자동차공업주식회사-동두천" },
+          ],
+        },
+      ],
+    );
+    expect(out.some((e) => e.odometer === 49_837 && e.date === "2017-12-11")).toBe(true);
+    expect(out.some((e) => e.source === "Korean inspection")).toBe(true);
+  });
+
+  it("copies owner-change km into mileage when date is only on 변경일자", async () => {
+    const { ensureRegistryMileageHistory } = await import("./report-display");
+    const out = ensureRegistryMileageHistory(
+      [],
+      [
+        {
+          type: "owner_change",
+          title: "Owner change",
+          subtitle: "Transfer between parties",
+          date: null,
+          mileage: 34_020,
+          details: [
+            { label: "변경일자", value: "December 16, 2016" },
+            { label: "변경시 Driving distance", value: "34,020 km" },
+            { label: "거래유형", value: "Transfer between parties" },
+          ],
+        },
+      ],
+    );
+    expect(out.some((e) => e.odometer === 34_020 && e.date === "2016-12-16")).toBe(true);
+    expect(out.some((e) => e.source === "Korean ownership")).toBe(true);
   });
 
   it("promotes detail occurrence/intake dates onto the card date", () => {

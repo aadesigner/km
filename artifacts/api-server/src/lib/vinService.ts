@@ -3146,9 +3146,14 @@ const REGISTRY_MILEAGE_KEYS = [
   "Drown distance when changing",
   "Drone during inspection",
   "Mileage during inspection",
+  "Mileage at inspection",
   "Driving distance",
   "주행거리",
   "주행 거리",
+  "검사시 주행거리",
+  "검사시 Driving distance",
+  "변경시 주행거리",
+  "변경시 Driving distance",
 ] as const;
 
 const REGISTRY_LOCATION_KEYS = [
@@ -3558,6 +3563,8 @@ const REGISTRY_ITEM_DATE_FIELDS = [
   "Date of production",
   "Production date",
   "발생일자",
+  "검사일자",
+  "변경일자",
   "입고일자",
   "완료일자",
   "제작일시",
@@ -3805,6 +3812,8 @@ function mapKoreanRegistryContentItem(
       || keyLower === "date of production"
       || keyLower === "production date"
       || key === "발생일자"
+      || key === "검사일자"
+      || key === "변경일자"
       || key === "입고일자"
       || key === "완료일자"
       || key === "제작일시"

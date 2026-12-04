@@ -336,7 +336,7 @@ function isRegistryAmountDetailRow(label: string): boolean {
 }
 
 const REGISTRY_DETAIL_DATE_LABEL =
-  /date of occurrence|occurrence date|발생일자|입고일자|완료일자|completion date|intake date|inspection date|제작일시|date of production|production date|first registration|최초\s*등록|change date|date of change/i;
+  /date of occurrence|occurrence date|발생일자|검사일자|변경일자|입고일자|완료일자|completion date|intake date|inspection date|제작일시|date of production|production date|first registration|최초\s*등록|change date|date of change/i;
 
 function isoFromRegistryDetailValue(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -350,22 +350,25 @@ function isoFromRegistryDetailValue(value: string | null | undefined): string | 
 }
 
 function dateFromRegistryDetails(
-  details: Array<{ label: string; value: string }> | undefined,
+  details: Array<{ label?: string | null; value?: string | null }> | null | undefined,
 ): string | null {
   if (!details?.length) return null;
-  // Prefer occurrence / intake / completion over production / first-reg on the same card.
+  // Prefer occurrence / inspection / intake over production / first-reg on the same card.
   const ranked = [...details].sort((a, b) => {
     const score = (label: string) => {
-      if (/occurrence|발생|intake|입고/i.test(label)) return 0;
-      if (/completion|완료|inspection date/i.test(label)) return 1;
-      if (/change date|date of change/i.test(label)) return 2;
-      return 3;
+      if (/occurrence|발생/i.test(label)) return 0;
+      if (/검사일자|inspection date|intake|입고/i.test(label)) return 1;
+      if (/변경일자|change date|date of change/i.test(label)) return 2;
+      if (/completion|완료/i.test(label)) return 3;
+      return 4;
     };
-    return score(a.label) - score(b.label);
+    return score(String(a.label ?? "")) - score(String(b.label ?? ""));
   });
   for (const row of ranked) {
-    if (!REGISTRY_DETAIL_DATE_LABEL.test(row.label)) continue;
-    const iso = isoFromRegistryDetailValue(row.value);
+    const label = String(row.label ?? "");
+    const value = String(row.value ?? "");
+    if (!label || !value || !REGISTRY_DETAIL_DATE_LABEL.test(label)) continue;
+    const iso = isoFromRegistryDetailValue(value);
     if (iso) return iso;
   }
   return null;
@@ -631,7 +634,10 @@ export function ensureRegistryMileageHistory<T extends MileageHistoryLike>(
     if (REGISTRY_TYPES_WITHOUT_MILEAGE.has(type)) continue;
     const km = registryEventMileageKm(event);
     if (km == null || km <= 0) continue;
-    const date = cleanDisplayText(event.date);
+    // Dates often live only on Hangul detail rows (검사일자) — promote before skipping.
+    const date =
+      cleanDisplayText(event.date)
+      ?? dateFromRegistryDetails(event.details);
     if (!date) continue;
     const rounded = Math.round(km);
     const key = `${date}|${rounded}`;

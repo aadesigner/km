@@ -1,6 +1,6 @@
 /** KOTSA / Encar registry field labels that carry odometer readings. */
 export const REGISTRY_MILEAGE_FIELD_PATTERN =
-  /driving distance|drown distance|drone during|mileage during|주행거리|\bmileage\b|\bodometer\b/i;
+  /driving distance|drown distance|drone during|mileage during|mileage at inspection|검사시|변경시|주행거리|\bmileage\b|\bodometer\b/i;
 
 export const REGISTRY_AMOUNT_FIELD_PATTERN =
   /repair cost|list price|delivery price|new car shipping|신차\s*정가|신차\s*출고가|총\s*수리비|수리비/i;
