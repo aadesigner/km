@@ -210,9 +210,15 @@ function RegistryEventCard({
   const TypeIcon = visual.icon;
   const typeLabel = translateRegistryEventType(t, event.type, expanded.title ?? event.title, language);
   const subtitle = localizeRegistrySubtitle(t, language, event.subtitle, country, krwPerUsd);
+  const normLabel = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/[\s_/·•|,.;:()[\]{}-]+/g, "")
+      .replace(/(?:drivingdistance|mileage|주행거리)?\d[\d,.]*(?:km)?/gi, "");
   const showSubtitle = Boolean(
     subtitle
-    && subtitle.toLowerCase() !== typeLabel.toLowerCase(),
+    && normLabel(subtitle) !== normLabel(typeLabel)
+    && normLabel(subtitle).length > 0,
   );
   const countryLabels = countryLabelsFromT(t);
   const location = event.location

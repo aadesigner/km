@@ -3146,6 +3146,9 @@ const REGISTRY_MILEAGE_KEYS = [
   "Drown distance when changing",
   "Drone during inspection",
   "Mileage during inspection",
+  "Driving distance",
+  "주행거리",
+  "주행 거리",
 ] as const;
 
 const REGISTRY_LOCATION_KEYS = [
@@ -3213,12 +3216,27 @@ function strField(record: Record<string, unknown>, key: string): string | null {
 
 export function classifyKoreanRegistryTitle(title: string): string {
   const t = title.toLowerCase().replace(/\s+/g, " ").trim();
-  if (/new car (delivery|shipment)/.test(t)) return "new_car_delivery";
-  if (/car inspection completed|automobile inspection completed/.test(t)) return "inspection";
-  if (/change registration/.test(t)) return "registration_change";
-  if (t === "ownership" || /owner change/.test(t)) return "owner_change";
-  if (/no car insurance|non[\s-]*insurance/.test(t)) return "no_insurance";
-  if (/insurance processing|repair processing/.test(t)) return "insurance_event";
+  const raw = title.replace(/\s+/g, " ").trim();
+  if (/신차\s*출고|new car (delivery|shipment)/i.test(raw)) return "new_car_delivery";
+  if (
+    /자동차\s*검사\s*완료|검사\s*완료|종합\s*검사|정기\s*검사|정비|수리\s*이력|maintenance\/?repair|repair history/i.test(raw)
+    || /car inspection completed|automobile inspection completed|periodic inspection|comprehensive inspection/.test(t)
+  ) {
+    return "inspection";
+  }
+  if (/변경\s*등록|change registration/i.test(raw)) return "registration_change";
+  if (
+    t === "ownership"
+    || /owner change|당사자.*거래|거래\s*이전|transfer of transactions between parties|trader transactions? transfer/i.test(raw)
+  ) {
+    return "owner_change";
+  }
+  if (/자차\s*보험\s*미가입|보험\s*미가입|no car insurance|non[\s-]*insurance/i.test(raw)) {
+    return "no_insurance";
+  }
+  if (/내차\s*피해|보험\s*처리|insurance processing|repair processing/i.test(raw)) {
+    return "insurance_event";
+  }
   return "other";
 }
 
@@ -3769,8 +3787,12 @@ function mapKoreanRegistryContentItem(
     details.push({ label: key, value });
   }
 
-  if (!mileageFromField && (type === "inspection" || type === "owner_change")) {
-    mileage = parseKmFromText(subtitle) ?? parseKmFromText(title) ?? mileage;
+  if (!mileageFromField && (type === "inspection" || type === "owner_change" || type === "other")) {
+    mileage =
+      parseKmFromText(subtitle)
+      ?? parseKmFromText(title)
+      ?? parseKmFromText(details.map((d) => d.value).join(" · "))
+      ?? mileage;
   }
   if (REGISTRY_TYPES_WITHOUT_MILEAGE.has(type) && !mileageFromField) {
     mileage = null;

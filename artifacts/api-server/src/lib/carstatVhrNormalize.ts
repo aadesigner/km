@@ -11,9 +11,11 @@ import {
 } from "./carstatDemoPhotos.js";
 import {
   payloadContainsCyrillic,
+  payloadContainsHangul,
   translateKoToEn,
   translateNormalizedReportRuToEn,
   translateRuToEn,
+  translateVhrJsonKoToEn,
   translateVhrJsonRuToEn,
 } from "./carstatVhrRuTranslate.js";
 
@@ -1005,6 +1007,44 @@ function formatHistoryDetailsSubtitle(
   return use.map((p) => `${p.label}: ${p.value}`).join(" · ");
 }
 
+/** Pull odometer km from VHR history detail bags / Hangul "주행거리 … km" subtitles. */
+function historyEventMileageKm(
+  pairs: Array<{ label: string; value: string }>,
+  subtitle: string | null,
+  title: string,
+): number | null {
+  for (const p of pairs) {
+    const labelKey = normalizeHistoryEventKey(p.label);
+    const labelLooksMileage =
+      /driving.?distance|mileage|odometer|주행거리|drown|drone/i.test(p.label)
+      || /driving_distance|mileage|odometer/.test(labelKey);
+    if (labelLooksMileage) {
+      const km = plausibleOdometerKm(parseKmish(p.value));
+      if (km != null && km > 0) return km;
+    }
+    if (/km|킬로|주행/i.test(p.value)) {
+      const km = plausibleOdometerKm(parseKmish(p.value));
+      if (km != null && km > 0) return km;
+    }
+  }
+  const fromText =
+    plausibleOdometerKm(parseKmish(subtitle))
+    ?? plausibleOdometerKm(parseKmish(title));
+  return fromText != null && fromText > 0 ? fromText : null;
+}
+
+function registryMileageTimelineSource(type: string, title: string): string {
+  if (type === "inspection" || /inspect|정비|maintenance|repair/i.test(title)) {
+    return "Korean inspection";
+  }
+  if (type === "owner_change" || /owner|ownership|transfer|당사자|거래/i.test(title)) {
+    return "Korean ownership";
+  }
+  if (type === "export" || /export/i.test(title)) return "Export declaration";
+  if (type === "first_registration" || type === "delivery") return "First registration";
+  return "Korean registry";
+}
+
 function historyAccidentMoney(pairs: Array<{ label: string; value: string }>): {
   krw: number | null;
   paint: boolean;
@@ -1287,10 +1327,13 @@ export function normalizeCarstatVhrJsonPayloads(
   payloads: unknown[],
   meta?: { vin?: string },
 ): NormalizedVinData {
-  // Always strip Cyrillic labels before mapping (Carstat often ships RU on "en" reports).
-  const translatedPayloads = payloads.map((p) =>
-    payloadContainsCyrillic(p) ? translateVhrJsonRuToEn(p) : p,
-  );
+  // Always strip Cyrillic / Hangul labels before mapping (Carstat often ships RU/KO on "en" reports).
+  const translatedPayloads = payloads.map((p) => {
+    let next = p;
+    if (payloadContainsCyrillic(next)) next = translateVhrJsonRuToEn(next);
+    if (payloadContainsHangul(next)) next = translateVhrJsonKoToEn(next);
+    return next;
+  });
   const mileageHistory: NonNullable<NormalizedVinData["mileageHistory"]> = [];
   const auctionHistory: NonNullable<NormalizedVinData["auctionHistory"]> = [];
   const accidents: NonNullable<NormalizedVinData["accidents"]> = [];
@@ -3048,21 +3091,47 @@ export function normalizeCarstatVhrJsonPayloads(
             }
 
             if (title) {
+              const titleType = (() => {
+                const lower = title.toLowerCase();
+                if (/신차\s*출고|new car (delivery|shipment)/i.test(title)) return "new_car_delivery";
+                if (/변경\s*등록|change registration|number_change|registration_change/i.test(title)) {
+                  return "registration_change";
+                }
+                if (/자차\s*보험\s*미가입|보험\s*미가입|no car insurance|non[\s-]*insurance/i.test(title)) {
+                  return "no_insurance";
+                }
+                if (/자동차\s*검사|검사\s*완료|종합\s*검사|정기\s*검사|정비|car inspection|periodic inspection|comprehensive inspection|maintenance\/?repair/i.test(title)) {
+                  return "inspection";
+                }
+                if (/당사자|거래\s*이전|owner change|transfer of (ownership|transactions)|trader transaction/i.test(title)) {
+                  return "owner_change";
+                }
+                if (/내차\s*피해|보험\s*처리|insurance processing/i.test(title)) return "insurance_event";
+                if (/first registration/i.test(lower)) return "first_registration";
+                return null;
+              })();
               const registryType =
                 isAccidentEvent ? "insurance"
-                : isOwnerEvent ? "owner_change"
-                : typeKey.includes("registration") || typeKey.includes("number_change")
+                : isOwnerEvent || titleType === "owner_change" ? "owner_change"
+                : titleType === "new_car_delivery" ? "new_car_delivery"
+                : titleType === "no_insurance" ? "no_insurance"
+                : titleType === "insurance_event" ? "insurance_event"
+                : titleType === "registration_change"
+                  || typeKey.includes("registration")
+                  || typeKey.includes("number_change")
                   ? "registration_change"
-                  : typeKey.includes("inspection")
+                  : titleType === "inspection" || typeKey.includes("inspection")
                     ? "inspection"
-                    : typeKey.includes("first_registration")
+                    : titleType === "first_registration" || typeKey.includes("first_registration")
                       ? "first_registration"
                       : typeKey || "event";
+              const eventMileage = historyEventMileageKm(structuredDetails, subtitle, title);
               registryHistory.push({
                 date: evDate,
                 type: registryType,
                 title,
                 subtitle,
+                mileage: eventMileage,
                 details: structuredDetails.length ? structuredDetails : undefined,
                 amount: (() => {
                   if (!isAccidentEvent) return null;
@@ -3070,6 +3139,23 @@ export function normalizeCarstatVhrJsonPayloads(
                   return krw != null ? `${krw.toLocaleString()} KRW` : null;
                 })(),
               });
+              if (
+                eventMileage != null
+                && evDate
+                && registryType !== "new_car_delivery"
+                && registryType !== "no_insurance"
+                && registryType !== "registration_change"
+                && registryType !== "insurance_event"
+                && registryType !== "insurance"
+              ) {
+                mileageHistory.push({
+                  date: evDate,
+                  odometer: eventMileage,
+                  unit: "km",
+                  source: registryMileageTimelineSource(registryType, title),
+                });
+                if (odometer == null || eventMileage > odometer) odometer = eventMileage;
+              }
             }
 
             if (isAccidentEvent) {

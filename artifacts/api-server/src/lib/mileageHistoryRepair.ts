@@ -50,16 +50,87 @@ function registryHasMileage(registryHistory: unknown): boolean {
   if (!Array.isArray(registryHistory) || registryHistory.length === 0) return false;
   for (const event of registryHistory) {
     if (!event || typeof event !== "object") continue;
-    const e = event as { mileage?: unknown; details?: Array<{ value?: unknown }> };
+    const e = event as {
+      mileage?: unknown;
+      title?: unknown;
+      subtitle?: unknown;
+      details?: Array<{ value?: unknown }>;
+    };
     const m = Number(e.mileage);
     if (Number.isFinite(m) && m > 0) return true;
     for (const row of e.details ?? []) {
-      if (typeof row?.value === "string" && /\d/.test(row.value) && /km/i.test(row.value)) {
+      if (typeof row?.value === "string" && /\d/.test(row.value) && /km|킬로|주행/i.test(row.value)) {
+        return true;
+      }
+    }
+    for (const text of [e.subtitle, e.title]) {
+      if (typeof text === "string" && /\d/.test(text) && /km|킬로|주행거리/i.test(text)) {
         return true;
       }
     }
   }
   return false;
+}
+
+const REGISTRY_TYPES_SKIP_MILEAGE = new Set([
+  "insurance_event",
+  "no_insurance",
+  "new_car_delivery",
+  "registration_change",
+]);
+
+/** Pull dated registry km into mileageHistory after NA-auction strips. */
+function mileageEntriesFromRegistry(registryHistory: unknown): RepairableMileageEntry[] {
+  if (!Array.isArray(registryHistory)) return [];
+  const out: RepairableMileageEntry[] = [];
+  const seen = new Set<string>();
+  for (const event of registryHistory) {
+    if (!event || typeof event !== "object") continue;
+    const e = event as {
+      date?: unknown;
+      type?: unknown;
+      title?: unknown;
+      subtitle?: unknown;
+      mileage?: unknown;
+      details?: Array<{ label?: unknown; value?: unknown }>;
+    };
+    const type = String(e.type ?? "").trim().toLowerCase();
+    if (REGISTRY_TYPES_SKIP_MILEAGE.has(type)) continue;
+    let km = Number(e.mileage);
+    if (!Number.isFinite(km) || km <= 0) {
+      const texts: string[] = [];
+      for (const row of e.details ?? []) {
+        if (typeof row?.value === "string") texts.push(row.value);
+      }
+      if (typeof e.subtitle === "string") texts.push(e.subtitle);
+      if (typeof e.title === "string") texts.push(e.title);
+      for (const text of texts) {
+        const match = text.match(/([\d,]+)\s*km/i);
+        if (!match) continue;
+        const n = Number(match[1]!.replace(/,/g, ""));
+        if (Number.isFinite(n) && n > 0) {
+          km = n;
+          break;
+        }
+      }
+    }
+    if (!Number.isFinite(km) || km <= 0) continue;
+    const date = typeof e.date === "string" ? e.date.trim() : "";
+    if (!date) continue;
+    const rounded = Math.round(km);
+    const key = `${date}|${rounded}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const title = typeof e.title === "string" ? e.title : "";
+    const source =
+      type === "inspection" || /inspect|정비|maintenance/i.test(title) ? "Korean inspection"
+      : type === "owner_change" || /owner|당사자|거래/i.test(title) ? "Korean ownership"
+      : type === "export" || /export/i.test(title) ? "Export declaration"
+      : type === "first_registration" || type === "delivery" ? "First registration"
+      : "Korean registry";
+    out.push({ date, odometer: rounded, unit: "km", source });
+  }
+  return out;
 }
 
 /** Drop Copart/IAAI readings from Korean timelines — they create false rollbacks. */
@@ -140,7 +211,8 @@ export function repairCatalogMileageData(
 
   const vehicleYear =
     data.year != null && Number.isFinite(Number(data.year)) ? Number(data.year) : null;
-  const deduped = dedupeMileageHistory(normalized, vehicleYear) as RepairableMileageEntry[];
+  const withRegistry = [...normalized, ...mileageEntriesFromRegistry(data.registryHistory)];
+  const deduped = dedupeMileageHistory(withRegistry, vehicleYear) as RepairableMileageEntry[];
 
   // Newest first (date desc; missing dates last by odometer desc)
   deduped.sort((a, b) => {

@@ -1740,6 +1740,17 @@ describe("classifyKoreanRegistryTitle", () => {
     expect(classifyKoreanRegistryTitle("Non -insurance")).toBe("no_insurance");
     expect(classifyKoreanRegistryTitle("New car shipment (corporate name)")).toBe("new_car_delivery");
   });
+
+  it("classifies Hangul KOTSA registry titles", () => {
+    expect(classifyKoreanRegistryTitle("자동차 검사 완료")).toBe("inspection");
+    expect(classifyKoreanRegistryTitle("종합검사(경과)")).toBe("inspection");
+    expect(classifyKoreanRegistryTitle("신차 출고(법인 명의)")).toBe("new_car_delivery");
+    expect(classifyKoreanRegistryTitle("당사자 거래이전")).toBe("owner_change");
+    expect(classifyKoreanRegistryTitle("자차 보험 미가입")).toBe("no_insurance");
+    expect(classifyKoreanRegistryTitle("내차 피해 발생 후 보험 처리")).toBe("insurance_event");
+    expect(classifyKoreanRegistryTitle("변경등록")).toBe("registration_change");
+    expect(classifyKoreanRegistryTitle("정비/repaired 이력")).toBe("inspection");
+  });
 });
 
 describe("isKoreanRecallRegistryItem", () => {

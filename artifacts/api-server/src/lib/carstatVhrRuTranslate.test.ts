@@ -100,4 +100,20 @@ describe("carstatVhrRuTranslate", () => {
     expect(out).toMatch(/Non-metal or detachable parts/i);
     expect(out).toMatch(/Passenger-side fender bracket replaced/i);
   });
+
+  it("translates KOTSA registry titles and mileage labels", () => {
+    expect(translateKoToEn("자동차 검사 완료")).toBe("Car inspection completed");
+    expect(translateKoToEn("종합검사(경과)")).toBe("Comprehensive inspection (overdue)");
+    expect(translateKoToEn("신차 출고(법인 명의)")).toBe("New car delivery (corporate name)");
+    expect(translateKoToEn("당사자 거래이전")).toBe("Transfer of transactions between parties");
+    expect(translateKoToEn("자차 보험 미가입")).toBe("No car insurance");
+    expect(translateKoToEn("내차 피해 발생 후 보험 처리")).toBe(
+      "Insurance processing after damage to my car",
+    );
+    expect(translateKoToEn("정비/repaired 이력")).toBe("Maintenance/repair history");
+    expect(translateKoToEn("변경등록")).toBe("Change registration");
+    expect(translateKoToEn("정기검사 · 주행거리 49,837km")).toBe(
+      "Periodic inspection · Driving distance 49,837km",
+    );
+  });
 });

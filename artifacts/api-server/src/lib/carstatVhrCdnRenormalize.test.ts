@@ -46,4 +46,30 @@ describe("carstatVhrCdnRenormalize helpers", () => {
     expect(carstatVhrFixFingerprint(base)).not.toBe(carstatVhrFixFingerprint(fixed));
     expect(carstatVhrFixFingerprint(fixed)).toBe(carstatVhrFixFingerprint({ ...fixed }));
   });
+
+  it("fingerprint changes when registry titles / mileage are fixed", () => {
+    const hangul = {
+      registryHistory: [
+        {
+          date: "2020-02-01",
+          type: "event",
+          title: "자동차 검사 완료",
+          mileage: null,
+        },
+      ],
+      mileageHistory: [],
+    };
+    const fixed = {
+      registryHistory: [
+        {
+          date: "2020-02-01",
+          type: "inspection",
+          title: "Car inspection completed",
+          mileage: 66075,
+        },
+      ],
+      mileageHistory: [{ date: "2020-02-01", odometer: 66075 }],
+    };
+    expect(carstatVhrFixFingerprint(hangul)).not.toBe(carstatVhrFixFingerprint(fixed));
+  });
 });

@@ -1,6 +1,6 @@
 /** KOTSA / Encar registry field labels that carry odometer readings. */
 export const REGISTRY_MILEAGE_FIELD_PATTERN =
-  /driving distance|drown distance|drone during|mileage during/i;
+  /driving distance|drown distance|drone during|mileage during|주행거리|\bmileage\b|\bodometer\b/i;
 
 export const REGISTRY_AMOUNT_FIELD_PATTERN =
   /repair cost|list price|delivery price|new car shipping/i;
@@ -54,7 +54,7 @@ export function koreanRepairComponentSum(parts: KoreanRepairCostParts): number {
   return (parts.partCost ?? 0) + (parts.laborCost ?? 0) + (parts.paintingCost ?? 0);
 }
 
-/** Mileage shown on registry cards — only KOTSA fields, never listing odometer leaks. */
+/** Mileage shown on registry cards — never listing odometer leaks onto blocked types. */
 export function resolveRegistryDisplayMileage(
   event: RegistryLike,
   opts?: { listingOdometer?: number | null },
@@ -66,17 +66,8 @@ export function resolveRegistryDisplayMileage(
   if (TYPES_WITHOUT_MILEAGE.has(type)) return null;
 
   const explicit = hasExplicitRegistryMileage(event);
-  // Export declaration / first registration carry real recorded km from KR insurance.
-  if (
-    !explicit
-    && type !== "inspection"
-    && type !== "owner_change"
-    && type !== "export"
-    && type !== "first_registration"
-  ) {
-    return null;
-  }
-
+  // Listing scrapes often stamp the same km onto every registry row — drop unless
+  // a KOTSA/Encar mileage field (or Hangul 주행거리) explicitly recorded it.
   if (opts?.listingOdometer != null && mileage === opts.listingOdometer && !explicit) {
     return null;
   }
@@ -310,6 +301,7 @@ export function stripRegistrySubtitleNoise(
 
   text = text
     .replace(ENCAR_MILEAGE_TYPO_FRAGMENT, "")
+    .replace(/(?:driving\s+distance|주행거리)\s*[:：]?\s*[\d,.\s]+\s*km/gi, "")
     .replace(/total\s+[\d.,]+\s+(?:million\s+)?won/gi, "")
     .replace(/\s*·\s*·+\s*/g, " · ")
     .replace(/^\s*·\s*|\s*·\s*$/g, "")

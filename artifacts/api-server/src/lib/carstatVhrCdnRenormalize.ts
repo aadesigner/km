@@ -9,7 +9,7 @@ import {
 import { reconcileLockedOdometerData } from "./pendingVinCatalogPrep.js";
 
 export const CARSTAT_VHR_CDN_RENORMALIZE_V1_MARKER =
-  "one_shot:carstat_vhr_cdn_renormalize_v1";
+  "one_shot:carstat_vhr_cdn_renormalize_v2";
 
 const CARSTAT_VHR_DATA_SOURCE = "carstat_vhr";
 
@@ -59,6 +59,17 @@ export function carstatVhrFixFingerprint(data: Record<string, unknown>): string 
       o: row.odometer ?? row.mileage ?? null,
     };
   });
+  const registryHistory = Array.isArray(data.registryHistory) ? data.registryHistory : [];
+  const slimRegistry = registryHistory.map((r) => {
+    if (!r || typeof r !== "object" || Array.isArray(r)) return null;
+    const row = r as Record<string, unknown>;
+    return {
+      d: row.date ?? null,
+      t: row.type ?? null,
+      title: row.title ?? null,
+      o: row.mileage ?? null,
+    };
+  });
   return JSON.stringify({
     stolen: data.isStolen ?? null,
     odo: data.odometer ?? data.mileage ?? null,
@@ -66,6 +77,7 @@ export function carstatVhrFixFingerprint(data: Record<string, unknown>): string 
     photosHd,
     accidents: slimAccidents,
     mileage: slimMileage,
+    registry: slimRegistry,
   });
 }
 

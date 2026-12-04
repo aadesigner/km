@@ -190,6 +190,15 @@ describe("stripRegistrySubtitleNoise", () => {
       .toBe("Regular inspection");
     expect(stripRegistrySubtitleNoise("Drown 87,100 km", 87_100)).toBeNull();
   });
+
+  it("removes Hangul 주행거리 km once mileage is extracted", () => {
+    expect(
+      stripRegistrySubtitleNoise("종합검사(경과) · 주행거리 66,075km", 66_075),
+    ).toBe("종합검사(경과)");
+    expect(
+      stripRegistrySubtitleNoise("Comprehensive inspection · Driving distance 49,837km", 49_837),
+    ).toBe("Comprehensive inspection");
+  });
 });
 
 describe("sanitizeRegistryLocation", () => {

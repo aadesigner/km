@@ -99,6 +99,28 @@ describe("ensureRegistryMileageHistory", () => {
     expect(out[0]?.date).toBe("2025-06-15");
     expect(out[0]?.odometer).toBe(180_000);
   });
+
+  it("parses Hangul 주행거리 from registry subtitle when mileage field is missing", () => {
+    const out = ensureRegistryMileageHistory(
+      [],
+      [
+        {
+          date: "2020-02-01",
+          type: "inspection",
+          title: "자동차 검사 완료",
+          subtitle: "종합검사(경과) · 주행거리 66,075km",
+        },
+        {
+          date: "2018-06-01",
+          type: "owner_change",
+          title: "당사자 거래이전",
+          subtitle: "당사자 거래이전 · 주행거리 34,020km",
+        },
+      ],
+    );
+    expect(out.some((e) => e.odometer === 66_075 && e.source === "Korean inspection")).toBe(true);
+    expect(out.some((e) => e.odometer === 34_020 && e.source === "Korean ownership")).toBe(true);
+  });
 });
 
 describe("sanitizeMileageHistory listing price", () => {

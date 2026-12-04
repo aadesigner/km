@@ -62,6 +62,7 @@ const FIELD_LABEL_KEYS: Record<string, string> = {
   "total repair cost": "registry_field_repair_cost",
   "inspection date": "registry_field_inspection_date",
   "driving distance during inspection": "registry_field_inspection_mileage",
+  "driving distance": "registry_field_inspection_mileage",
   "drone during inspection": "registry_field_inspection_mileage",
   "inspection category": "registry_field_inspection_category",
   "inspection station": "registry_field_inspection_station",

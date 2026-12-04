@@ -14,6 +14,7 @@ import {
   sanitizeHistoryEventTitle,
   sanitizeRegistryDetailLabel,
 } from "@/lib/sanitize-history-dump";
+import { parseKmFromText } from "@workspace/odometer-resolve";
 import {
   normalizeKrwAmountText,
   resolveRegistryDisplayMileage,
@@ -25,6 +26,7 @@ import {
   stripRegistrySubtitleNoise,
   sanitizeRegistryLocation,
   REGISTRY_TYPES_WITHOUT_MILEAGE,
+  REGISTRY_MILEAGE_FIELD_PATTERN,
 } from "@workspace/korean-registry";
 import {
   dedupeAccidents,
@@ -246,8 +248,14 @@ export function sanitizeRegistryHistoryEvent<T extends RegistryHistoryLike>(
   const location = sanitizeRegistryLocation(cleanDisplayText(event.location));
   let date = cleanDisplayText(event.date);
 
+  const inferredMileage = registryEventMileageKm({
+    mileage: event.mileage,
+    title: event.title,
+    subtitle: event.subtitle,
+    details,
+  });
   const displayMileage = resolveRegistryDisplayMileage(
-    { ...event, details },
+    { ...event, mileage: inferredMileage, details },
     { listingOdometer: opts?.listingOdometer },
   );
 
@@ -457,13 +465,41 @@ function registryMileageSource(
  * listing scrape often reuses the ownership odometer. Cross-date collapse in
  * dedupeMileageHistory then keeps the stronger Korean ownership/registry row.
  */
+function registryEventMileageKm(event: {
+  mileage?: number | null;
+  title?: string | null;
+  subtitle?: string | null;
+  details?: Array<{ label?: string | null; value?: string | null }> | null;
+}): number | null {
+  const direct = Number(event.mileage);
+  if (Number.isFinite(direct) && direct > 0) return Math.round(direct);
+
+  for (const row of event.details ?? []) {
+    const label = String(row.label ?? "");
+    const value = String(row.value ?? "");
+    if (!value) continue;
+    if (REGISTRY_MILEAGE_FIELD_PATTERN.test(label) || /km|킬로|주행/i.test(value)) {
+      const parsed = parseKmFromText(value);
+      if (parsed != null && parsed > 0) return parsed;
+    }
+  }
+
+  return (
+    parseKmFromText(event.subtitle)
+    ?? parseKmFromText(event.title)
+    ?? null
+  );
+}
+
 export function ensureRegistryMileageHistory<T extends MileageHistoryLike>(
   mileage: T[],
   registry?: Array<{
     date?: string | null;
     type?: string | null;
     title?: string | null;
+    subtitle?: string | null;
     mileage?: number | null;
+    details?: Array<{ label?: string | null; value?: string | null }> | null;
   }> | null,
   vehicleYear?: number | null,
 ): T[] {
@@ -481,8 +517,8 @@ export function ensureRegistryMileageHistory<T extends MileageHistoryLike>(
   for (const event of registry) {
     const type = (event.type ?? "").trim().toLowerCase();
     if (REGISTRY_TYPES_WITHOUT_MILEAGE.has(type)) continue;
-    const km = Number(event.mileage);
-    if (!Number.isFinite(km) || km <= 0) continue;
+    const km = registryEventMileageKm(event);
+    if (km == null || km <= 0) continue;
     const date = cleanDisplayText(event.date);
     if (!date) continue;
     const rounded = Math.round(km);
