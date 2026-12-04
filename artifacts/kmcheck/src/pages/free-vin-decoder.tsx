@@ -108,7 +108,7 @@ export default function FreeVinDecoder() {
     freeVinDecoderRequireSignIn?: boolean;
   }>({
     queryKey: ["/api/payments/public-settings"],
-    queryFn: () => fetch(`${basePath}/api/payments/public-settings`).then((r) => r.json()),
+    queryFn: () => fetch(`${basePath}/api/payments/public-settings`, { cache: "no-store" }).then((r) => r.json()),
     ...spreadQueryExtras<{ freeVinDecoderRequireSignIn?: boolean }>(STATIC_QUERY_OPTIONS),
   });
 

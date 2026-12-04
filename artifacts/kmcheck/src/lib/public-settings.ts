@@ -85,7 +85,10 @@ export function resolveOAuthPublicFlags(
 }
 
 export async function fetchPublicSettings(signal?: AbortSignal): Promise<PublicSettingsPayload> {
-  const r = await fetch(`${basePath}/api/payments/public-settings`, { signal });
+  const r = await fetch(`${basePath}/api/payments/public-settings`, {
+    signal,
+    cache: "no-store",
+  });
   if (!r.ok) throw new Error(`public_settings_${r.status}`);
   const json = await r.json() as PublicSettingsPayload;
   const flags = parseOAuthPublicFlags(json);
@@ -119,9 +122,10 @@ export function publicSettingsQueryOptions() {
     initialDataUpdatedAt: persisted ? 0 : undefined,
     placeholderData: (previous: PublicSettingsPayload | undefined) =>
       previous ?? readPersistedOAuthAsPublicSettings(),
-    staleTime: 5 * 60_000,
+    // Keep short so Meta Pixel / GA / GTM ID changes from admin apply without a long stale window.
+    staleTime: 30_000,
     gcTime: 30 * 60_000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
     retry: 2,
     retryDelay: 400,
   };

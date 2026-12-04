@@ -117,7 +117,12 @@ function injectClarity(projectId: string) {
 }
 
 function injectMetaPixel(pixelId: string) {
-  if (document.querySelector(`script[${META_PIXEL_ATTR}]`)) return;
+  const existing = document.querySelector(`script[${META_PIXEL_ATTR}]`);
+  if (existing) {
+    // Replace when admin Pixel ID changes — early-return used to leave the old init stuck.
+    if (existing.getAttribute(META_PIXEL_ATTR) === pixelId) return;
+    removeInjectedMetaPixel();
+  }
 
   const script = document.createElement("script");
   script.setAttribute(META_PIXEL_ATTR, pixelId);
@@ -208,7 +213,8 @@ export function SiteAnalytics() {
   const { data: settings } = useQuery({
     queryKey: PUBLIC_SETTINGS_QUERY_KEY,
     queryFn: fetchAnalyticsSettings,
-    staleTime: 5 * 60_000,
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
   });
 
   const gtmId = settings?.analyticsGtmEnabled && settings.analyticsGtmContainerId
@@ -253,12 +259,14 @@ export function SiteAnalytics() {
       return;
     }
 
+    const metaChanged = configRef.current.meta !== metaId;
     injectMetaPixel(metaId);
     configRef.current = { ...configRef.current, meta: metaId };
     metaInjectedRef.current = true;
     flushPendingCompleteRegistration();
     // Base snippet already fires PageView — skip the next SPA location effect once.
-    metaSkipNextPvRef.current = true;
+    // Also skip after Pixel ID swap so we don't double-count the same route.
+    if (metaChanged) metaSkipNextPvRef.current = true;
   }, [gtmId, gaId, clarityId, metaId, publicTrackable, siteTrackable]); // eslint-disable-line react-hooks/exhaustive-deps -- inject + first pageview only
 
   useEffect(() => {

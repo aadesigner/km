@@ -136,7 +136,8 @@ type PublicSettingsResponse = {
 };
 
 const pricingCache = makeTtlCache<PricingResponse>(30 * 60_000);
-const publicSettingsCache = makeTtlCache<PublicSettingsResponse>(5 * 60_000);
+/** Short TTL: multi-instance invalidate is local-only; tracking IDs must flip quickly after admin save. */
+const publicSettingsCache = makeTtlCache<PublicSettingsResponse>(15_000);
 
 export function invalidatePricingCache(): void { pricingCache.invalidate(); }
 export function invalidatePublicSettingsCache(): void { publicSettingsCache.invalidate(); }
@@ -200,7 +201,8 @@ router.get("/payments/public-settings", async (req, res) => {
     };
   });
   const relaxed = isRecaptchaRelaxedForRequest(req);
-  res.setHeader("Cache-Control", "public, max-age=120, stale-while-revalidate=600");
+  // Do not browser/CDN-cache: Meta Pixel / GA / GTM IDs must match admin immediately after save.
+  res.setHeader("Cache-Control", "private, no-store");
   const livePok = await resolvePokConfig();
   res.json({
     ...data,

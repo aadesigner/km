@@ -250,7 +250,7 @@ export default function Checkout({ params }: Props) {
   const { data: pubSettings, isLoading: pubSettingsLoading, isError: pubSettingsError, isFetching: pubSettingsFetching, dataUpdatedAt: pubSettingsUpdatedAt, refetch: refetchPubSettings } = useQuery<PublicSettings>({
     queryKey: ["/api/payments/public-settings"],
     queryFn: async () => {
-      const r = await fetch(`${basePath}/api/payments/public-settings`);
+      const r = await fetch(`${basePath}/api/payments/public-settings`, { cache: "no-store" });
       if (!r.ok) throw new Error("public_settings_failed");
       return r.json() as Promise<PublicSettings>;
     },

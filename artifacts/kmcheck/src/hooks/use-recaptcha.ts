@@ -40,7 +40,7 @@ let _inflight: Promise<RcSettings> | null = null;
 export function fetchRecaptchaSettings(): Promise<RcSettings> {
   if (_cached) return Promise.resolve(_cached);
   if (_inflight) return _inflight;
-  _inflight = fetch(`${basePath}/api/payments/public-settings`)
+  _inflight = fetch(`${basePath}/api/payments/public-settings`, { cache: "no-store" })
     .then(r => r.json())
     .then((d: { recaptchaEnabled?: boolean; recaptchaSiteKey?: string | null }) => {
       const privateDev = isClientPrivateDevHost();
