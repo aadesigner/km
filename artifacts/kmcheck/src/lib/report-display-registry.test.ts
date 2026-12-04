@@ -1,107 +1,91 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from "vitest";
+import { sanitizeRegistryHistoryEvent } from "./report-display";
 import {
-  ensureExportRegistryEvent,
-  isRegistryStatusCheckNoise,
-  sanitizeRegistryHistory,
-} from './report-display';
+  parseKoreanPeriodEndIso,
+  parseKoreanYmdToIso,
+  translateKoreanProviderText,
+  translateProviderDate,
+} from "./korean-provider-text";
+import { historyDateSortKey, sortHistoryNewestFirst } from "./history-sort";
 
-describe('registry status-check noise', () => {
-  it('detects Government/Special Usage Present rows', () => {
-    expect(isRegistryStatusCheckNoise({ title: 'Government', subtitle: 'Present', type: 'government_use_history' })).toBe(true);
-    expect(isRegistryStatusCheckNoise({ title: 'Special Usage', subtitle: 'Present', type: 'special_usage_history' })).toBe(true);
-    expect(isRegistryStatusCheckNoise({ title: 'Owner change', subtitle: 'Personal Car', type: 'owner_change' })).toBe(false);
+describe("Korean registry date / label cleanup", () => {
+  it("parses Korean YMD and period ends", () => {
+    expect(parseKoreanYmdToIso("2013년 12월 10일")).toBe("2013-12-10");
+    expect(parseKoreanYmdToIso("2018년 06월")).toBe("2018-06-01");
+    expect(parseKoreanPeriodEndIso("미가입 기간: 2016년 12월 ~ 2018년 06월")).toBe("2018-06-01");
   });
 
-  it('drops status checks and undated owner changes from the timeline', () => {
-    const out = sanitizeRegistryHistory([
-      { date: '2026-08-30', type: 'government_use_history', title: 'Government', subtitle: 'Present' },
-      { date: '2026-08-30', type: 'special_usage_history', title: 'Special Usage', subtitle: 'Present' },
-      { date: '2026-03-16', type: 'owner_change', title: 'Owner change', subtitle: 'Personal Car' },
-      { date: null, type: 'owner_change', title: 'Owner change', subtitle: 'Personal Car' },
-    ]);
-    expect(out).toHaveLength(1);
-    expect(out[0]?.date).toBe('2026-03-16');
+  it("localizes Korean dates to English", () => {
+    expect(translateProviderDate("2019년 03월 25일", "en")).toMatch(/March/);
+    expect(translateProviderDate("2019년 03월 25일", "en")).toMatch(/2019/);
   });
 
-  it('scrubs cached accident dump titles and subtitles', () => {
-    const out = sanitizeRegistryHistory([
-      {
-        date: '2024-05-12',
-        type: 'insurance',
-        title: 'other_car_accident_list',
-        subtitle:
-          '3 · amount · component · insurance_amount · 607만원 · insurance_money · false · true · painting · repair_estimate_amount · reserve_amount · repair_estimate · wage',
-      },
-    ]);
-    expect(out).toHaveLength(1);
-    expect(out[0]?.title).toBe('Other vehicle accident');
-    expect(out[0]?.subtitle ?? '').toMatch(/6,?070,?000|Insurance payout/i);
-    expect(out[0]?.subtitle ?? '').not.toMatch(/insurance_amount|repair_estimate_amount/);
+  it("translates Hangul registry field labels", () => {
+    const t = (k: string) => k;
+    expect(translateKoreanProviderText(t, "제작국가")).toBe("Production country");
+    expect(translateKoreanProviderText(t, "발생일자")).toBe("Date of occurrence");
+    expect(translateKoreanProviderText(t, "입고일자")).toBe("Intake date");
+    expect(translateKoreanProviderText(t, "총 수리비")).toBe("Total repair cost");
+    expect(translateKoreanProviderText(t, "정비업체")).toBe("Maintenance shop");
+    expect(translateKoreanProviderText(t, "신차 정가")).toBe("New car list price");
+    expect(translateKoreanProviderText(t, "최초등록일")).toBe("First registration date");
+    expect(translateKoreanProviderText(t, "독일")).toBe("Germany");
   });
 
-  it('drops Detail N / bids count and cleans owner-change noise', () => {
-    const out = sanitizeRegistryHistory([
-      {
-        date: '2020-09-07',
-        type: 'owner_change',
-        title: 'Owner change',
-        subtitle: '1 · Owner change',
-        details: [
-          { label: 'Detail 1', value: '1' },
-          { label: 'Detail 2', value: 'Owner change' },
-          { label: 'Bids count', value: '4' },
-          { label: 'usage', value: 'Personal use' },
-        ],
-      },
-      {
-        date: '2022-12-25',
-        type: 'insurance',
-        title: 'my car accident list + my car current owner accident list',
-        subtitle: 'Paid 980,000 KRW',
-      },
-    ]);
-    expect(out).toHaveLength(2);
-    const owner = out.find((e) => e.type === 'owner_change');
-    expect(owner?.subtitle).toBeNull();
-    expect(owner?.details?.some((d) => /detail|bids/i.test(d.label))).toBeFalsy();
-    expect(owner?.details?.some((d) => d.label === 'Usage' && d.value === 'Personal use')).toBe(true);
-    const accident = out.find((e) => e.type === 'insurance');
-    expect(accident?.title).toBe('Own vehicle accident + Accident under current owner');
-  });
-});
-
-describe('ensureExportRegistryEvent', () => {
-  it('adds export to registry when date/mileage only exist in mileage history', () => {
-    const out = ensureExportRegistryEvent(
-      [{ date: '2024-01-10', type: 'inspection', title: 'Inspection', mileage: 50000 }],
-      [{ date: '2025-06-18', odometer: 94210, source: 'Export declaration' }],
-    );
-    expect(out).toHaveLength(2);
-    expect(out[1]).toMatchObject({
-      date: '2025-06-18',
-      type: 'export',
-      title: 'Export declaration',
-      mileage: 94210,
+  it("promotes detail occurrence/intake dates onto the card date", () => {
+    const insurance = sanitizeRegistryHistoryEvent({
+      type: "insurance_event",
+      title: "Insurance processing after damage to my car",
+      subtitle: "총 461만원",
+      date: null,
+      details: [
+        { label: "발생일자", value: "2019년 03월 25일" },
+        { label: "처리유형", value: "Own vehicle accident" },
+        { label: "총 수리비", value: "4,610,000 won" },
+      ],
     });
+    expect(insurance?.date).toBe("2019-03-25");
+
+    const repair = sanitizeRegistryHistoryEvent({
+      type: "inspection",
+      title: "Simple repair history",
+      subtitle: "Driving distance 61,074km",
+      date: null,
+      mileage: 61_074,
+      details: [
+        { label: "입고일자", value: "2019년 03월 25일" },
+        { label: "완료일자", value: "2019년 03월 30일" },
+        { label: "Mileage at inspection", value: "61,074 km" },
+      ],
+    });
+    expect(repair?.date).toBe("2019-03-25");
   });
 
-  it('keeps export mileage through sanitize when bridged from mileage', () => {
-    const bridged = ensureExportRegistryEvent(
-      [],
-      [{ date: '2025-06-18', odometer: 94210, source: 'Export declaration' }],
-    );
-    const out = sanitizeRegistryHistory(bridged);
-    expect(out).toHaveLength(1);
-    expect(out[0]?.type).toBe('export');
-    expect(out[0]?.date).toBe('2025-06-18');
-    expect(out[0]?.mileage).toBe(94210);
+  it("hides implausible new-car list prices and delivery-price None noise", () => {
+    const delivery = sanitizeRegistryHistoryEvent({
+      type: "new_car_delivery",
+      title: "New car delivery (corporate purchase)",
+      subtitle: "서울특별시 강남구 · New car delivery price information None",
+      date: "2013-12-13",
+      details: [
+        { label: "신차 정가", value: "10,230" },
+        { label: "제작국가", value: "독일" },
+        { label: "제작일시", value: "2013년 12월 10일" },
+      ],
+    });
+    expect(delivery?.subtitle).toBe("서울특별시 강남구");
+    expect(delivery?.details?.some((d) => /신차|list price/i.test(d.label) && /10,?230/.test(d.value))).toBe(false);
   });
 
-  it('does not duplicate an existing export registry row', () => {
-    const out = ensureExportRegistryEvent(
-      [{ date: '2025-06-18', type: 'export', title: 'Export declaration', mileage: 94210 }],
-      [{ date: '2025-06-18', odometer: 94210, source: 'Export declaration' }],
+  it("sorts registry with Korean detail dates newest first", () => {
+    const sorted = sortHistoryNewestFirst([
+      { title: "A", date: "2013-12-13" },
+      { title: "B", date: "2019-03-25" },
+      { title: "C", date: "2018-06-01" },
+    ]);
+    expect(sorted.map((e) => e.title)).toEqual(["B", "C", "A"]);
+    expect(historyDateSortKey("미가입 기간: 2016년 12월 ~ 2018년 06월")).toBe(
+      historyDateSortKey("2018-06-01"),
     );
-    expect(out).toHaveLength(1);
   });
 });

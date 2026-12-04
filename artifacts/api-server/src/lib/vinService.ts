@@ -3499,6 +3499,24 @@ function normalizeEventDate(raw: string | null): string | null {
     }
   }
 
+  const koreanFull = trimmed.match(/^(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+  if (koreanFull) {
+    const y = Number(koreanFull[1]);
+    const m = Number(koreanFull[2]);
+    const d = Number(koreanFull[3]);
+    if (y >= 1980 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+  }
+  const koreanYm = trimmed.match(/^(\d{4})\s*년\s*(\d{1,2})\s*월\s*$/);
+  if (koreanYm) {
+    const y = Number(koreanYm[1]);
+    const m = Number(koreanYm[2]);
+    if (y >= 1980 && y <= 2100 && m >= 1 && m <= 12) {
+      return `${y}-${String(m).padStart(2, "0")}-01`;
+    }
+  }
+
   const english = trimmed.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
   if (english) {
     const month = ENGLISH_MONTH_INDEX[english[1]!.toLowerCase()];
@@ -3539,6 +3557,12 @@ const REGISTRY_ITEM_DATE_FIELDS = [
   "Initial registration date",
   "Date of production",
   "Production date",
+  "발생일자",
+  "입고일자",
+  "완료일자",
+  "제작일시",
+  "최초등록일",
+  "최초 등록일",
 ] as const;
 
 /** End of an insurance lapse period, e.g. "April 2015 -April 2019 (Total 48 months)". */
@@ -3780,6 +3804,12 @@ function mapKoreanRegistryContentItem(
       || keyLower === "first registration date"
       || keyLower === "date of production"
       || keyLower === "production date"
+      || key === "발생일자"
+      || key === "입고일자"
+      || key === "완료일자"
+      || key === "제작일시"
+      || key === "최초등록일"
+      || key === "최초 등록일"
     ) {
       details.unshift({ label: key, value });
       continue;

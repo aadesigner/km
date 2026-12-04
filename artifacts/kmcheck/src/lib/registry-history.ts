@@ -55,11 +55,16 @@ const FIELD_LABEL_KEYS: Record<string, string> = {
   "new car delivery price": "registry_field_delivery_price",
   "new car shipping": "registry_field_shipping_price",
   "first time buyer": "registry_field_first_buyer",
+  "first buyer": "registry_field_first_buyer",
   "address at time of purchase": "registry_field_purchase_address",
   "address when purchasing": "registry_field_purchase_address",
   "date of occurrence": "registry_field_occurrence_date",
   "processing type": "registry_field_processing_type",
   "total repair cost": "registry_field_repair_cost",
+  "repair cost": "registry_field_repair_cost",
+  "intake date": "registry_field_inspection_date",
+  "maintenance shop": "registry_field_inspection_station",
+  "maintenance shop address": "registry_field_purchase_address",
   "inspection date": "registry_field_inspection_date",
   "driving distance during inspection": "registry_field_inspection_mileage",
   "driving distance": "registry_field_inspection_mileage",
@@ -169,14 +174,18 @@ export function translateRegistryEventType(
 }
 
 export function translateRegistryFieldLabel(t: (key: string) => string, label: string): string {
-  const norm = label.toLowerCase().trim();
+  // Hangul labels first → canonical English, then i18n key lookup.
+  const fromHangul = translateKoreanProviderText(t, label);
+  const englishish = fromHangul && fromHangul.trim() ? fromHangul.trim() : label;
+  const norm = englishish.toLowerCase().trim();
   const key = FIELD_LABEL_KEYS[norm];
   if (key) {
     const translated = t(key);
     if (translated !== key) return translated;
   }
-  const fromText = translateKoreanProviderText(t, label);
-  if (fromText && fromText.toLowerCase().trim() !== norm) return fromText;
+  if (fromHangul && fromHangul.toLowerCase().trim() !== label.toLowerCase().trim()) {
+    return fromHangul;
+  }
   return label;
 }
 

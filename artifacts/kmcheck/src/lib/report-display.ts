@@ -29,6 +29,10 @@ import {
   REGISTRY_MILEAGE_FIELD_PATTERN,
 } from "@workspace/korean-registry";
 import {
+  parseKoreanPeriodEndIso,
+  parseKoreanYmdToIso,
+} from "@/lib/korean-provider-text";
+import {
   dedupeAccidents,
   dedupeAuctionHistory,
   dedupeInsuranceClaims,
@@ -234,16 +238,22 @@ export function sanitizeRegistryHistoryEvent<T extends RegistryHistoryLike>(
   if (isRegistryStatusCheckNoise(event)) return null;
 
   const title = sanitizeHistoryEventTitle(cleanDisplayText(event.title));
-  const details = sanitizeRegistryDetailRows(event.details, title)?.map((row) => ({
-    ...row,
-    value: isRegistryRepairCostLabel(row.label)
-      ? (sanitizeKoreanRepairAmountText(row.value) ?? row.value)
-      : isRegistryAmountDetailRow(row.label)
-        ? (formatKoreanListPriceAmountText(row.value)
-          ?? normalizeKrwAmountText(row.value)
-          ?? row.value)
-        : (sanitizeHistoryEventSubtitle(row.value, title) ?? row.value),
-  }));
+  const details = sanitizeRegistryDetailRows(event.details, title)?.map((row) => {
+    let value = row.value;
+    if (isRegistryRepairCostLabel(row.label)) {
+      value = sanitizeKoreanRepairAmountText(row.value) ?? row.value;
+    } else if (/list price|delivery price|new car shipping|신차\s*정가|신차\s*출고가/i.test(row.label)) {
+      // Hide implausible new-car prices (e.g. ₩10,230 → "$7") instead of showing them.
+      value = formatKoreanListPriceAmountText(row.value) ?? "";
+    } else if (isRegistryAmountDetailRow(row.label)) {
+      value = formatKoreanListPriceAmountText(row.value)
+        ?? normalizeKrwAmountText(row.value)
+        ?? row.value;
+    } else {
+      value = sanitizeHistoryEventSubtitle(row.value, title) ?? row.value;
+    }
+    return { ...row, value };
+  }).filter((row) => Boolean(row.value?.trim()));
   const amount = resolveRegistryDisplayAmount({ ...event, details });
   const location = sanitizeRegistryLocation(cleanDisplayText(event.location));
   let date = cleanDisplayText(event.date);
@@ -259,22 +269,37 @@ export function sanitizeRegistryHistoryEvent<T extends RegistryHistoryLike>(
     { listingOdometer: opts?.listingOdometer },
   );
 
-  let subtitle = stripRegistrySubtitleNoise(
-    sanitizeHistoryEventSubtitle(cleanDisplayText(event.subtitle), title),
-    displayMileage,
+  let subtitle = cleanRegistrySubtitleNoise(
+    stripRegistrySubtitleNoise(
+      sanitizeHistoryEventSubtitle(cleanDisplayText(event.subtitle), title),
+      displayMileage,
+    ),
+    title,
   );
 
   // Uninsured periods often arrive with date=null and the range only in subtitle
-  // ("2025-12~2026-06"). Copy into date so newest-first sort uses the range end.
+  // ("2025-12~2026-06" / "2016년 12월 ~ 2018년 06월"). Copy into date for sort.
   if (!date) {
     const periodDate =
       extractHistoryPeriodDate(subtitle)
-      ?? extractHistoryPeriodDate(cleanDisplayText(event.subtitle));
+      ?? extractHistoryPeriodDate(cleanDisplayText(event.subtitle))
+      ?? parseKoreanPeriodEndIso(subtitle)
+      ?? parseKoreanPeriodEndIso(cleanDisplayText(event.subtitle));
     if (periodDate) {
       date = periodDate;
-      // Avoid repeating the same range under the title.
-      if (extractHistoryPeriodDate(subtitle) === periodDate) subtitle = null;
+      if (
+        extractHistoryPeriodDate(subtitle) === periodDate
+        || parseKoreanPeriodEndIso(subtitle) === periodDate
+      ) {
+        subtitle = null;
+      }
     }
+  }
+
+  // Insurance / repair cards often keep the real day only in details (발생일자 / 입고일자).
+  if (!date) {
+    const fromDetails = dateFromRegistryDetails(details);
+    if (fromDetails) date = fromDetails;
   }
 
   const titleIsGeneric = !title || /^(event|no information|n\/a|unknown|-|registry event)$/i.test(title);
@@ -307,7 +332,72 @@ export function sanitizeRegistryHistoryEvent<T extends RegistryHistoryLike>(
 }
 
 function isRegistryAmountDetailRow(label: string): boolean {
-  return /repair cost|list price|delivery price|new car shipping/i.test(label);
+  return /repair cost|list price|delivery price|new car shipping|신차\s*정가|신차\s*출고가|총\s*수리비|수리비/i.test(label);
+}
+
+const REGISTRY_DETAIL_DATE_LABEL =
+  /date of occurrence|occurrence date|발생일자|입고일자|완료일자|completion date|intake date|inspection date|제작일시|date of production|production date|first registration|최초\s*등록|change date|date of change/i;
+
+function isoFromRegistryDetailValue(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const korean = parseKoreanYmdToIso(trimmed);
+  if (korean) return korean;
+  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return trimmed.slice(0, 10);
+  const sanitized = sanitizeReportIsoDate(trimmed, null);
+  return sanitized;
+}
+
+function dateFromRegistryDetails(
+  details: Array<{ label: string; value: string }> | undefined,
+): string | null {
+  if (!details?.length) return null;
+  // Prefer occurrence / intake / completion over production / first-reg on the same card.
+  const ranked = [...details].sort((a, b) => {
+    const score = (label: string) => {
+      if (/occurrence|발생|intake|입고/i.test(label)) return 0;
+      if (/completion|완료|inspection date/i.test(label)) return 1;
+      if (/change date|date of change/i.test(label)) return 2;
+      return 3;
+    };
+    return score(a.label) - score(b.label);
+  });
+  for (const row of ranked) {
+    if (!REGISTRY_DETAIL_DATE_LABEL.test(row.label)) continue;
+    const iso = isoFromRegistryDetailValue(row.value);
+    if (iso) return iso;
+  }
+  return null;
+}
+
+function cleanRegistrySubtitleNoise(
+  subtitle: string | null,
+  title: string | null,
+): string | null {
+  if (!subtitle) return null;
+  let text = subtitle
+    .replace(/\s*·\s*New car delivery price information\s*None?\b/gi, "")
+    .replace(/\bNew car delivery price information\s*None?\b/gi, "")
+    .replace(
+      /(registration|delivery|inspection|completed|history|purchase|period)([A-Z])/g,
+      "$1 $2",
+    )
+    .replace(/\s*·\s*·+/g, " · ")
+    .replace(/^\s*·\s*|\s*·\s*$/g, "")
+    .trim();
+
+  if (!text) return null;
+
+  const norm = (s: string) =>
+    s.toLowerCase().replace(/[\s_/·•|:.-]+/g, "").replace(/none$/i, "");
+  if (title && norm(text) === norm(title)) return null;
+  // "Uninsured period: …" under an Uninsured period title — keep only if more than the title echo.
+  if (title && /uninsured|미가입/i.test(title)) {
+    const rest = text.replace(new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), "").trim();
+    if (!rest || /^[:·\s-]*$/.test(rest)) return null;
+  }
+  return text || null;
 }
 
 export function sanitizeRegistryHistory<T extends RegistryHistoryLike>(

@@ -3,7 +3,7 @@ export const REGISTRY_MILEAGE_FIELD_PATTERN =
   /driving distance|drown distance|drone during|mileage during|주행거리|\bmileage\b|\bodometer\b/i;
 
 export const REGISTRY_AMOUNT_FIELD_PATTERN =
-  /repair cost|list price|delivery price|new car shipping/i;
+  /repair cost|list price|delivery price|new car shipping|신차\s*정가|신차\s*출고가|총\s*수리비|수리비/i;
 
 const TYPES_WITHOUT_MILEAGE = new Set([
   "insurance_event",
@@ -31,7 +31,7 @@ export function isRegistryAmountLabel(label: string): boolean {
 }
 
 export function isRegistryRepairCostLabel(label: string): boolean {
-  return /total repair cost/i.test(label);
+  return /total repair cost|총\s*수리비|수리비/i.test(label) && !/list price|신차\s*정가/i.test(label);
 }
 
 /** Repair payouts above this are almost always new-car list prices mis-tagged by the provider. */
@@ -162,8 +162,8 @@ export function correctStoredKoreanNewCarPrices<T extends { label: string; value
   rows: T[],
   amount?: string | null,
 ): { rows: T[]; amount: string | null } {
-  const list = rows.find((row) => /new car list price/i.test(row.label));
-  const delivery = rows.find((row) => /new car delivery price/i.test(row.label));
+  const list = rows.find((row) => /new car list price|신차\s*정가/i.test(row.label));
+  const delivery = rows.find((row) => /new car delivery price|신차\s*출고가/i.test(row.label));
   const listKrw = list ? parseKoreanListPriceKrw(list.value) : null;
   const deliveryKrw = delivery ? parseKoreanListPriceKrw(delivery.value) : null;
   const fixed = listKrw != null ? correctCliffScaledKoreanListKrw(listKrw, deliveryKrw) : null;
@@ -303,6 +303,7 @@ export function stripRegistrySubtitleNoise(
     .replace(ENCAR_MILEAGE_TYPO_FRAGMENT, "")
     .replace(/(?:driving\s+distance|주행거리)\s*[:：]?\s*[\d,.\s]+\s*km/gi, "")
     .replace(/total\s+[\d.,]+\s+(?:million\s+)?won/gi, "")
+    .replace(/총\s*[\d.,]+\s*만\s*원/gi, "")
     .replace(/\s*·\s*·+\s*/g, " · ")
     .replace(/^\s*·\s*|\s*·\s*$/g, "")
     .trim();

@@ -258,6 +258,41 @@ function containsEnglishMonth(text: string): boolean {
   return new RegExp(`\\b${ENGLISH_MONTH_IN_TEXT}\\b`, "i").test(text);
 }
 
+/** "2013년 12월 10일" / "2018년 06월" → ISO date (day defaults to 01). */
+export function parseKoreanYmdToIso(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const trimmed = normalizeProviderDateText(String(text));
+  const full = trimmed.match(/^(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+  if (full) {
+    const y = Number(full[1]);
+    const m = Number(full[2]);
+    const d = Number(full[3]);
+    if (y < 1980 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+    return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  const ym = trimmed.match(/^(\d{4})\s*년\s*(\d{1,2})\s*월\s*$/);
+  if (ym) {
+    const y = Number(ym[1]);
+    const m = Number(ym[2]);
+    if (y < 1980 || y > 2100 || m < 1 || m > 12) return null;
+    return `${y}-${String(m).padStart(2, "0")}-01`;
+  }
+  return null;
+}
+
+/** Last year/month in a Korean period like "2016년 12월 ~ 2018년 06월". */
+export function parseKoreanPeriodEndIso(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const matches = [...String(text).matchAll(/(\d{4})\s*년\s*(\d{1,2})\s*월(?:\s*(\d{1,2})\s*일)?/g)];
+  if (!matches.length) return null;
+  const last = matches[matches.length - 1]!;
+  const y = Number(last[1]);
+  const m = Number(last[2]);
+  const d = last[3] ? Number(last[3]) : 1;
+  if (y < 1980 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
 export function looksLikeProviderDate(text: string | null | undefined): boolean {
   if (!text) return false;
   const trimmed = normalizeProviderDateText(String(text));
@@ -268,6 +303,7 @@ export function looksLikeProviderDate(text: string | null | undefined): boolean 
   if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(trimmed)) return true;
   if (/^\d{1,2}[./-]\d{1,2}[./-]\d{4}$/.test(trimmed)) return true;
   if (/^\d{4}[./-]\d{1,2}[./-]\d{1,2}/.test(trimmed)) return true;
+  if (/^\d{4}\s*년/.test(trimmed)) return true;
   return containsEnglishMonth(trimmed);
 }
 
@@ -302,6 +338,8 @@ function applyProviderDateInTextReplacements(text: string, language: Language): 
     replaceMatch,
   );
   result = result.replace(/\b\d{4}-\d{2}-\d{2}\b/g, replaceMatch);
+  result = result.replace(/\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일/g, replaceMatch);
+  result = result.replace(/\d{4}\s*년\s*\d{1,2}\s*월/g, replaceMatch);
   return result;
 }
 
@@ -372,6 +410,8 @@ const PHRASE_KEYS: Record<string, string> = {
   "dealer": "provider_flag_dealer",
   "corporate": "provider_flag_corporate",
   "corporate name": "provider_new_car_corporate",
+  "corporate purchase": "provider_new_car_corporate",
+  germany: "flag_country_de",
   ownership: "provider_title_ownership",
   "change registration": "provider_change_registration",
   "no car insurance": "registry_type_no_insurance",
@@ -387,6 +427,12 @@ const PHRASE_KEYS: Record<string, string> = {
   "repair history": "provider_simple_repair_history",
   "transaction transfer": "provider_txn_between_parties",
   "new car delivery price information": "registry_field_delivery_price",
+  "new car list price": "registry_field_list_price",
+  "total repair cost": "registry_field_repair_cost",
+  "repair cost": "registry_field_repair_cost",
+  "intake date": "registry_field_inspection_date",
+  "maintenance shop": "registry_field_inspection_station",
+  "maintenance shop address": "registry_field_purchase_address",
   "driving distance": "registry_field_inspection_mileage",
   "inspection completed": "registry_type_inspection",
   "comprehensive examination": "provider_inspection_comprehensive_exam",
@@ -660,24 +706,38 @@ const HANGUL_DISPLAY_MAP: Array<[string, string]> = [
   ["신차 출고(법인 명의)", "New car delivery (corporate name)"],
   ["신차 출고 (법인 명의)", "New car delivery (corporate name)"],
   ["신차출고(법인 명의)", "New car delivery (corporate name)"],
+  ["신차 출고(법인 구매)", "New car delivery (corporate purchase)"],
+  ["신차 출고 (법인 구매)", "New car delivery (corporate purchase)"],
   ["신차 출고가 정보", "New car delivery price information"],
   ["신차출고가 정보", "New car delivery price information"],
   ["신차 출고가", "New car delivery price"],
+  ["신차 정가", "New car list price"],
+  ["신차정가", "New car list price"],
   ["신차 출고", "New car delivery"],
   ["신차출고", "New car delivery"],
+  ["법인 구매", "corporate purchase"],
+  ["법인구매", "corporate purchase"],
   ["법인 명의", "corporate name"],
   ["법인명의", "corporate name"],
+  ["주식회사", "Corporation"],
   ["당사자 거래이전", "Transfer of transactions between parties"],
   ["당사자거래이전", "Transfer of transactions between parties"],
   ["당사자 거래 이전", "Transfer of transactions between parties"],
   ["거래이전", "Transaction transfer"],
   ["거래 이전", "Transaction transfer"],
+  ["정비업체 주소", "Maintenance shop address"],
+  ["정비 업체 주소", "Maintenance shop address"],
+  ["정비업체", "Maintenance shop"],
+  ["정비 업체", "Maintenance shop"],
   ["정비/수리 이력", "Maintenance/repair history"],
   ["정비/수리이력", "Maintenance/repair history"],
   ["정비 / 수리 이력", "Maintenance/repair history"],
   ["정비/repaired 이력", "Maintenance/repair history"],
   ["정비 이력", "Maintenance history"],
   ["수리 이력", "Repair history"],
+  ["총 수리비", "Total repair cost"],
+  ["총수리비", "Total repair cost"],
+  ["수리비", "Repair cost"],
   ["변경등록", "Change registration"],
   ["변경 등록", "Change registration"],
   ["주행거리", "Driving distance"],
@@ -685,10 +745,29 @@ const HANGUL_DISPLAY_MAP: Array<[string, string]> = [
   ["소유자변경", "Owner change"],
   ["최초 소유", "First owner"],
   ["최초소유", "First owner"],
+  ["최초 등록일", "First registration date"],
+  ["최초등록일", "First registration date"],
   ["최초 등록", "First registration"],
   ["최초등록", "First registration"],
   ["등록 변경", "Registration change"],
   ["등록변경", "Registration change"],
+  ["제작국가", "Production country"],
+  ["제작 국가", "Production country"],
+  ["제작일시", "Date of production"],
+  ["제작 일시", "Date of production"],
+  ["발생일자", "Date of occurrence"],
+  ["발생 일자", "Date of occurrence"],
+  ["처리유형", "Processing type"],
+  ["처리 유형", "Processing type"],
+  ["입고일자", "Intake date"],
+  ["입고 일자", "Intake date"],
+  ["완료일자", "Completion date"],
+  ["완료 일자", "Completion date"],
+  ["구매 시 주소", "Address at time of purchase"],
+  ["구매시 주소", "Address at time of purchase"],
+  ["최초 구매자", "First time buyer"],
+  ["최초구매자", "First time buyer"],
+  ["독일", "Germany"],
   ["정비", "Maintenance"],
   ["이력", "history"],
   ["경과", "overdue"],
@@ -744,9 +823,16 @@ const DATE_FIELD_LABELS = new Set([
   "completion date",
   "car inspection completion date",
   "inspection completion date",
+  "intake date",
   "period",
   "export date",
   "insurance report date",
+  "발생일자",
+  "입고일자",
+  "완료일자",
+  "제작일시",
+  "최초등록일",
+  "최초 등록일",
 ]);
 
 const PHRASE_VALUE_LABELS = new Set([
@@ -805,6 +891,13 @@ export function translateProviderDate(
   const trimmed = normalizeProviderDateText(String(text));
   if (!trimmed) return null;
   const locale = LOCALE_BY_LANG[language];
+
+  const koreanYmd = parseKoreanYmdToIso(trimmed);
+  if (koreanYmd) {
+    const [y, m, d] = koreanYmd.split("-").map(Number);
+    if (d === 1) return formatLocalizedMonthYear(locale, y!, m! - 1);
+    return formatIsoDateParts(locale, y!, m! - 1, d!);
+  }
 
   const isoDayMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s][\d:.+-]+Z?)?$/i)
     ?? trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -1224,6 +1317,12 @@ export function translateKoreanProviderText(
       if (result.includes(ko)) result = result.split(ko).join(en);
     }
   }
+  result = result
+    .replace(/([A-Za-z)])None\b/g, "$1 None")
+    .replace(
+      /(registration|delivery|inspection|completed|history|purchase|period)([A-Z])/g,
+      "$1 $2",
+    );
   for (const { pattern, key } of PHRASE_PATTERNS) {
     if (key === "provider_million_won_tpl") {
       result = result.replace(pattern, (_, num: string) => {

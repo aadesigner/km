@@ -7,6 +7,10 @@ const EN_MONTHS = [
 const HISTORY_PERIOD_RE =
   /^(\d{4}-\d{2}(?:-\d{2})?)\s*[~～\-–—to]+\s*(\d{4}-\d{2}(?:-\d{2})?)$/i;
 
+/** Korean uninsured periods: "2016년 12월 ~ 2018년 06월". */
+const KOREAN_PERIOD_END_RE =
+  /(\d{4})\s*년\s*(\d{1,2})\s*월(?:\s*(\d{1,2})\s*일)?/g;
+
 /**
  * If text is a date or date-range period, return a display/sort value.
  * Ranges keep the full period string (sort uses the end via historyDateSortKey).
@@ -45,6 +49,22 @@ export function historyDateSortKey(date: string | null | undefined): number {
   const period = trimmed.match(HISTORY_PERIOD_RE);
   if (period?.[2]) {
     return sortKeyFromYearMonthDay(period[2]);
+  }
+
+  const koreanEnds = [...trimmed.matchAll(KOREAN_PERIOD_END_RE)];
+  if (koreanEnds.length > 0) {
+    const last = koreanEnds[koreanEnds.length - 1]!;
+    const y = last[1]!;
+    const m = String(last[2]!).padStart(2, "0");
+    const d = last[3] ? String(last[3]).padStart(2, "0") : "01";
+    return sortKeyFromYearMonthDay(`${y}-${m}-${d}`);
+  }
+
+  const koreanYmd = trimmed.match(/^(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+  if (koreanYmd) {
+    return sortKeyFromYearMonthDay(
+      `${koreanYmd[1]}-${String(koreanYmd[2]).padStart(2, "0")}-${String(koreanYmd[3]).padStart(2, "0")}`,
+    );
   }
 
   const ymd = sortKeyFromYearMonthDay(trimmed);
