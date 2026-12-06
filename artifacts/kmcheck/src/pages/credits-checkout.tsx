@@ -113,6 +113,7 @@ export default function CreditsCheckout({ params }: Props) {
   const [pokSdkEnv, setPokSdkEnv] = useState<"staging" | "production">("production");
   const pokOrderIdRef = useRef<string | null>(null);
   const pokConfirmingRef = useRef(false);
+  const pokCreatingRef = useRef(false);
   const pokResumeAttemptedRef = useRef(false);
   const paypalReturnHandledRef = useRef(false);
   const paypalResumeAttemptedRef = useRef(false);
@@ -206,8 +207,10 @@ export default function CreditsCheckout({ params }: Props) {
       );
       if (!activeRef.current) return;
       if (!outcome.ok) {
+        // Keep orderId — pack may already be paid at POK; let the user retry confirm.
         setErrorMsg(translateClientError(t, outcome.data.code, outcome.data.error) || t("checkout_error_capture"));
         setStatus("error");
+        setPaymentStarted(false);
         return;
       }
       clearPokCheckoutSession();
@@ -217,6 +220,7 @@ export default function CreditsCheckout({ params }: Props) {
     } catch {
       setErrorMsg(t("checkout_error_capture"));
       setStatus("error");
+      setPaymentStarted(false);
     } finally {
       pokConfirmingRef.current = false;
     }
@@ -272,8 +276,9 @@ export default function CreditsCheckout({ params }: Props) {
       }
     }
     if (!clientId) {
-      setErrorMsg(t("checkout_payment_not_configured"));
+      setErrorMsg(t("checkout_error_payment_create"));
       setStatus("error");
+      setPaymentStarted(false);
       return;
     }
     if (!document.getElementById("paypal-sdk") && !document.getElementById("paypal-sdk-credits") && !window.paypal) {
@@ -358,17 +363,36 @@ export default function CreditsCheckout({ params }: Props) {
     if (!pack) return;
     if (!paymentSettingsHydrated) return;
 
-    if (paypalHidden && !(payMethod === "card" && pokEnabled)) {
-      if (!pokEnabled) {
-        setErrorMsg(t("checkout_payment_not_configured"));
-        setStatus("error");
-        return;
-      }
-      setPayMethod("card");
+    // Confirm retry after POK success but failed server finalize.
+    if (
+      status === "error"
+      && pokOrderId
+      && pokEnabled
+      && readPokCheckoutSession()?.phase === "confirm"
+    ) {
+      void finalizePokCapture(pokOrderIdRef.current ?? pokOrderId);
       return;
     }
 
-    if (payMethod === "card" && pokEnabled) {
+    // Order already created — remount form, do not create a second POK charge.
+    if (pokEnabled && pokOrderId && readPokCheckoutSession()?.phase === "created") {
+      setPaymentStarted(true);
+      setStatus("idle");
+      setErrorMsg("");
+      return;
+    }
+
+    const usePokCard = pokEnabled && (payMethod === "card" || paypalHidden);
+    if (paypalHidden && !pokEnabled) {
+      setErrorMsg(t("checkout_error_payment_create"));
+      setStatus("error");
+      return;
+    }
+    if (paypalHidden && payMethod !== "card") setPayMethod("card");
+
+    if (usePokCard) {
+      if (pokCreatingRef.current) return;
+      pokCreatingRef.current = true;
       setStatus("creating");
       setErrorMsg("");
       setPaymentStarted(true);
@@ -399,14 +423,17 @@ export default function CreditsCheckout({ params }: Props) {
         setErrorMsg(t("checkout_error_payment_create"));
         setStatus("error");
         setPaymentStarted(false);
+      } finally {
+        pokCreatingRef.current = false;
       }
       return;
     }
 
     if (!paypalReady) {
       if (!paymentSettingsHydrated) return;
-      setErrorMsg(t("checkout_payment_not_configured"));
+      setErrorMsg(t("checkout_error_payment_create"));
       setStatus("error");
+      setPaymentStarted(false);
       return;
     }
     setStatus("creating");
@@ -453,6 +480,13 @@ export default function CreditsCheckout({ params }: Props) {
   const showComparePrice = discountAmount > 0.01;
   const unitLabel = `${currencySymbol}${pack.unitPrice.toFixed(2)}`;
   const [unitWhole, unitFraction] = pack.unitPrice.toFixed(2).split(".");
+  /** POK charged but server confirm failed — retry confirm, do not create a second order. */
+  const pokAwaitingConfirmRetry =
+    payMethod === "card"
+    && pokEnabled
+    && !!pokOrderId
+    && status === "error"
+    && readPokCheckoutSession()?.phase === "confirm";
 
   return (
     <div className="relative bg-background overflow-hidden">
@@ -633,7 +667,7 @@ export default function CreditsCheckout({ params }: Props) {
                       </div>
                     )}
 
-                    {pokEnabled && paypalReady && !paypalHidden && status !== "success" && (
+                    {pokEnabled && paypalReady && !paypalHidden && status !== "success" && !pokAwaitingConfirmRetry && (
                       <div className="flex rounded-xl border border-border/80 overflow-hidden text-sm font-semibold bg-muted/30 p-1 gap-1 mb-1">
                         <button
                           type="button"
@@ -649,6 +683,7 @@ export default function CreditsCheckout({ params }: Props) {
                             if (payMethod === "paypal") return;
                             paypalInstanceRef.current?.close();
                             if (paypalContainerRef.current) paypalContainerRef.current.innerHTML = "";
+                            clearPokCheckoutSession();
                             setPaymentStarted(false);
                             setPokOrderId(null);
                             setPayMethod("paypal");
@@ -672,6 +707,7 @@ export default function CreditsCheckout({ params }: Props) {
                             if (payMethod === "card") return;
                             paypalInstanceRef.current?.close();
                             if (paypalContainerRef.current) paypalContainerRef.current.innerHTML = "";
+                            clearPokCheckoutSession();
                             setPaymentStarted(false);
                             setPokOrderId(null);
                             setPayMethod("card");
@@ -695,7 +731,7 @@ export default function CreditsCheckout({ params }: Props) {
                       />
                     )}
 
-                    {payMethod === "card" && pokOrderId && (
+                    {payMethod === "card" && pokOrderId && !pokAwaitingConfirmRetry && (
                       <PokGuestCheckout
                         orderId={pokOrderId}
                         pokEnv={pokSdkEnv}
@@ -705,14 +741,21 @@ export default function CreditsCheckout({ params }: Props) {
                           markPokCheckoutAwaitingConfirm({ orderId, kind: "credit_pack" });
                           void finalizePokCapture(orderId);
                         }}
-                        onError={(message) => {
-                          setErrorMsg(message);
+                        onError={(err) => {
+                          if (!err.i18nKey && !err.remount) return;
+                          if (err.remount) {
+                            clearPokCheckoutSession();
+                            pokOrderIdRef.current = null;
+                            setPokOrderId(null);
+                            setPaymentStarted(false);
+                          }
+                          if (err.message) setErrorMsg(err.message);
                           setStatus("error");
                         }}
                       />
                     )}
 
-                    {!paymentStarted && (
+                    {(!paymentStarted || pokAwaitingConfirmRetry) && (
                       <Button
                         className="w-full h-12 sm:h-[52px] text-base font-bold rounded-xl gap-2 shadow-md shadow-primary/15"
                         onClick={() => void handleStartPayment()}
@@ -725,6 +768,8 @@ export default function CreditsCheckout({ params }: Props) {
                       >
                         {status === "creating" || status === "paying" || !paymentSettingsHydrated ? (
                           <><Loader2 className="h-4 w-4 animate-spin" />{t("processing")}…</>
+                        ) : pokAwaitingConfirmRetry ? (
+                          <><Lock className="h-4 w-4" />{t("retry")}</>
                         ) : payMethod === "card" && pokEnabled ? (
                           <><CreditCard className="h-4 w-4" />{t("checkout_pay_by_card")}</>
                         ) : (

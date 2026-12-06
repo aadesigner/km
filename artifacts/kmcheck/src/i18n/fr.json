@@ -667,7 +667,7 @@
   "vin_no_history_data": "Aucune donnée d'historique véhicule trouvée pour ce VIN.",
   "checkout_check_unavailable_title": "Impossible de vérifier ce VIN pour le moment",
   "checkout_check_unavailable_desc": "Nous n'avons pas pu confirmer si des données d'historique existent pour ce VIN. Veuillez réessayer dans quelques minutes ou contacter le support.",
-  "checkout_payment_not_configured": "Paiement pas encore configuré. Veuillez contacter le support ou réessayer plus tard.",
+  "checkout_payment_not_configured": "Paiement temporairement indisponible. Veuillez réessayer dans un instant.",
   "checkout_vin_no_access_desc": "Ce VIN est dans la base du fournisseur, mais votre abonnement actuel n'inclut pas les registres d'enchères pour ce véhicule. Essayez un autre VIN ou contactez le support.",
   "checkout_error_invalid_coupon": "Code promo invalide",
   "checkout_error_coupon_inactive": "Code promo invalide ou inactif",

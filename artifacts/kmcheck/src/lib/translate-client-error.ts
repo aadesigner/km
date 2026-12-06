@@ -30,7 +30,8 @@ const ERROR_CODE_KEYS: Record<string, string> = {
   PAYMENT_NOT_CONFIGURED: "checkout_payment_not_configured",
   POK_CREATE_FAILED: "checkout_error_payment_create",
   POK_CREATE_TIMEOUT: "checkout_error_payment_create",
-  POK_NOT_CONFIGURED: "checkout_payment_not_configured",
+  // Transient config miss / replica lag — ask to retry, not "not configured forever".
+  POK_NOT_CONFIGURED: "checkout_error_payment_create",
   COUPON_LIMIT: "checkout_error_coupon_inactive",
   INVALID_AMOUNT: "checkout_error_payment_create",
   USE_PAYPAL_FREE_PATH: "checkout_error_payment_create",
@@ -136,6 +137,9 @@ export function translateClientError(t: TFn, code?: string, error?: string): str
   }
   if (matchError(error, [/payment system not configured/i])) {
     return t("checkout_payment_not_configured");
+  }
+  if (matchError(error, [/card payment is not configured/i])) {
+    return t("checkout_error_payment_create");
   }
   if (matchError(error, [/paypal failed to load/i])) {
     return t("checkout_error_paypal_load");

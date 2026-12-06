@@ -667,7 +667,7 @@
   "vin_no_history_data": "Nu s-au găsit date de istoric auto pentru acest VIN.",
   "checkout_check_unavailable_title": "Nu se poate verifica acest VIN acum",
   "checkout_check_unavailable_desc": "Nu am putut confirma dacă există date de istoric pentru acest VIN. Încercați din nou în câteva minute sau contactați suportul.",
-  "checkout_payment_not_configured": "Plata nu este încă configurată. Contactați suportul sau încercați mai târziu.",
+  "checkout_payment_not_configured": "Plata este temporar indisponibilă. Încercați din nou în câteva momente.",
   "checkout_vin_no_access_desc": "Acest VIN este în baza de date a furnizorului, dar abonamentul dumneavoastră actual de date nu include înregistrări de licitații pentru el. Încercați un alt VIN sau contactați suportul.",
   "checkout_error_invalid_coupon": "Cupon invalid",
   "checkout_error_coupon_inactive": "Cod cupon invalid sau inactiv",

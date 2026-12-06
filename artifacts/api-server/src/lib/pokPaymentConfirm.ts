@@ -177,7 +177,7 @@ export async function confirmPokPaymentRecord(
       code: "POK_NOT_CONFIGURED",
       httpStatus: 503,
       retryable: true,
-      error: "Card payment is not configured.",
+      error: "Failed to create card payment. Please try again.",
     };
   }
 

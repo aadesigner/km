@@ -675,7 +675,7 @@
   "vin_no_history_data": "Nuk u gjetën të dhëna historiku për këtë VIN.",
   "checkout_check_unavailable_title": "Nuk mund të verifikohet ky VIN tani",
   "checkout_check_unavailable_desc": "Nuk mundëm të konfirmojmë nëse ekzistojnë të dhëna historiku për këtë VIN. Provo përsëri pas disa minutash ose kontakto suportin.",
-  "checkout_payment_not_configured": "Pagesa nuk është konfiguruar ende. Kontaktoni suportin ose provoni përsëri më vonë.",
+  "checkout_payment_not_configured": "Pagesa është përkohësisht e padisponueshme. Ju lutemi provoni përsëri pas pak.",
   "checkout_vin_no_access_desc": "Ky VIN është në bazën e ofruesit, por abonimi juaj aktual nuk përfshin regjistrat e ankandeve për të. Provoni një VIN tjetër ose kontaktoni suportin.",
   "checkout_error_invalid_coupon": "Kupon i pavlefshëm",
   "checkout_error_coupon_inactive": "Kodi i kuponit është i pavlefshëm ose jo aktiv",

@@ -248,6 +248,7 @@ export default function Checkout({ params }: Props) {
   const submitVinLookupRef = useRef<
     (nvin: string, paypalOrderId?: string, paymentId?: number, attempt?: number) => Promise<boolean>
   >(async () => false);
+  const handleCardPaymentRef = useRef<() => Promise<void>>(async () => {});
   const finalizePaidCheckoutRef = useRef<(orderId: string, nvin: string) => Promise<void>>(async () => {});
   const paypalReturnHandledRef = useRef(false);
   /** Blocks PayPal resume / delivery retry until user explicitly starts payment (post-auth landing). */
@@ -1039,7 +1040,7 @@ export default function Checkout({ params }: Props) {
       })) {
         return false;
       }
-      setErrorMsg(t("checkout_payment_not_configured"));
+      setErrorMsg(t("checkout_error_payment_create"));
       setStatus("error");
       setPaymentStarted(false);
       return false;
@@ -1313,16 +1314,24 @@ export default function Checkout({ params }: Props) {
     const nvin = validateVin();
     if (!nvin) return;
     if (isFreeCoupon) { await createOrder(nvin); return; }
-    // Card-only UI: never start PayPal Buttons for restricted language/country.
+    // Card-only UI: never start PayPal Buttons — jump straight into POK card create.
     if (paypalHidden) {
       setPayMethod("card");
+      await handleCardPaymentRef.current();
       return;
     }
     // OAuth-only public-settings seed has no paypalClientId yet — wait, don't alarm.
     if (!pubSettings?.paypalClientId) {
       if (!paymentSettingsHydrated) return;
-      setErrorMsg(t("checkout_payment_not_configured"));
+      // PayPal missing but POK live (common on card-only locales) — use card, don't scare the buyer.
+      if (pubSettings?.pokEnabled) {
+        setPayMethod("card");
+        await handleCardPaymentRef.current();
+        return;
+      }
+      setErrorMsg(t("checkout_error_payment_create"));
       setStatus("error");
+      setPaymentStarted(false);
       return;
     }
 
@@ -1348,6 +1357,17 @@ export default function Checkout({ params }: Props) {
     // Free coupons also go through create-pok-order (server returns { free, paymentId }).
     // Do NOT divert to create-paypal-order here — that races and can show a false create failure.
     if (pubSettings?.pokEnabled) {
+      // Confirm-retry is handled by the Proceed button; never create a second order here.
+      {
+        const phase = readPokCheckoutSession()?.phase;
+        if ((pokOrderIdRef.current || pokOrderId) && phase === "confirm") return;
+        if ((pokOrderIdRef.current || pokOrderId) && phase === "created") {
+          setPaymentStarted(true);
+          setStatus("idle");
+          setErrorMsg("");
+          return;
+        }
+      }
       if (pokCreatingRef.current) return;
       pokCreatingRef.current = true;
       const gen = ++pokCreateGenRef.current;
@@ -1453,6 +1473,7 @@ export default function Checkout({ params }: Props) {
         setErrorMsg(translateClientError(t, data.code, data.error) || t("checkout_error_payment_create"));
         setStatus("error");
         setPaymentStarted(false);
+        if (data.code === "POK_NOT_CONFIGURED") void refetchPubSettings();
         return;
       } catch {
         if (gen !== pokCreateGenRef.current) return;
@@ -1465,13 +1486,28 @@ export default function Checkout({ params }: Props) {
       return;
     }
 
+    // Card selected but POK flag missing — do not fall through to PayPal Hosted Fields
+    // on card-only locales (those never load Hosted Fields while POK was expected).
+    if (paypalHidden) {
+      setErrorMsg(t("checkout_error_payment_create"));
+      setStatus("error");
+      setPaymentStarted(false);
+      void refetchPubSettings();
+      return;
+    }
+
     // Free coupon without POK: PayPal zero-amount path.
     if (isFreeCoupon) {
       await createOrder(nvin);
       return;
     }
 
-    if (!hostedFieldsRef.current) { setErrorMsg(t("checkout_error_card_not_ready")); setStatus("error"); return; }
+    if (!hostedFieldsRef.current) {
+      setErrorMsg(t("checkout_error_card_not_ready"));
+      setStatus("error");
+      setPaymentStarted(false);
+      return;
+    }
     setPaymentStarted(true);
     hostedFieldsCreateOrderRef.current = async () => {
       const resp = await fetch(`${basePath}/api/payments/create-paypal-order`, {
@@ -1530,6 +1566,7 @@ export default function Checkout({ params }: Props) {
       if (!resp.ok || !result.success) {
         setErrorMsg(translateClientError(t, result.code, result.error));
         setStatus("error");
+        setPaymentStarted(false);
         return;
       }
       paypalFlowPhaseRef.current = "fulfilling";
@@ -1543,8 +1580,10 @@ export default function Checkout({ params }: Props) {
         setErrorMsg(translateClientError(t, undefined, msg));
       }
       setStatus("error");
+      setPaymentStarted(false);
     }
   };
+  handleCardPaymentRef.current = handleCardPayment;
 
   const confirmPokAndDeliver = useCallback(async (orderId: string, nvin: string, paymentIdHint?: number | null) => {
     if (pokConfirmingRef.current) return;
@@ -1565,8 +1604,10 @@ export default function Checkout({ params }: Props) {
       );
       if (!checkoutActiveRef.current) return;
       if (!outcome.ok) {
+        // Keep orderId — payment may already be captured at POK; expose confirm retry.
         setErrorMsg(translateClientError(t, outcome.data.code, outcome.data.error));
         setStatus("error");
+        setPaymentStarted(false);
         return;
       }
       const purchaseValue = Number(
@@ -1595,6 +1636,7 @@ export default function Checkout({ params }: Props) {
       if (!checkoutActiveRef.current) return;
       setErrorMsg(t("checkout_error_capture"));
       setStatus("error");
+      setPaymentStarted(false);
     } finally {
       pokConfirmingRef.current = false;
     }
@@ -1677,6 +1719,13 @@ export default function Checkout({ params }: Props) {
       && !!pubSettings?.paypalClientId
       && cardEligible === "yes"
     );
+  /** POK charged but server confirm failed — retry confirm, do not create a second order. */
+  const pokAwaitingConfirmRetry =
+    payMethod === "card"
+    && !!pubSettings?.pokEnabled
+    && !!pokOrderId
+    && status === "error"
+    && readPokCheckoutSession()?.phase === "confirm";
   // Hide method tabs when PayPal is UI-hidden (card-only) or when PayPal is unavailable.
   const showPaymentMethodTabs =
     checkoutDataReady &&
@@ -1684,18 +1733,22 @@ export default function Checkout({ params }: Props) {
     !paypalHidden &&
     !!pubSettings?.paypalClientId &&
     !isFreeCoupon &&
-    status !== "success";
-  const cardPaymentConfigured =
-    !!pubSettings?.pokEnabled
-    || (!!pubSettings?.paypalEnableCards && !!pubSettings?.paypalClientId);
+    status !== "success" &&
+    !pokAwaitingConfirmRetry;
+  /** True when at least one live gateway can take payment (POK and/or PayPal). */
+  const anyPaymentConfigured =
+    !!pubSettings?.pokEnabled || !!pubSettings?.paypalClientId;
   const showProceedButton =
     checkoutDataReady &&
     (status === "idle" || status === "error" || (status === "creating" && payMethod === "paypal")) &&
     (payMethod === "card" || !paymentStarted) &&
-    !(payMethod === "card" && pubSettings?.pokEnabled && !!pokOrderId);
+    (
+      !(payMethod === "card" && pubSettings?.pokEnabled && !!pokOrderId)
+      || pokAwaitingConfirmRetry
+    );
   const showCreditsOption =
-    canPayWithCredits && showProceedButton && paymentAllowed && !paymentStarted;
-  const vinLocked = paymentStarted && !isFreeCoupon;
+    canPayWithCredits && showProceedButton && paymentAllowed && !paymentStarted && !pokAwaitingConfirmRetry;
+  const vinLocked = (paymentStarted || pokAwaitingConfirmRetry) && !isFreeCoupon;
   const showVehicleTooOldNotice = vehicleTooOld;
   const showVinNoDataNotice =
     vinIsValid &&
@@ -1706,7 +1759,8 @@ export default function Checkout({ params }: Props) {
     !peekForVin.manualPending &&
     !showVinQualityWarning &&
     !showVehicleTooOldNotice;
-  const showCouponSection = !paymentStarted && status !== "creating" && status !== "paying";
+  const showCouponSection =
+    !paymentStarted && !pokAwaitingConfirmRetry && status !== "creating" && status !== "paying";
   const showPaymentLogos =
     paymentAllowed &&
     !isFreeCoupon &&
@@ -2194,14 +2248,6 @@ export default function Checkout({ params }: Props) {
                       )}
                     </div>
                   )}
-                  <div className="flex justify-between items-baseline gap-3 text-muted-foreground">
-                    <span>{t("base_price")}</span>
-                    {pricingLoading ? (
-                      <Skeleton className="h-4 w-14 rounded" />
-                    ) : (
-                      <span className="font-medium text-foreground tabular-nums">{fmtPrice(subtotalPrice)}</span>
-                    )}
-                  </div>
                   {couponDiscountAmount > 0 && (
                     <div className="flex justify-between items-baseline gap-3 text-green-600 dark:text-green-400 font-medium">
                       <span>
@@ -2401,6 +2447,8 @@ export default function Checkout({ params }: Props) {
                           pendingPaypalOrderRef.current = null;
                           paypalFlowPhaseRef.current = "idle";
                           clearCheckoutPaymentResumeState();
+                          clearPokCheckoutSession();
+                          pokOrderIdRef.current = null;
                           setPaymentStarted(false);
                           setPokOrderId(null);
                           setPokPaymentId(null);
@@ -2430,6 +2478,8 @@ export default function Checkout({ params }: Props) {
                           pendingPaypalOrderRef.current = null;
                           paypalFlowPhaseRef.current = "idle";
                           clearCheckoutPaymentResumeState();
+                          clearPokCheckoutSession();
+                          pokOrderIdRef.current = null;
                           setPaymentStarted(false);
                           setPokOrderId(null);
                           setPokPaymentId(null);
@@ -2451,14 +2501,24 @@ export default function Checkout({ params }: Props) {
                   {payMethod === "card" && !isFreeCoupon && (paymentAllowed || !!pokOrderId) && (
                     <div className="space-y-3 [color-scheme:none]">
                       {pubSettings?.pokEnabled ? (
-                        pokOrderId ? (
+                        pokOrderId && !pokAwaitingConfirmRetry ? (
                           <PokGuestCheckout
                             orderId={pokOrderId}
                             pokEnv={pokSdkEnv}
                             onSuccess={() => { void handlePokSuccess(); }}
-                            onError={(message) => {
-                              // Keep orderId mounted so card fields stay visible for retry.
-                              setErrorMsg(message);
+                            onError={(err) => {
+                              // Wallet setup GENERAL_ERROR: card fields still work — ignore.
+                              if (!err.i18nKey && !err.remount) return;
+                              // Real GENERAL_ERROR replaces POK form with a dead panel — clear
+                              // orderId so "Pay by card" can create a fresh order (POK docs).
+                              if (err.remount) {
+                                clearPokCheckoutSession();
+                                pokOrderIdRef.current = null;
+                                setPokOrderId(null);
+                                setPokPaymentId(null);
+                                setPaymentStarted(false);
+                              }
+                              if (err.message) setErrorMsg(err.message);
                               setStatus("error");
                             }}
                           />
@@ -2546,29 +2606,51 @@ export default function Checkout({ params }: Props) {
                   {showProceedButton && (
                     <Button
                       className="mt-1.5 w-full h-11 sm:h-12 text-[15px] font-bold rounded-xl gap-2 shadow-sm shadow-primary/10 hover:shadow-md hover:shadow-primary/15 transition-shadow"
-                      onClick={(!isFreeCoupon && payMethod === "card") ? handleCardPayment : handleProceedToPayment}
-                      disabled={isBusy || (!isFreeCoupon && payMethod === "card" && !pubSettings?.pokEnabled && (!hostedFieldsReady || cardEligible === "no"))}
+                      onClick={() => {
+                        if (pokAwaitingConfirmRetry) {
+                          const orderId = pokOrderIdRef.current ?? pokOrderId;
+                          const nvin = validateVin() ?? vin.trim().toUpperCase();
+                          if (orderId && nvin) void confirmPokAndDeliver(orderId, nvin, pokPaymentId);
+                          return;
+                        }
+                        if (!isFreeCoupon && payMethod === "card") {
+                          void handleCardPayment();
+                          return;
+                        }
+                        void handleProceedToPayment();
+                      }}
+                      disabled={
+                        isBusy
+                        || (
+                          !isFreeCoupon
+                          && payMethod === "card"
+                          && !pubSettings?.pokEnabled
+                          && !pokAwaitingConfirmRetry
+                          // Card-only locales never load PayPal Hosted Fields — don't gray-out the CTA.
+                          && !paypalHidden
+                          && (!hostedFieldsReady || cardEligible === "no")
+                        )
+                      }
                     >
                       {isBusy
                         ? <><Loader2 className="h-4 w-4 animate-spin" /> {t("processing")}…</>
-                        : isFreeCoupon
-                          ? <><Zap className="h-4 w-4" />{t("get_free_report")}</>
-                          : payMethod === "card"
-                            ? <><CreditCard className="h-4 w-4" />{t("checkout_pay_by_card")}</>
-                            : <><Lock className="h-4 w-4" />{t("checkout_pay_with_paypal")}</>
+                        : pokAwaitingConfirmRetry
+                          ? <><Lock className="h-4 w-4" />{t("retry")}</>
+                          : isFreeCoupon
+                            ? <><Zap className="h-4 w-4" />{t("get_free_report")}</>
+                            : payMethod === "card"
+                              ? <><CreditCard className="h-4 w-4" />{t("checkout_pay_by_card")}</>
+                              : <><Lock className="h-4 w-4" />{t("checkout_pay_with_paypal")}</>
                       }
                     </Button>
                   )}
 
-                  {/* Payment configured — no footer note. Hide until API settings hydrate (OAuth seed has no client id). */}
-                  {!paymentSettingsHydrated || pubSettingsError
-                    ? null
-                    : (paypalHidden ? cardPaymentConfigured : !!pubSettings?.paypalClientId)
-                      ? null
-                      : <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-700 dark:text-amber-400 text-center">
-                          {t("checkout_payment_not_configured")}
-                        </div>
-                  }
+                  {/* Only when every gateway is actually missing — never when POK is up but PayPal is UI-hidden. */}
+                  {paymentSettingsHydrated && !pubSettingsError && !anyPaymentConfigured ? (
+                    <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-700 dark:text-amber-400 text-center">
+                      {t("checkout_payment_not_configured")}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             </div>

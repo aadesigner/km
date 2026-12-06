@@ -667,7 +667,7 @@
   "vin_no_history_data": "未找到此 VIN 的车辆历史数据。",
   "checkout_check_unavailable_title": "暂时无法核实此 VIN",
   "checkout_check_unavailable_desc": "我们无法确认此 VIN 是否存在历史数据。请几分钟后重试或联系客服。",
-  "checkout_payment_not_configured": "付款尚未配置。请联系客服或稍后再试。",
+  "checkout_payment_not_configured": "付款暂时不可用。请稍后再试。",
   "checkout_vin_no_access_desc": "此 VIN 在供应商数据库中，但您当前数据订阅不包含其拍卖记录。请尝试其他 VIN 或联系客服。",
   "checkout_error_invalid_coupon": "优惠券无效",
   "checkout_error_coupon_inactive": "优惠券无效或未激活",

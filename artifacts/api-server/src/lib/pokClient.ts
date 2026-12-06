@@ -94,7 +94,12 @@ export async function resolvePokConfig(): Promise<PokConfig | null> {
   }
   const settings = await getEffectiveSystemSettings();
   const config = getPokConfig(settings);
-  _pokConfigCache = { config, expiresAt: Date.now() + 60_000 };
+  // Never cache a null miss for long — a brief settings glitch would block all card
+  // checkouts for a full minute with a false "not configured" error.
+  _pokConfigCache = {
+    config,
+    expiresAt: Date.now() + (config ? 60_000 : 3_000),
+  };
   return config;
 }
 

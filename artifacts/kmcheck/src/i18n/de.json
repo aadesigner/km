@@ -667,7 +667,7 @@
   "vin_no_history_data": "Keine Fahrzeughistoriedaten für diese VIN gefunden.",
   "checkout_check_unavailable_title": "Diese VIN kann gerade nicht verifiziert werden",
   "checkout_check_unavailable_desc": "Wir konnten nicht bestätigen, ob Historiendaten für diese VIN existieren. Bitte versuchen Sie es in einigen Minuten erneut oder kontaktieren Sie den Support.",
-  "checkout_payment_not_configured": "Zahlung noch nicht konfiguriert. Bitte kontaktieren Sie den Support oder versuchen Sie es später erneut.",
+  "checkout_payment_not_configured": "Zahlung vorübergehend nicht verfügbar. Bitte versuchen Sie es in einem Moment erneut.",
   "checkout_vin_no_access_desc": "Diese VIN ist in der Anbieterdatenbank, aber Ihr aktuelles Datenabonnement umfasst keine Auktionsdaten dafür. Versuchen Sie eine andere VIN oder kontaktieren Sie den Support.",
   "checkout_error_invalid_coupon": "Ungültiger Gutschein",
   "checkout_error_coupon_inactive": "Ungültiger oder inaktiver Gutscheincode",

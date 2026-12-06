@@ -6,7 +6,7 @@ import { useTranslation } from "@/i18n/context";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 import { Lock } from "lucide-react";
-import { pokCardErrorI18nKey } from "@/lib/pok-card-error";
+import { decidePokCardError, type PokCardErrorDecision } from "@/lib/pok-card-error";
 import {
   buildPokPaymentInitialState,
   pokPrefillCountryCode,
@@ -16,11 +16,16 @@ import {
 
 export type PokEnv = "staging" | "production";
 
+export type PokGuestCheckoutError = PokCardErrorDecision & {
+  /** Localized banner text when i18nKey is set. */
+  message: string | null;
+};
+
 type Props = {
   orderId: string;
   pokEnv: PokEnv;
   onSuccess: () => void;
-  onError: (message: string) => void;
+  onError: (error: PokGuestCheckoutError) => void;
   className?: string;
 };
 
@@ -79,8 +84,12 @@ export function PokGuestCheckout({ orderId, pokEnv, onSuccess, onError, classNam
   }, []);
   const stableOnError = useMemo(
     () => (error: PaymentErrorResponse) => {
+      const decision = decidePokCardError(error);
       // Safe canned copy only — never surface raw POK/partner messages.
-      onErrorRef.current(t(pokCardErrorI18nKey(error)));
+      onErrorRef.current({
+        ...decision,
+        message: decision.i18nKey ? t(decision.i18nKey) : null,
+      });
     },
     [t],
   );
@@ -112,6 +121,9 @@ export function PokGuestCheckout({ orderId, pokEnv, onSuccess, onError, classNam
     };
     host.addEventListener("click", onCountryInteract);
     host.addEventListener("change", onCountryInteract);
+    // POK re-renders inputs with autocomplete="off" — re-hint on focus so the
+    // browser payment vault can still offer a saved card securely.
+    host.addEventListener("focusin", run);
 
     // New or removed nodes: US/CA extras mount/unmount. Ignore style-only tweaks (3DS).
     const obs = new MutationObserver((mutations) => {
@@ -123,6 +135,7 @@ export function PokGuestCheckout({ orderId, pokEnv, onSuccess, onError, classNam
       cancelAnimationFrame(raf);
       host.removeEventListener("click", onCountryInteract);
       host.removeEventListener("change", onCountryInteract);
+      host.removeEventListener("focusin", run);
       obs.disconnect();
     };
   }, [orderId, countryCode]);

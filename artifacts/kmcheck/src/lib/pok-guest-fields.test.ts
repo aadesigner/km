@@ -4,10 +4,12 @@
 import { describe, expect, it } from "vitest";
 import {
   buildPokPaymentInitialState,
+  enablePokCardAutofill,
   isPokCountryFieldLabel,
   isPokRequiredUsCaFieldLabel,
   isPokUsCaBillingExtraLabel,
   openPokUsCaBillingIfNeeded,
+  pokAutocompleteForLabel,
   pokCountryRequiresBillingExtras,
   pokPrefillCountryCode,
   shouldHidePokOptionalField,
@@ -42,6 +44,52 @@ describe("buildPokPaymentInitialState", () => {
     expect(buildPokPaymentInitialState({ countryCode: null }).countryCode).toBe("");
     expect(buildPokPaymentInitialState({}).countryCode).toBe("");
     expect(buildPokPaymentInitialState({ countryCode: "XK" }).countryCode).toBe("AL");
+  });
+});
+
+describe("pokAutocompleteForLabel / enablePokCardAutofill", () => {
+  it("maps en/it/al card labels to secure browser autocomplete tokens", () => {
+    expect(pokAutocompleteForLabel("Card Number")).toBe("cc-number");
+    expect(pokAutocompleteForLabel("Numero di Carta")).toBe("cc-number");
+    expect(pokAutocompleteForLabel("Numri i Kartës")).toBe("cc-number");
+    expect(pokAutocompleteForLabel("Expiration Date")).toBe("cc-exp");
+    expect(pokAutocompleteForLabel("Data di Scadenza")).toBe("cc-exp");
+    expect(pokAutocompleteForLabel("Data e Skadimit")).toBe("cc-exp");
+    expect(pokAutocompleteForLabel("CVC")).toBe("cc-csc");
+    expect(pokAutocompleteForLabel("Name on Card")).toBe("cc-name");
+    expect(pokAutocompleteForLabel("Nome sulla Carta")).toBe("cc-name");
+    expect(pokAutocompleteForLabel("Emri në Kartë")).toBe("cc-name");
+    expect(pokAutocompleteForLabel("Email")).toBe("email");
+  });
+
+  it("sets autocomplete/name on POK inputs without reading values", () => {
+    const root = document.createElement("div");
+    root.innerHTML = `
+      <form autocomplete="off">
+        <div class="pok-payment-relative">
+          <label class="pok-payment-label">Expiration Date</label>
+          <input class="pok-payment-input" autocomplete="off" />
+        </div>
+        <div class="pok-payment-relative">
+          <label class="pok-payment-label">CVC</label>
+          <input class="pok-payment-input" autocomplete="off" />
+        </div>
+        <div class="pok-payment-relative">
+          <label class="pok-payment-label">Card Number</label>
+          <input class="pok-payment-input" autocomplete="cc-number" value="4111111111111111" />
+        </div>
+      </form>
+    `;
+    enablePokCardAutofill(root);
+    const form = root.querySelector("form");
+    const inputs = root.querySelectorAll<HTMLInputElement>("input.pok-payment-input");
+    expect(form?.getAttribute("autocomplete")).toBe("on");
+    expect(inputs[0]?.getAttribute("autocomplete")).toBe("cc-exp");
+    expect(inputs[0]?.getAttribute("name")).toBe("cc-exp");
+    expect(inputs[1]?.getAttribute("autocomplete")).toBe("cc-csc");
+    expect(inputs[2]?.getAttribute("autocomplete")).toBe("cc-number");
+    // Never clear or copy PAN — only attributes change.
+    expect(inputs[2]?.value).toBe("4111111111111111");
   });
 });
 

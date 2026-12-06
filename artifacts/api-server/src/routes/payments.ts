@@ -1328,7 +1328,7 @@ router.post("/payments/create-pok-order", pokOrderCreateLimiter, requireAuth, as
     }
 
     if (!pokConfig) {
-      sendJson(503, { error: "Card payment is not configured. Contact support.", code: "POK_NOT_CONFIGURED" });
+      sendJson(503, { error: "Failed to create card payment. Please try again.", code: "POK_NOT_CONFIGURED" });
       return;
     }
 
@@ -1554,7 +1554,7 @@ router.post("/payments/create-pok-credit-pack-order", pokOrderCreateLimiter, req
   if (user.isBanned) { res.status(403).json({ error: "Account suspended" }); return; }
 
   if (!(await resolvePokConfig())) {
-    res.status(503).json({ error: "Card payment is not configured. Contact support.", code: "POK_NOT_CONFIGURED" });
+    res.status(503).json({ error: "Failed to create card payment. Please try again.", code: "POK_NOT_CONFIGURED" });
     return;
   }
 

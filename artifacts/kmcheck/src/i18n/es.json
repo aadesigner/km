@@ -667,7 +667,7 @@
   "vin_no_history_data": "No se encontraron datos de historial vehicular para este VIN.",
   "checkout_check_unavailable_title": "No se puede verificar este VIN en este momento",
   "checkout_check_unavailable_desc": "No pudimos confirmar si existen datos de historial para este VIN. Inténtelo de nuevo en unos minutos o contacte con soporte.",
-  "checkout_payment_not_configured": "El pago aún no está configurado. Contacte con soporte o inténtelo más tarde.",
+  "checkout_payment_not_configured": "El pago no está disponible temporalmente. Inténtelo de nuevo en un momento.",
   "checkout_vin_no_access_desc": "Este VIN está en la base de datos del proveedor, pero su suscripción de datos actual no incluye registros de subastas para él. Pruebe con otro VIN o contacte con soporte.",
   "checkout_error_invalid_coupon": "Cupón no válido",
   "checkout_error_coupon_inactive": "Código de cupón no válido o inactivo",

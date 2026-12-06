@@ -166,6 +166,70 @@ export function openPokUsCaBillingIfNeeded(
 }
 
 /**
+ * Map POK field labels (en / it / al) → HTML autocomplete tokens so the browser
+ * payment vault can suggest cards. Card PAN/CVV still never leave POK's form.
+ */
+export function pokAutocompleteForLabel(label: string): string | null {
+  const l = pokFieldLabel(label).toLowerCase();
+  if (!l) return null;
+  if (/^(card number|numero di carta|numri i kart)/i.test(l) || /\bkart[eë]s?\b.*num|num.*kart/i.test(l)) {
+    return "cc-number";
+  }
+  if (/expiration|scadenza|skadim/i.test(l)) return "cc-exp";
+  if (/^(cvc|cvv|security code|codice di sicurezza|kodi i siguris)/i.test(l)) return "cc-csc";
+  if (
+    /name on card|nome sulla carta|emri n[eë] kart|holders?\s*name|cardholder|titolare|^name$|^nome$|^emri$/i.test(l)
+  ) {
+    return "cc-name";
+  }
+  if (/^e-?mail$/i.test(l)) return "email";
+  if (isPokCountryFieldLabel(l)) return "country";
+  if (/^(indirizzo|adresa|address)/i.test(l)) return "street-address";
+  if (/^(città|qyteti|city)/i.test(l)) return "address-level2";
+  if (/stato\/provincia|shteti\/provinca|state\/province|^(stato|provinca|state)$/i.test(l)) {
+    return "address-level1";
+  }
+  if (/^(cap|zip(?: code)?|kodi postar)$/i.test(l)) return "postal-code";
+  if (/^(telefono|phone|telefoni)$/i.test(l)) return "tel";
+  return null;
+}
+
+/**
+ * Enable browser card autofill on POK's inputs.
+ * POK hardcodes autocomplete="off" on expiry/CVC/name (only card number uses cc-number).
+ * Re-apply after their React re-renders — never read or copy card values ourselves.
+ */
+export function enablePokCardAutofill(root: HTMLElement): void {
+  const form = root.querySelector("form");
+  if (form instanceof HTMLFormElement) {
+    const ac = form.getAttribute("autocomplete");
+    if (!ac || ac === "off") form.setAttribute("autocomplete", "on");
+  }
+
+  root.querySelectorAll<HTMLInputElement>("input.pok-payment-input").forEach((input) => {
+    if (input.type === "hidden" || input.type === "checkbox" || input.disabled) return;
+    const row =
+      input.closest<HTMLElement>(".pok-payment-relative")
+      ?? input.closest<HTMLElement>(".pok-payment-field")
+      ?? input.parentElement;
+    if (!row || isPokChromeRow(row)) return;
+    const label = pokFieldLabel(row.querySelector(".pok-payment-label")?.textContent ?? "");
+    const token = pokAutocompleteForLabel(label);
+    if (!token) return;
+    if (input.getAttribute("autocomplete") !== token) {
+      input.setAttribute("autocomplete", token);
+    }
+    // name helps Safari / Chrome group payment fields; never set for random extras.
+    if (input.getAttribute("name") !== token) {
+      input.setAttribute("name", token);
+    }
+    if ((token === "cc-number" || token === "cc-csc" || token === "cc-exp") && input.inputMode !== "numeric") {
+      input.setAttribute("inputmode", "numeric");
+    }
+  });
+}
+
+/**
  * Country always visible. US/CA extras (address, state, ZIP, city, phone) stay open
  * while POK has expanded billing; they hide again when billing collapses.
  */
@@ -207,6 +271,9 @@ export function syncPokGuestVisibleFields(
     const wrap = billing.parentElement instanceof HTMLElement ? billing.parentElement : billing;
     hidePokRow(wrap);
   }
+
+  // After show/hide — keep browser vault hints on visible card fields.
+  enablePokCardAutofill(root);
 
   return { billingClickAttempted };
 }
