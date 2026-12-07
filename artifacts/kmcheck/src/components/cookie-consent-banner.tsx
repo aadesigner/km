@@ -3,7 +3,6 @@ import { Link, useLocation } from "wouter";
 import { useTranslation } from "@/i18n/context";
 import { Button } from "@/components/ui/button";
 import {
-  applyConsentDefaults,
   consentAcceptAll,
   consentRejectNonEssential,
   readStoredConsent,
@@ -13,7 +12,7 @@ import { isPublicAnalyticsPath } from "@/lib/analytics-scope";
 
 /**
  * Cookie / Consent Mode v2 banner for public marketing pages.
- * Defaults are denied until Accept; Reject keeps ads/analytics denied.
+ * Consent default is owned by SiteAnalytics (once); this only updates on choice.
  */
 export function CookieConsentBanner() {
   const { t, language } = useTranslation();
@@ -21,7 +20,6 @@ export function CookieConsentBanner() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    applyConsentDefaults();
     if (!isPublicAnalyticsPath(location)) {
       setVisible(false);
       return;

@@ -1,3 +1,6 @@
+import { resetConsentDefaultsApplied } from "@/lib/consent-mode";
+import { resetGoogleAdsConfigApplied } from "@/lib/google-ads";
+
 const ADMIN_PATH_RE = /^\/adminx(\/|$)/;
 /** Signed-in client area — skip heavy third-party scripts (GTM/Clarity). Checkout stays tracked. */
 const CLIENT_AREA_PATH_RE = /^\/[a-z]{2}\/(dashboard|purchases)(\/|$)/;
@@ -60,6 +63,10 @@ export function removeInjectedPublicAnalytics(): void {
   } catch {
     /* ignore */
   }
+
+  // Sync — async reset raced with fast dashboard→public navigation and skipped AW re-config.
+  resetConsentDefaultsApplied();
+  resetGoogleAdsConfigApplied();
 }
 
 /** Remove Meta Pixel tags injected by SiteAnalytics. */

@@ -110,16 +110,33 @@ function param(sp: URLSearchParams, key: string, max = 128): string | null {
   return v ? v.slice(0, max) : null;
 }
 
+/** Safe marketing / ad-click query keys (no tokens, emails, or PII).
+ * Click IDs first so the 200-char landingPath cap never drops gclid for UTMs. */
+const LANDING_QUERY_KEEP = [
+  "gclid",
+  "gbraid",
+  "wbraid",
+  "gad_source",
+  "gad_campaignid",
+  "fbclid",
+  "ttclid",
+  "msclkid",
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_content",
+  "utm_term",
+  "utm_id",
+] as const;
+
 function landingPathFromUrl(href: string): string | null {
   try {
     const u = new URL(href);
     const path = (u.pathname || "/").replace(/\/{2,}/g, "/").slice(0, 160);
-    // Keep only safe marketing query keys (no tokens/emails).
-    const keep = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id"];
     const q = new URLSearchParams();
-    for (const k of keep) {
+    for (const k of LANDING_QUERY_KEEP) {
       const v = u.searchParams.get(k)?.trim();
-      if (v) q.set(k, v.slice(0, 64));
+      if (v) q.set(k, v.slice(0, k === "gclid" || k.endsWith("clid") ? 128 : 64));
     }
     const qs = q.toString();
     const full = qs ? `${path}?${qs}` : path;

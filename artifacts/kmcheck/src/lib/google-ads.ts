@@ -11,6 +11,9 @@ export const GOOGLE_ADS_PURCHASE_SEND_TO = `${GOOGLE_ADS_ID}/${GOOGLE_ADS_PURCHA
 const ADS_LOADER_ATTR = "data-kmcheck-ads-loader";
 const ADS_CONFIG_ATTR = "data-kmcheck-ads-config";
 
+/** One gtag('config', AW-…) per page lifetime (reset on public-analytics teardown). */
+let adsConfigApplied = false;
+
 declare global {
   interface Window {
     dataLayer?: unknown[];
@@ -47,7 +50,7 @@ export function ensureGtag(): void {
 
 /**
  * Load gtag.js for the Ads ID (Conversion Linker) and call gtag('config', AW-…).
- * Safe to call on every public page; no-ops when already injected.
+ * Safe to call on every public page; config runs exactly once until teardown.
  */
 export function injectGoogleAdsTag(): void {
   if (typeof document === "undefined") return;
@@ -69,6 +72,8 @@ export function injectGoogleAdsTag(): void {
     }
   }
 
+  if (adsConfigApplied) return;
+
   if (!document.querySelector(`script[${ADS_CONFIG_ATTR}]`)) {
     const config = document.createElement("script");
     config.setAttribute(ADS_CONFIG_ATTR, GOOGLE_ADS_ID);
@@ -81,6 +86,12 @@ export function injectGoogleAdsTag(): void {
   } else if (typeof window.gtag === "function") {
     window.gtag("config", GOOGLE_ADS_ID);
   }
+  adsConfigApplied = true;
+}
+
+/** Sync reset so public re-entry can config AW again after dashboard teardown. */
+export function resetGoogleAdsConfigApplied(): void {
+  adsConfigApplied = false;
 }
 
 export function removeInjectedGoogleAds(): void {
@@ -91,6 +102,7 @@ export function removeInjectedGoogleAds(): void {
   } catch {
     /* ignore */
   }
+  resetGoogleAdsConfigApplied();
 }
 
 /**

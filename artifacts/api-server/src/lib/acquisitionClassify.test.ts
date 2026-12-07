@@ -2,6 +2,18 @@ import { describe, expect, it } from "vitest";
 import { classifyAcquisition, isStrongerAcquisition } from "./acquisitionClassify.js";
 
 describe("server classifyAcquisition", () => {
+  it("keeps gclid on landingPath alongside utm params", () => {
+    const r = classifyAcquisition(
+      "https://kmcheck.com/en/cars/korea?gclid=test456&utm_source=google&fbclid=IgX",
+      "",
+      "",
+      "kmcheck.com",
+    );
+    expect(r.landingPath).toContain("gclid=test456");
+    expect(r.landingPath).toContain("utm_source=google");
+    expect(r.landingPath).toContain("fbclid=IgX");
+  });
+
   it("maps instagram referrer plus fbclid to Insta social", () => {
     const r = classifyAcquisition(
       "https://kmcheck.com/sq/?fbclid=IgAbc",

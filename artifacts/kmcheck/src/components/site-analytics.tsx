@@ -12,6 +12,7 @@ import {
 import { flushPendingCompleteRegistration } from "@/lib/complete-registration";
 import { applyConsentDefaults } from "@/lib/consent-mode";
 import { injectGoogleAdsTag } from "@/lib/google-ads";
+import { ensureAdsClickIdsOnUrl } from "@/lib/ads-click-ids";
 
 const GTM_HEAD_ATTR = "data-kmcheck-gtm-head";
 const GTM_BODY_ATTR = "data-kmcheck-gtm-body";
@@ -99,9 +100,8 @@ function injectGa(measurementId: string) {
     config.setAttribute(GA_CONFIG_ATTR, measurementId);
     config.innerHTML = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('config','${measurementId}',{send_page_view:false});`;
     document.head.appendChild(config);
-  } else if (typeof window.gtag === "function") {
-    window.gtag("config", measurementId, { send_page_view: false });
   }
+  // Do not re-call gtag('config', GA) on every settings re-render — once per load.
 }
 
 function injectClarity(projectId: string) {
@@ -256,9 +256,11 @@ export function SiteAnalytics() {
       injectedRef.current = false;
       configRef.current = { ...configRef.current, gtm: null, ga: null, clarity: null };
     } else {
-      // Consent Mode before any Google tag (re-apply after dashboard teardown clears gtag).
+      // Keep gclid/gbraid/wbraid on the URL even if a redirect/SPA step dropped them.
+      ensureAdsClickIdsOnUrl();
+      // Consent Mode once before any Google tag (idempotent).
       applyConsentDefaults();
-      // Ads config on every public page/lang so gclid is stored before PayPal leave.
+      // Ads Conversion Linker — config once per load.
       injectGoogleAdsTag();
       if (gtmId) injectGtm(gtmId);
       if (gaId) injectGa(gaId);
@@ -286,7 +288,9 @@ export function SiteAnalytics() {
   }, [gtmId, gaId, clarityId, metaId, publicTrackable, siteTrackable]); // eslint-disable-line react-hooks/exhaustive-deps -- inject + first pageview only
 
   useEffect(() => {
-    if (!publicTrackable || !injectedRef.current) return;
+    if (!publicTrackable) return;
+    ensureAdsClickIdsOnUrl();
+    if (!injectedRef.current) return;
     const { gtm, ga } = configRef.current;
     trackPageView(location, ga, !!gtm);
   }, [location, publicTrackable]);

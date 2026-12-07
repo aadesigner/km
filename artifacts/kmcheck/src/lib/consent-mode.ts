@@ -85,12 +85,16 @@ export function consentRejectNonEssential(): ConsentChoice {
   return { ...DENIED };
 }
 
+/** Once per page lifetime (reset when public analytics tags are torn down). */
+let consentDefaultApplied = false;
+
 /**
  * Must run before GTM / gtag.js load. Uses wait_for_update so the banner can
- * grant consent before tags send cookies.
+ * grant consent before tags send cookies. Idempotent — only one default per load.
  */
 export function applyConsentDefaults(): void {
   if (typeof window === "undefined") return;
+  if (consentDefaultApplied) return;
   ensureGtagStub();
   const stored = readStoredConsent();
   window.gtag!("consent", "default", {
@@ -103,6 +107,12 @@ export function applyConsentDefaults(): void {
   if (stored) {
     window.gtag!("consent", "update", stored);
   }
+  consentDefaultApplied = true;
+}
+
+/** Call when gtag is torn down (e.g. entering dashboard) so public re-entry re-defaults. */
+export function resetConsentDefaultsApplied(): void {
+  consentDefaultApplied = false;
 }
 
 export function updateGoogleConsent(choice: ConsentChoice): void {

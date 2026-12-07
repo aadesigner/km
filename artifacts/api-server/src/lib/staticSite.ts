@@ -321,7 +321,9 @@ export function mountStaticSite(app: Express): string | null {
       res.status(405).end();
       return;
     }
-    const q = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";
+    // Preserve the full query string (gclid, gbraid, wbraid, utm_*, etc.) on any redirect.
+    const rawUrl = typeof req.originalUrl === "string" ? req.originalUrl : req.url;
+    const q = rawUrl.includes("?") ? rawUrl.slice(rawUrl.indexOf("?")) : "";
     // Apex `/` is the indexed English homepage for crawlers (GSC "kmcheck.com").
     // Real visitors keep SPA RootLangRedirect (geo/cookie). Do NOT 301 Googlebot to /en.
     if (
@@ -334,6 +336,7 @@ export function mountStaticSite(app: Express): string | null {
       return;
     }
     // Sitemap + canonicals are slash-free (except apex `/`). 301 trailing-slash URLs.
+    // Never strip query params — Ads attribution (gclid) must survive.
     if (req.path.length > 1 && req.path.endsWith("/")) {
       const bare = req.path.replace(/\/+$/, "") || "/";
       // Don't strip slash from real file URLs (rare); only directory-style paths.

@@ -425,7 +425,10 @@ export function Navbar({ announcementOffset = 0 }: { announcementOffset?: number
   const handleLanguageChange = (lang: string) => {
     if (!isSupportedLang(lang)) return;
     const next: Language = lang;
-    const target = replaceLangInPath(window.location.pathname, language, next);
+    const path = replaceLangInPath(window.location.pathname, language, next);
+    const search = window.location.search;
+    const hash = window.location.hash;
+    const target = `${path}${search}${hash}`;
     void ensureDict(next)
       .catch(() => {
         // Still switch language — English fallback strings apply if locale bundle failed.

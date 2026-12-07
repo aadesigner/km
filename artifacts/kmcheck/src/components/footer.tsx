@@ -153,7 +153,10 @@ export function Footer() {
   const handleLanguageChange = (lang: string) => {
     if (!isSupportedLang(lang)) return;
     const next: Language = lang;
-    const target = replaceLangInPath(location, language, next);
+    const path = replaceLangInPath(location, language, next);
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    const hash = typeof window !== "undefined" ? window.location.hash : "";
+    const target = `${path}${search}${hash}`;
     void ensureDict(next).then(() => {
       setStoredLangPreference(next);
       setLanguage(next);

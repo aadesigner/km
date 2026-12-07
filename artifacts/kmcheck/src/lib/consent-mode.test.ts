@@ -4,6 +4,7 @@ import {
   applyConsentDefaults,
   consentAcceptAll,
   readStoredConsent,
+  resetConsentDefaultsApplied,
   updateGoogleConsent,
 } from "./consent-mode";
 
@@ -23,6 +24,7 @@ function memoryStorage() {
 
 describe("consent-mode", () => {
   beforeEach(() => {
+    resetConsentDefaultsApplied();
     const localStorage = memoryStorage();
     const dataLayer: unknown[] = [];
     const gtag = vi.fn();
@@ -37,6 +39,8 @@ describe("consent-mode", () => {
   it("defaults to denied when nothing stored", () => {
     const gtag = window.gtag as ReturnType<typeof vi.fn>;
     applyConsentDefaults();
+    applyConsentDefaults();
+    expect(gtag).toHaveBeenCalledTimes(1);
     expect(gtag).toHaveBeenCalledWith(
       "consent",
       "default",

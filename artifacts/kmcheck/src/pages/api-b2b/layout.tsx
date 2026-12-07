@@ -248,7 +248,10 @@ export function ApiB2bLayout({ children }: { children: ReactNode }) {
     setStoredLangPreference(next);
     void ensureDict(next);
     const rest = location.replace(new RegExp(`^/${lang}`), "") || "/api-b2b";
-    setLocation(`/${next}${rest.startsWith("/") ? rest : `/${rest}`}`);
+    const path = `/${next}${rest.startsWith("/") ? rest : `/${rest}`}`;
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    const hash = typeof window !== "undefined" ? window.location.hash : "";
+    setLocation(`${path}${search}${hash}`);
     setOpen(false);
   };
 
