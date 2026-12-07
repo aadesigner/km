@@ -29,6 +29,7 @@ import {
   trackMetaInitiateCheckout,
   trackMetaPurchase,
 } from "@/lib/meta-pixel";
+import { trackGoogleAdsPurchase } from "@/lib/google-ads";
 import {
   formatVehicleTitle,
   isTrustworthyVinDecode,
@@ -1008,13 +1009,19 @@ export default function Checkout({ params }: Props) {
       }
       const purchaseValue = Number(result.amount ?? metaCheckoutBidRef.current?.value ?? finalPrice);
       const purchaseCurrency = (result.currency ?? metaCheckoutBidRef.current?.currency ?? currency).toUpperCase();
-      if (Number.isFinite(purchaseValue) && purchaseCurrency) {
+      if (Number.isFinite(purchaseValue) && purchaseValue > 0 && purchaseCurrency) {
         trackMetaPurchase({
           orderId,
           value: purchaseValue,
           currency: purchaseCurrency,
           vin: result.vin ?? nvin,
           paymentMethod: "paypal",
+        });
+        // Google Ads purchase — only after PayPal capture confirmed by server.
+        trackGoogleAdsPurchase({
+          transactionId: orderId,
+          value: purchaseValue,
+          currency: purchaseCurrency,
         });
       }
       paypalFlowPhaseRef.current = "fulfilling";
@@ -1616,13 +1623,19 @@ export default function Checkout({ params }: Props) {
       const purchaseCurrency = String(
         outcome.data.currency ?? metaCheckoutBidRef.current?.currency ?? currency,
       ).toUpperCase();
-      if (Number.isFinite(purchaseValue) && purchaseCurrency) {
+      if (Number.isFinite(purchaseValue) && purchaseValue > 0 && purchaseCurrency) {
         trackMetaPurchase({
           orderId,
           value: purchaseValue,
           currency: purchaseCurrency,
           vin: outcome.data.vin ?? nvin,
           paymentMethod: "pok",
+        });
+        // Google Ads purchase — only after POK payment confirmed by server.
+        trackGoogleAdsPurchase({
+          transactionId: orderId,
+          value: purchaseValue,
+          currency: purchaseCurrency,
         });
       }
       clearPokCheckoutSession();

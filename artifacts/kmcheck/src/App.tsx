@@ -112,6 +112,13 @@ function LocaleReadyGate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Keep ?gclid= and other query/hash params on language / legacy redirects. */
+function redirectPreservingSearch(to: string) {
+  const search = typeof window !== "undefined" ? window.location.search : "";
+  const hash = typeof window !== "undefined" ? window.location.hash : "";
+  return <Redirect to={`${to}${search}${hash}`} />;
+}
+
 function withLang(
   Component: React.ComponentType<{ params: { lang: string; [key: string]: string } }>,
   errorScope?: string,
@@ -121,7 +128,7 @@ function withLang(
     const resetKey = location.split("?")[0] ?? location;
     const validLangs = SUPPORTED_LANGS as readonly string[];
     if (!validLangs.includes(props.params.lang)) {
-      return <Redirect to="/en" />;
+      return redirectPreservingSearch("/en");
     }
     const page = (
       <Suspense fallback={<PageLoader />}>
@@ -214,7 +221,7 @@ function withApiB2bLang(
     const resetKey = location.split("?")[0] ?? location;
     const validLangs = SUPPORTED_LANGS as readonly string[];
     if (!validLangs.includes(props.params.lang)) {
-      return <Redirect to="/en/api-b2b" />;
+      return redirectPreservingSearch("/en/api-b2b");
     }
     return (
       <I18nProvider initialLanguage={props.params.lang as Language}>
@@ -244,7 +251,7 @@ function ApiB2bRegionLang(props: { params: { lang: string; region: string } }) {
   const [location] = useLocation();
   const resetKey = location.split("?")[0] ?? location;
   const validLangs = SUPPORTED_LANGS as readonly string[];
-  if (!validLangs.includes(props.params.lang)) return <Redirect to="/en/api-b2b" />;
+  if (!validLangs.includes(props.params.lang)) return redirectPreservingSearch("/en/api-b2b");
   return (
     <I18nProvider initialLanguage={props.params.lang as Language}>
       <RouteSEO />
@@ -265,7 +272,7 @@ function CountryLang(props: { params: { lang: string; country: string } }) {
   const [location] = useLocation();
   const resetKey = location.split("?")[0] ?? location;
   const validLangs = SUPPORTED_LANGS as readonly string[];
-  if (!validLangs.includes(props.params.lang)) return <Redirect to="/en" />;
+  if (!validLangs.includes(props.params.lang)) return redirectPreservingSearch("/en");
   return (
     <I18nProvider initialLanguage={props.params.lang as Language}>
       <RouteSEO />
@@ -339,7 +346,7 @@ function VinResultLang(props: { params: { lang: string; id: string } }) {
   const [location] = useLocation();
   const resetKey = location.split("?")[0] ?? location;
   const validLangs = SUPPORTED_LANGS as readonly string[];
-  if (!validLangs.includes(props.params.lang)) return <Redirect to="/en" />;
+  if (!validLangs.includes(props.params.lang)) return redirectPreservingSearch("/en");
   const isVin = isVin17(props.params.id);
   return (
     <I18nProvider initialLanguage={props.params.lang as Language}>
@@ -468,7 +475,7 @@ function parseRouteLang(lang: string): Language {
 
 function createLegacyCountryRedirect(to: string) {
   function LegacyCountryRedirect() {
-    return <Redirect to={to} />;
+    return redirectPreservingSearch(to);
   }
   return LegacyCountryRedirect;
 }

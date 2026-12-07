@@ -23,7 +23,7 @@ export function isSiteTrackingPath(pathname: string): boolean {
   return !ADMIN_PATH_RE.test(normalizePathname(pathname));
 }
 
-/** Remove GTM/GA/Clarity tags injected by SiteAnalytics (e.g. when leaving the public shell). */
+/** Remove GTM/GA/Clarity/Ads tags injected by SiteAnalytics (e.g. when leaving the public shell). */
 export function removeInjectedPublicAnalytics(): void {
   try {
     document
@@ -32,6 +32,8 @@ export function removeInjectedPublicAnalytics(): void {
           "script[data-kmcheck-gtm-head]",
           "script[data-kmcheck-ga-loader]",
           "script[data-kmcheck-ga-config]",
+          "script[data-kmcheck-ads-loader]",
+          "script[data-kmcheck-ads-config]",
           "script[data-kmcheck-clarity]",
           'script[src*="googletagmanager.com"]',
           'script[src*="google-analytics.com"]',

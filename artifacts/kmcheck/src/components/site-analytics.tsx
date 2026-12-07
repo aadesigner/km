@@ -10,6 +10,8 @@ import {
   removeInjectedPublicAnalytics,
 } from "@/lib/analytics-scope";
 import { flushPendingCompleteRegistration } from "@/lib/complete-registration";
+import { applyConsentDefaults } from "@/lib/consent-mode";
+import { injectGoogleAdsTag } from "@/lib/google-ads";
 
 const GTM_HEAD_ATTR = "data-kmcheck-gtm-head";
 const GTM_BODY_ATTR = "data-kmcheck-gtm-body";
@@ -78,18 +80,27 @@ function injectGa(measurementId: string) {
   }
 
   if (!document.querySelector(`script[${GA_LOADER_ATTR}]`)) {
-    const loader = document.createElement("script");
-    loader.async = true;
-    loader.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
-    loader.setAttribute(GA_LOADER_ATTR, measurementId);
-    document.head.appendChild(loader);
+    const existingLoader = document.querySelector(
+      'script[src*="googletagmanager.com/gtag/js"]',
+    );
+    if (!existingLoader) {
+      const loader = document.createElement("script");
+      loader.async = true;
+      loader.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
+      loader.setAttribute(GA_LOADER_ATTR, measurementId);
+      document.head.appendChild(loader);
+    } else {
+      existingLoader.setAttribute(GA_LOADER_ATTR, measurementId);
+    }
   }
 
   if (!document.querySelector(`script[${GA_CONFIG_ATTR}]`)) {
     const config = document.createElement("script");
     config.setAttribute(GA_CONFIG_ATTR, measurementId);
-    config.innerHTML = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${measurementId}',{send_page_view:false});`;
+    config.innerHTML = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('config','${measurementId}',{send_page_view:false});`;
     document.head.appendChild(config);
+  } else if (typeof window.gtag === "function") {
+    window.gtag("config", measurementId, { send_page_view: false });
   }
 }
 
@@ -187,6 +198,7 @@ async function fetchAnalyticsSettings(): Promise<AnalyticsPublicSettings> {
 
 /**
  * Injects tracking tags based on admin Analytics settings.
+ * - Google Ads AW-…: always on public marketing routes (Conversion Linker / gclid)
  * - GTM / GA / Clarity: public marketing routes only (not admin / dashboard)
  * - Meta Pixel: public + client area when enabled with a Pixel ID (not admin)
  */
@@ -243,7 +255,11 @@ export function SiteAnalytics() {
       removeInjectedPublicAnalytics();
       injectedRef.current = false;
       configRef.current = { ...configRef.current, gtm: null, ga: null, clarity: null };
-    } else if (gtmId || gaId || clarityId) {
+    } else {
+      // Consent Mode before any Google tag (re-apply after dashboard teardown clears gtag).
+      applyConsentDefaults();
+      // Ads config on every public page/lang so gclid is stored before PayPal leave.
+      injectGoogleAdsTag();
       if (gtmId) injectGtm(gtmId);
       if (gaId) injectGa(gaId);
       if (clarityId) injectClarity(clarityId);
@@ -272,7 +288,6 @@ export function SiteAnalytics() {
   useEffect(() => {
     if (!publicTrackable || !injectedRef.current) return;
     const { gtm, ga } = configRef.current;
-    if (!gtm && !ga) return;
     trackPageView(location, ga, !!gtm);
   }, [location, publicTrackable]);
 
