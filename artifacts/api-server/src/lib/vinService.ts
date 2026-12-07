@@ -45,7 +45,7 @@ import {
   applyCarstatAccidentConsistencyForServe,
   applyCarstatNotStolenForServe,
 } from "./carstatStolenUntrigger.js";
-import { parseKmFromText, resolveLatestOdometerKm } from "@workspace/odometer-resolve";
+import { isKoreaVehicleCountry, parseKmFromText, resolveLatestOdometerKm } from "@workspace/odometer-resolve";
 import {
   normalizeKrwAmountText,
   parseKrwAmountFromText,
@@ -2848,6 +2848,14 @@ function extractLotCountryCode(lot: Record<string, unknown>): string | null {
 
 /** Prefer the country seen on the most lots (any provider / marketplace). */
 export function resolveVehicleCountry(lots: Array<Record<string, unknown>>): string | null {
+  // A real KR lot beats a flood of attached Copart/IAAI lots (same-VIN spam).
+  // Encar domain alone is not enough — some fixtures use encar_com with EU countries.
+  const hasKrLot = lots.some((lot) => {
+    const code = extractLotCountryCode(lot)?.toLowerCase() ?? "";
+    return code === "kr" || code.includes("korea");
+  });
+  if (hasKrLot) return "kr";
+
   const counts = new Map<string, number>();
   for (const lot of lots) {
     const code = extractLotCountryCode(lot);
@@ -4216,7 +4224,12 @@ export function resolveVinAccidents(input: {
     accidents = auctionAccidents;
   }
 
-  if (auctionAccidents.length > 0) {
+  // Never append every Copart/IAAI damage lot as an "accident" on Korean cars —
+  // that produced 100–500 fake accidents when local-report returned many NA lots.
+  const skipAuctionAccidentMerge =
+    usesKoreanClaimModel
+    || isKoreaVehicleCountry(country);
+  if (auctionAccidents.length > 0 && !skipAuctionAccidentMerge) {
     accidents = dedupeAccidents([...accidents, ...auctionAccidents]);
   }
 
@@ -4291,6 +4304,13 @@ export function normalizeCarstatResponse(body: Record<string, unknown>): Normali
     if (km != null && (odometerKm == null || km > odometerKm)) odometerKm = km;
   }
 
+  // Prefer listing/Encar photos when the vehicle resolves as KR (KR lot beats NA spam).
+  const countryHint = resolveVehicleCountry(lots);
+  const preferKrListingPhotos = isKoreaVehicleCountry(countryHint);
+  const hasNonNaListingPhotos = lots.some(
+    (l) => !isNorthAmericanAuctionLot(l) && collectPhotosFromLot(l, [], []).display.length > 0,
+  );
+
   // --- Process ALL lots for richer history data ---
   let allPhotos: string[] = [];
   let allPhotosHd: string[] = [];
@@ -4307,15 +4327,19 @@ export function normalizeCarstatResponse(body: Record<string, unknown>): Normali
   const seenMarketplaceDomains = new Set<string>();
 
   for (const l of lots) {
-    // Always merge photos from every lot — marketplace dedup is for history rows only.
-    const merged = collectPhotosFromLot(l, allPhotos, allPhotosHd);
-    allPhotos = merged.display;
-    allPhotosHd = merged.hd;
-    const spin = collectSpinPhotosFromLot(l, allSpinExterior, allSpinInterior);
-    allSpinExterior = spin.exterior;
-    allSpinInterior = spin.interior;
-    if (!photos360EmbedUrl) {
-      photos360EmbedUrl = extractLotPanoramaUrl(l);
+    const naLot = isNorthAmericanAuctionLot(l);
+    // KR cars with Encar/listing photos: do not merge Copart/IAAI stills (wrong car galleries).
+    const skipNaPhotos = preferKrListingPhotos && hasNonNaListingPhotos && naLot;
+    if (!skipNaPhotos) {
+      const merged = collectPhotosFromLot(l, allPhotos, allPhotosHd);
+      allPhotos = merged.display;
+      allPhotosHd = merged.hd;
+      const spin = collectSpinPhotosFromLot(l, allSpinExterior, allSpinInterior);
+      allSpinExterior = spin.exterior;
+      allSpinInterior = spin.interior;
+      if (!photos360EmbedUrl) {
+        photos360EmbedUrl = extractLotPanoramaUrl(l);
+      }
     }
 
     if (isMarketplaceListingLot(l)) {
@@ -4354,11 +4378,13 @@ export function normalizeCarstatResponse(body: Record<string, unknown>): Normali
     const locState = str(loc.state ?? loc.state_name ?? loc.region);
 
     const salvage = isSalvageTitle(lotTitle);
-    if (isNorthAmericanAuctionLot(l) && (primaryDamage || secondaryDamage || salvage)) {
+    // Only salvage/title brands become auction "accidents". Every damaged relist used to
+    // create its own accident row (100–500 counts). Damage still lives in auctionHistory.
+    if (naLot && salvage) {
       auctionAccidents.push({
         date: saleD,
-        severity: salvage ? "total_loss" : null,
-        description: salvage ? lotTitle : (damage ?? lotTitle),
+        severity: "total_loss",
+        description: lotTitle,
         country: locName,
         type: "auction",
         primaryDamage,

@@ -368,7 +368,7 @@ describe("normalizeCarstatResponse", () => {
     expect(normalized.accidentCount).toBe(1);
   });
 
-  it("does not treat clean-title auction listings as accidents when there is no damage", () => {
+  it("does not treat clean-title damage lots as accidents (damage stays on auctionHistory)", () => {
     const normalized = normalizeCarstatResponse({
       year: 2016,
       vin: "WBA7G6104GG509390",
@@ -404,11 +404,52 @@ describe("normalizeCarstatResponse", () => {
       ],
     });
 
-    expect(normalized.accidents).toHaveLength(1);
-    expect(normalized.accidents?.[0]?.primaryDamage).toBe("Front End");
-    expect(normalized.accidents?.[0]?.type).toBe("auction");
-    expect(normalized.accidentCount).toBe(1);
+    // Relist damage is not an accident event — only salvage brands become auction accidents.
+    expect(normalized.accidents ?? []).toHaveLength(0);
+    expect(normalized.accidentCount ?? 0).toBe(0);
+    expect(normalized.auctionHistory?.some((a) => a.primaryDamage === "Front End")).toBe(true);
     expect(normalized.auctionHistory?.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("does not merge NA auction damage lots into Korean insurance accident counts", () => {
+    const lots = [
+      {
+        domain: { name: "encar_com" },
+        odometer: { km: 40_000 },
+        location: { country: { iso: "kr", name: "kr" } },
+        images: { normal: ["https://ci.encar.com/carpicture/ok.jpg"] },
+        details: {
+          insurance_v2: {
+            accidents: [
+              { date: "2022-04-01", type: "2", insuranceBenefit: 1_000_000, partCost: 500_000 },
+            ],
+          },
+        },
+      },
+      ...Array.from({ length: 80 }, (_, i) => ({
+        sale_date: `2018-01-${String((i % 28) + 1).padStart(2, "0")}`,
+        title: { name: "Clean Title" },
+        damage: { main: { name: "Front End" }, second: null },
+        domain: { name: "copart_com" },
+        location: { country: { iso: "us", name: "United States" } },
+        odometer: { mi: 10_000 + i },
+        images: { downloaded: [`https://cs.copart.com/v1/AUTH/x/${i}.jpg`] },
+        status: { name: "sold" },
+      })),
+    ];
+    const normalized = normalizeCarstatResponse({
+      year: 2018,
+      vin: "WBAGW4107LCD28117",
+      manufacturer: { name: "BMW" },
+      model: { name: "8er" },
+      lots,
+    });
+
+    expect(normalized.accidentCount).toBe(1);
+    expect(normalized.accidents).toHaveLength(1);
+    expect(normalized.accidents?.[0]?.type).toBe("insurance");
+    expect(normalized.photos?.every((p) => /encar\.com/i.test(p))).toBe(true);
+    expect(normalized.photos?.some((p) => /copart/i.test(p))).toBe(false);
   });
 
   it("keeps salvage-title auction lots in the accident list with the title text", () => {
@@ -1667,13 +1708,15 @@ describe("isPartialCarstatPhotoCache / isStaleCachedReport", () => {
     expect(isStaleCachedReport(row)).toBe(false);
   });
 
-  it("does not flag full Copart galleries already stored on the row", () => {
+  it("does not treat full Copart CDN galleries as partial Carstat webp cache", () => {
     const row = {
       country: "us",
       photos: Array.from({ length: 12 }, (_, i) => `https://cs.copart.com/v1/photo-${i}.jpg`),
     };
     expect(isPartialCarstatPhotoCache(row)).toBe(false);
-    expect(isStaleCachedReport(row)).toBe(false);
+    // Missing auction 360 still marks the cache stale for refresh — unrelated to webp mirrors.
+    expect(isMissingAuction360Media(row)).toBe(true);
+    expect(isStaleCachedReport(row)).toBe(true);
   });
 });
 
