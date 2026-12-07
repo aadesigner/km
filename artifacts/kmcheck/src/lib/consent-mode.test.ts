@@ -2,10 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CONSENT_STORAGE_KEY,
   applyConsentDefaults,
-  consentAcceptAll,
-  readStoredConsent,
   resetConsentDefaultsApplied,
-  updateGoogleConsent,
 } from "./consent-mode";
 
 function memoryStorage() {
@@ -36,7 +33,7 @@ describe("consent-mode", () => {
     vi.unstubAllGlobals();
   });
 
-  it("defaults to denied when nothing stored", () => {
+  it("defaults to granted and only applies once", () => {
     const gtag = window.gtag as ReturnType<typeof vi.fn>;
     applyConsentDefaults();
     applyConsentDefaults();
@@ -45,22 +42,28 @@ describe("consent-mode", () => {
       "consent",
       "default",
       expect.objectContaining({
+        ad_storage: "granted",
+        ad_user_data: "granted",
+        ad_personalization: "granted",
+        analytics_storage: "granted",
+        wait_for_update: 0,
+      }),
+    );
+    expect(localStorage.getItem(CONSENT_STORAGE_KEY)).toContain("granted");
+  });
+
+  it("overwrites a prior reject so Ads stays allowed", () => {
+    localStorage.setItem(
+      CONSENT_STORAGE_KEY,
+      JSON.stringify({
         ad_storage: "denied",
         ad_user_data: "denied",
         ad_personalization: "denied",
         analytics_storage: "denied",
-        wait_for_update: 500,
       }),
     );
-  });
-
-  it("persists and updates granted consent", () => {
-    const gtag = window.gtag as ReturnType<typeof vi.fn>;
-    const dataLayer = window.dataLayer as unknown[];
-    updateGoogleConsent(consentAcceptAll());
-    expect(readStoredConsent()).toEqual(consentAcceptAll());
-    expect(gtag).toHaveBeenCalledWith("consent", "update", consentAcceptAll());
-    expect(dataLayer.some((e) => (e as { event?: string }).event === "consent_update")).toBe(true);
-    expect(localStorage.getItem(CONSENT_STORAGE_KEY)).toBeTruthy();
+    applyConsentDefaults();
+    const stored = JSON.parse(String(localStorage.getItem(CONSENT_STORAGE_KEY)));
+    expect(stored.ad_storage).toBe("granted");
   });
 });

@@ -324,6 +324,14 @@ export function mountStaticSite(app: Express): string | null {
     // Preserve the full query string (gclid, gbraid, wbraid, utm_*, etc.) on any redirect.
     const rawUrl = typeof req.originalUrl === "string" ? req.originalUrl : req.url;
     const q = rawUrl.includes("?") ? rawUrl.slice(rawUrl.indexOf("?")) : "";
+    // Diagnostics: if browser lost gclid but this is "1", Cloudflare stripped before origin.
+    // If this is "0" while the typed URL had gclid, the edge removed it before Railway.
+    try {
+      const hasGclid = /(?:^|[?&])gclid=/.test(rawUrl);
+      res.setHeader("X-Kmcheck-Has-Gclid", hasGclid ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
     // Apex `/` is the indexed English homepage for crawlers (GSC "kmcheck.com").
     // Real visitors keep SPA RootLangRedirect (geo/cookie). Do NOT 301 Googlebot to /en.
     if (

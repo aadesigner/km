@@ -1,7 +1,8 @@
 /**
- * Persist Google Ads click IDs across SPA navigations / accidental query strips.
- * Critical when Consent Mode keeps ad_storage denied (Reject) — gclid must stay
- * available until PayPal leave so Google can still attribute the session.
+ * Lightweight Google Ads click-id helpers.
+ * - Capture: only when the URL actually has gclid/gbraid/… (ad landing).
+ * - Restore: only on checkout paths (needed before PayPal leave).
+ * No global history patches, no sync boot script, no work on admin/dashboard.
  */
 
 export const ADS_CLICK_ID_KEYS = [
@@ -14,7 +15,22 @@ export const ADS_CLICK_ID_KEYS = [
 
 export const ADS_CLICK_IDS_STORAGE_KEY = "kmcheck_ads_click_ids_v1";
 
+/** Cheap scan — avoid URL parsing when the query has no Ads click ids. */
+const ADS_CLICK_IN_SEARCH_RE = /[?&](gclid|gbraid|wbraid|gad_source|gad_campaignid)=/i;
+
+/** Checkout only — where conversion attribution must still see click ids. */
+const CHECKOUT_PATH_RE = /^\/[a-z]{2}\/(checkout|credits\/checkout)(?:\/|$)/;
+
 type ClickIdMap = Partial<Record<(typeof ADS_CLICK_ID_KEYS)[number], string>>;
+
+function normalizePathname(pathname: string): string {
+  const raw = (pathname.split("?")[0] ?? pathname).split("#")[0] ?? pathname;
+  return raw.replace(/\/$/, "") || "/";
+}
+
+export function isCheckoutAdsClickPath(pathname: string): boolean {
+  return CHECKOUT_PATH_RE.test(normalizePathname(pathname));
+}
 
 function readStore(): ClickIdMap {
   try {
@@ -41,20 +57,23 @@ function writeStore(map: ClickIdMap): void {
   }
 }
 
-/** Snapshot click IDs from the current URL into sessionStorage. */
+/** Snapshot click IDs from a URL that already contains them. */
 export function captureAdsClickIdsFromUrl(
   href: string = typeof window !== "undefined" ? window.location.href : "",
 ): ClickIdMap {
-  if (!href) return readStore();
+  if (!href || !ADS_CLICK_IN_SEARCH_RE.test(href)) return readStore();
   try {
     const sp = new URL(href).searchParams;
-    const prev = readStore();
-    const next: ClickIdMap = { ...prev };
+    const next: ClickIdMap = { ...readStore() };
+    let changed = false;
     for (const key of ADS_CLICK_ID_KEYS) {
       const v = sp.get(key)?.trim();
-      if (v) next[key] = v.slice(0, 200);
+      if (v && next[key] !== v.slice(0, 200)) {
+        next[key] = v.slice(0, 200);
+        changed = true;
+      }
     }
-    writeStore(next);
+    if (changed) writeStore(next);
     return next;
   } catch {
     return readStore();
@@ -62,9 +81,8 @@ export function captureAdsClickIdsFromUrl(
 }
 
 /**
- * If a redirect/SPA step dropped gclid (etc.) but we still have them in session,
- * put them back on the URL without removing other params.
- * Never touches payment/auth params (token, PayerID, etc.).
+ * Put stored click ids back on the URL (checkout only).
+ * Never touches payment params (token, PayerID).
  */
 export function restoreAdsClickIdsToUrl(): boolean {
   if (typeof window === "undefined") return false;
@@ -76,14 +94,11 @@ export function restoreAdsClickIdsToUrl(): boolean {
     let changed = false;
     for (const key of ADS_CLICK_ID_KEYS) {
       const v = stored[key];
-      if (!v) continue;
-      if (!url.searchParams.has(key)) {
-        url.searchParams.set(key, v);
-        changed = true;
-      }
+      if (!v || url.searchParams.has(key)) continue;
+      url.searchParams.set(key, v);
+      changed = true;
     }
     if (!changed) return false;
-    // replaceState only — do not use assign/reload (would interrupt PayPal/POK return).
     window.history.replaceState(
       window.history.state,
       "",
@@ -95,8 +110,15 @@ export function restoreAdsClickIdsToUrl(): boolean {
   }
 }
 
-/** Capture then restore — call on public marketing routes. */
-export function ensureAdsClickIdsOnUrl(): void {
-  captureAdsClickIdsFromUrl();
+/** Public marketing: save click ids only when present in the URL (no-op otherwise). */
+export function maybeCaptureAdsClickIdsFromLocation(): void {
+  if (typeof window === "undefined") return;
+  if (!ADS_CLICK_IN_SEARCH_RE.test(window.location.search)) return;
+  captureAdsClickIdsFromUrl(window.location.href);
+}
+
+/** Checkout only: restore stored click ids before pay leave. */
+export function maybeRestoreAdsClickIdsOnCheckout(pathname: string): void {
+  if (!isCheckoutAdsClickPath(pathname)) return;
   restoreAdsClickIdsToUrl();
 }

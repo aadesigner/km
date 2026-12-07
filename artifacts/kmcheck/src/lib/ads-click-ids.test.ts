@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ADS_CLICK_IDS_STORAGE_KEY,
   captureAdsClickIdsFromUrl,
+  isCheckoutAdsClickPath,
+  maybeCaptureAdsClickIdsFromLocation,
+  maybeRestoreAdsClickIdsOnCheckout,
   restoreAdsClickIdsToUrl,
 } from "./ads-click-ids";
 
@@ -24,7 +27,7 @@ describe("ads-click-ids", () => {
     const sessionStorage = memoryStorage();
     vi.stubGlobal("sessionStorage", sessionStorage);
     vi.stubGlobal("window", {
-      location: { href: "https://kmcheck.com/en?utm_source=google" },
+      location: { href: "https://kmcheck.com/en?utm_source=google", search: "?utm_source=google" },
       history: { state: null, replaceState: vi.fn() },
       sessionStorage,
     });
@@ -41,24 +44,49 @@ describe("ads-click-ids", () => {
     expect(sessionStorage.getItem(ADS_CLICK_IDS_STORAGE_KEY)).toContain("test456");
   });
 
-  it("restores gclid when a later URL dropped it but kept utm", () => {
+  it("no-ops capture when URL has no ads click ids", () => {
+    maybeCaptureAdsClickIdsFromLocation();
+    expect(sessionStorage.getItem(ADS_CLICK_IDS_STORAGE_KEY)).toBeNull();
+  });
+
+  it("restores gclid on checkout only", () => {
     captureAdsClickIdsFromUrl(
       "https://kmcheck.com/en/cars/korea?gclid=test456&utm_source=google",
     );
     const replaceState = vi.fn();
     vi.stubGlobal("window", {
       location: {
-        href: "https://kmcheck.com/en/cars/korea?utm_source=google",
+        href: "https://kmcheck.com/en/checkout?vin=ABC",
+        search: "?vin=ABC",
       },
       history: { state: null, replaceState },
       sessionStorage,
     });
-    expect(restoreAdsClickIdsToUrl()).toBe(true);
+
+    expect(isCheckoutAdsClickPath("/en/checkout")).toBe(true);
+    expect(isCheckoutAdsClickPath("/en/pricing")).toBe(false);
+
+    maybeRestoreAdsClickIdsOnCheckout("/en/pricing");
+    expect(replaceState).not.toHaveBeenCalled();
+
+    maybeRestoreAdsClickIdsOnCheckout("/en/checkout");
     expect(replaceState).toHaveBeenCalledWith(
       null,
       "",
       expect.stringContaining("gclid=test456"),
     );
-    expect(replaceState.mock.calls[0][2]).toContain("utm_source=google");
+  });
+
+  it("restoreAdsClickIdsToUrl keeps other params", () => {
+    captureAdsClickIdsFromUrl("https://kmcheck.com/en/?gclid=test456");
+    const replaceState = vi.fn();
+    vi.stubGlobal("window", {
+      location: { href: "https://kmcheck.com/en/checkout?vin=X", search: "?vin=X" },
+      history: { state: null, replaceState },
+      sessionStorage,
+    });
+    expect(restoreAdsClickIdsToUrl()).toBe(true);
+    expect(replaceState.mock.calls[0][2]).toContain("vin=X");
+    expect(replaceState.mock.calls[0][2]).toContain("gclid=test456");
   });
 });

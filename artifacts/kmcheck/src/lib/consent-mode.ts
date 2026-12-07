@@ -1,6 +1,6 @@
 /**
- * Google Consent Mode v2 — defaults denied until the visitor chooses.
- * Applied before GTM / gtag / Ads tags so EU traffic respects the banner.
+ * Google Consent Mode v2 — ads/analytics granted by default (no consent banner).
+ * Still emits consent defaults before gtag so tags see an explicit grant.
  */
 
 export type ConsentStorageState = "granted" | "denied";
@@ -13,13 +13,6 @@ export type ConsentChoice = {
 };
 
 export const CONSENT_STORAGE_KEY = "kmcheck_consent_v2";
-
-const DENIED: ConsentChoice = {
-  ad_storage: "denied",
-  ad_user_data: "denied",
-  ad_personalization: "denied",
-  analytics_storage: "denied",
-};
 
 const GRANTED: ConsentChoice = {
   ad_storage: "granted",
@@ -45,67 +38,26 @@ function ensureGtagStub(): void {
   }
 }
 
-function isConsentChoice(value: unknown): value is ConsentChoice {
-  if (!value || typeof value !== "object") return false;
-  const v = value as Record<string, unknown>;
-  const keys: (keyof ConsentChoice)[] = [
-    "ad_storage",
-    "ad_user_data",
-    "ad_personalization",
-    "analytics_storage",
-  ];
-  return keys.every((k) => v[k] === "granted" || v[k] === "denied");
-}
-
-export function readStoredConsent(): ConsentChoice | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(CONSENT_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as unknown;
-    return isConsentChoice(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-export function writeStoredConsent(choice: ConsentChoice): void {
-  try {
-    localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(choice));
-  } catch {
-    /* private mode / quota */
-  }
-}
-
-export function consentAcceptAll(): ConsentChoice {
-  return { ...GRANTED };
-}
-
-export function consentRejectNonEssential(): ConsentChoice {
-  return { ...DENIED };
-}
-
 /** Once per page lifetime (reset when public analytics tags are torn down). */
 let consentDefaultApplied = false;
 
 /**
- * Must run before GTM / gtag.js load. Uses wait_for_update so the banner can
- * grant consent before tags send cookies. Idempotent — only one default per load.
+ * Must run before GTM / gtag.js load. Grants ads + analytics storage.
+ * Idempotent — only one default per load.
  */
 export function applyConsentDefaults(): void {
   if (typeof window === "undefined") return;
   if (consentDefaultApplied) return;
   ensureGtagStub();
-  const stored = readStoredConsent();
   window.gtag!("consent", "default", {
-    ad_storage: stored?.ad_storage ?? "denied",
-    ad_user_data: stored?.ad_user_data ?? "denied",
-    ad_personalization: stored?.ad_personalization ?? "denied",
-    analytics_storage: stored?.analytics_storage ?? "denied",
-    wait_for_update: stored ? 0 : 500,
+    ...GRANTED,
+    wait_for_update: 0,
   });
-  if (stored) {
-    window.gtag!("consent", "update", stored);
+  // Overwrite any prior reject stored by the old banner so Ads stays allowed.
+  try {
+    localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(GRANTED));
+  } catch {
+    /* private mode / quota */
   }
   consentDefaultApplied = true;
 }
@@ -113,16 +65,4 @@ export function applyConsentDefaults(): void {
 /** Call when gtag is torn down (e.g. entering dashboard) so public re-entry re-defaults. */
 export function resetConsentDefaultsApplied(): void {
   consentDefaultApplied = false;
-}
-
-export function updateGoogleConsent(choice: ConsentChoice): void {
-  if (typeof window === "undefined") return;
-  ensureGtagStub();
-  writeStoredConsent(choice);
-  window.gtag!("consent", "update", choice);
-  window.dataLayer = window.dataLayer || [];
-  window.dataLayer.push({
-    event: "consent_update",
-    ...choice,
-  });
 }

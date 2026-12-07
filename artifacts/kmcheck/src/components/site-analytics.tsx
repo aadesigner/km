@@ -12,7 +12,10 @@ import {
 import { flushPendingCompleteRegistration } from "@/lib/complete-registration";
 import { applyConsentDefaults } from "@/lib/consent-mode";
 import { injectGoogleAdsTag } from "@/lib/google-ads";
-import { ensureAdsClickIdsOnUrl } from "@/lib/ads-click-ids";
+import {
+  maybeCaptureAdsClickIdsFromLocation,
+  maybeRestoreAdsClickIdsOnCheckout,
+} from "@/lib/ads-click-ids";
 
 const GTM_HEAD_ATTR = "data-kmcheck-gtm-head";
 const GTM_BODY_ATTR = "data-kmcheck-gtm-body";
@@ -256,8 +259,9 @@ export function SiteAnalytics() {
       injectedRef.current = false;
       configRef.current = { ...configRef.current, gtm: null, ga: null, clarity: null };
     } else {
-      // Keep gclid/gbraid/wbraid on the URL even if a redirect/SPA step dropped them.
-      ensureAdsClickIdsOnUrl();
+      // Capture Ads click ids only when present (ad landing). Restore only on checkout.
+      maybeCaptureAdsClickIdsFromLocation();
+      maybeRestoreAdsClickIdsOnCheckout(location);
       // Consent Mode once before any Google tag (idempotent).
       applyConsentDefaults();
       // Ads Conversion Linker — config once per load.
@@ -289,7 +293,8 @@ export function SiteAnalytics() {
 
   useEffect(() => {
     if (!publicTrackable) return;
-    ensureAdsClickIdsOnUrl();
+    maybeCaptureAdsClickIdsFromLocation();
+    maybeRestoreAdsClickIdsOnCheckout(location);
     if (!injectedRef.current) return;
     const { gtm, ga } = configRef.current;
     trackPageView(location, ga, !!gtm);

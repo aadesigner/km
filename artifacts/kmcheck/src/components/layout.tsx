@@ -18,7 +18,6 @@ import { BannedSessionRedirect } from "@/components/banned-session-redirect";
 import { cn } from "@/lib/utils";
 import { setStoredLangPreference } from "@/lib/lang-preference";
 import { AnnouncementBar } from "@/components/announcement-bar";
-import { CookieConsentBanner } from "@/components/cookie-consent-banner";
 import { ClientMobileNav, useShowClientMobileNav, CLIENT_MOBILE_NAV_PADDING } from "@/components/client-mobile-nav";
 import { CountryNavMenuGroups } from "@/components/nav-country-menu";
 import { NavbarMobileMenu } from "@/components/navbar-mobile-menu";
@@ -839,7 +838,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Footer />
       </div>
       <ClientMobileNav />
-      <CookieConsentBanner />
     </div>
   );
 }
