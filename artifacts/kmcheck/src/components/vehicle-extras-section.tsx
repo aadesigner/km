@@ -17,7 +17,11 @@ import { HistoryShowAllButton } from "@/components/history-show-all-button";
 import { sliceForHistoryPreview } from "@/lib/history-section-limit";
 import { cleanDisplayText } from "@/lib/report-display";
 import { dedupeVehicleExtras } from "@/lib/history-dedupe";
-import { localizeProviderDate, translateKoreanProviderText } from "@/lib/korean-provider-text";
+import {
+  localizeProviderDate,
+  translateKoreanProviderText,
+  translateProviderYesNo,
+} from "@/lib/korean-provider-text";
 import { sanitizeVehicleExtraLabel } from "@/lib/sanitize-history-dump";
 import {
   partitionVehicleExtras,
@@ -112,11 +116,15 @@ function sanitizeCategoryRows(
     const translatedLabel = translateKoreanProviderText(t, rawLabel);
     const label =
       translatedLabel && translatedLabel !== rawLabel ? translatedLabel : rawLabel;
-    const translatedValue = translateKoreanProviderText(t, rawValue);
+    // Yes/No usage flags (Rent / Business / Government) — always localize explicitly.
+    const yesNoValue = translateProviderYesNo(t, rawValue);
+    const translatedValue = yesNoValue ?? translateKoreanProviderText(t, rawValue);
     let value =
       translatedValue && translatedValue !== rawValue ? translatedValue : rawValue;
+    if (yesNoValue) value = yesNoValue;
     const localizedDate = localizeProviderDate(rawValue, language, vehicleYear, vehicleCountry);
-    if (localizedDate) value = localizedDate;
+    // Never let date heuristics overwrite a yes/no flag.
+    if (localizedDate && !yesNoValue) value = localizedDate;
     cleaned.push({
       key: row.key,
       label,

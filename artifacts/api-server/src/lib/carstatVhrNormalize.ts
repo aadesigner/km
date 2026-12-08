@@ -2432,8 +2432,16 @@ export function normalizeCarstatVhrJsonPayloads(
           if (koreaSection === "usage_history") {
             koreanInsuranceStrong = true;
             for (const [k, v] of Object.entries(data)) {
-              const yes = v === true || v === "1" || v === 1 || v === "Y" || v === "yes";
-              const no = v === false || v === "0" || v === 0 || v === "N" || v === "no";
+              const yes =
+                v === true
+                || v === "1"
+                || v === 1
+                || (typeof v === "string" && /^(y|yes|true)$/i.test(v.trim()));
+              const no =
+                v === false
+                || v === "0"
+                || v === 0
+                || (typeof v === "string" && /^(n|no|false)$/i.test(v.trim()));
               pushExtra(
                 vehicleExtras,
                 `kr_usage_${k}`,

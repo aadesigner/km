@@ -7,12 +7,18 @@ import {
   translateProviderDate,
   translateProviderDateInText,
   translateProviderMultiline,
+  translateProviderYesNo,
   translateRegistryFieldValue,
   localizeProviderDate,
   formatDayMonthYearNumeric,
   formatNumericDateAsDayMonthYear,
   translateInsuranceClaimDescription,
 } from "./korean-provider-text";
+import sqDict from "@/i18n/sq.json";
+import deDict from "@/i18n/de.json";
+import frDict from "@/i18n/fr.json";
+import plDict from "@/i18n/pl.json";
+import roDict from "@/i18n/ro.json";
 
 const ENGLISH_MONTH =
   /\b(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\b/i;
@@ -308,6 +314,25 @@ describe("translateKoreanProviderPhrase", () => {
     expect(translateKoreanProviderText(trSq, "No")).toBe("Jo");
     expect(translateKoreanProviderText(trSq, "Uninsured period")).toBe("Periudhë pa sigurim");
     expect(translateKoreanProviderText(trSq, "History coverage")).toBe("Mbulimi i historikut");
+  });
+
+  it("localizes Rent/Business/Government Yes/No from real locale files", () => {
+    const cases: Array<{ dict: Record<string, string>; yes: string; no: string }> = [
+      { dict: sqDict as Record<string, string>, yes: "Po", no: "Jo" },
+      { dict: deDict as Record<string, string>, yes: "Ja", no: "Nein" },
+      { dict: frDict as Record<string, string>, yes: "Oui", no: "Non" },
+      { dict: plDict as Record<string, string>, yes: "Tak", no: "Nie" },
+      { dict: roDict as Record<string, string>, yes: "Da", no: "Nu" },
+    ];
+    for (const { dict, yes, no } of cases) {
+      const tLang = (key: string) => dict[key] ?? key;
+      expect(translateProviderYesNo(tLang, "Yes")).toBe(yes);
+      expect(translateProviderYesNo(tLang, "No")).toBe(no);
+      expect(translateProviderYesNo(tLang, "true")).toBe(yes);
+      expect(translateProviderYesNo(tLang, "FALSE")).toBe(no);
+      expect(translateKoreanProviderText(tLang, "Yes")).toBe(yes);
+      expect(translateKoreanProviderText(tLang, "No")).toBe(no);
+    }
   });
 
   it("translates odometer, body panels and repair actions", () => {

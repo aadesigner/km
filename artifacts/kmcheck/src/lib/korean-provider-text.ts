@@ -1295,11 +1295,30 @@ function expandProviderLabel(text: string): string {
   return out.replace(/passanger/gi, "passenger");
 }
 
+/**
+ * Standalone Yes/No/True/False flags (usage history: Rent / Business / Government).
+ * Always resolve via provider_yes / provider_no — do not rely on the
+ * "translation differs from source" heuristic (EN/ES "No" equals source).
+ */
+export function translateProviderYesNo(
+  t: (key: string) => string,
+  text: string | null | undefined,
+): string | null {
+  if (text == null) return null;
+  const n = text.trim().toLowerCase();
+  if (!n) return null;
+  if (/^(yes|true|y|1)$/.test(n)) return tr(t, "provider_yes");
+  if (/^(no|false|n|0)$/.test(n)) return tr(t, "provider_no");
+  return null;
+}
+
 export function translateKoreanProviderPhrase(
   t: (key: string) => string,
   text: string | null | undefined,
 ): string | null {
   if (!text) return null;
+  const yesNo = translateProviderYesNo(t, text);
+  if (yesNo) return yesNo;
   const trimmed = text.trim();
   const candidates = [trimmed, expandProviderLabel(trimmed)];
   for (const candidate of candidates) {
@@ -1317,6 +1336,9 @@ export function translateKoreanProviderText(
   text: string | null | undefined,
 ): string | null {
   if (!text) return null;
+  // Whole-string yes/no first — usage flags must never stay English in other locales.
+  const yesNo = translateProviderYesNo(t, text);
+  if (yesNo) return yesNo;
   const exact = translateKoreanProviderPhrase(t, text);
   if (exact && normalizePhrase(exact) !== normalizePhrase(text)) return exact;
 
