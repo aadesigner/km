@@ -97,6 +97,8 @@ export type ProviderFulfillmentInput = {
   freeCouponCode: string | null;
   resolvedPayment: ProviderFulfillmentPayment;
   provider: { id: number; name: string; baseUrl: string; apiKey: string };
+  /** Admin gift grants — do not email the customer. */
+  skipReadyEmail?: boolean;
   /** Recipient for the report-ready email — must include name and email. */
   user: { name: string | null; email: string } | undefined;
 };
@@ -212,7 +214,9 @@ async function completeLookupFromCatalog(
   if (input.freeCouponPaymentId && input.freeCouponCode) {
     void countFreeCoupon(input.freeCouponPaymentId, input.freeCouponCode);
   }
-  void fireVinReadyEmailForUser(lookupId, input.normalizedVin, stampedData, input.user, input.resolvedPayment);
+  if (!input.skipReadyEmail) {
+    void fireVinReadyEmailForUser(lookupId, input.normalizedVin, stampedData, input.user, input.resolvedPayment);
+  }
   logger.info({
     msg: "vin_lookup_hit",
     source: "catalog_async",
@@ -271,7 +275,9 @@ async function runProviderFulfillmentJob(lookupId: number, input: ProviderFulfil
         if (freeCouponPaymentId && freeCouponCode) {
           void countFreeCoupon(freeCouponPaymentId, freeCouponCode);
         }
-        void fireVinReadyEmailForUser(lookupId, normalizedVin, stampedData, user, resolvedPayment);
+        if (!input.skipReadyEmail) {
+          void fireVinReadyEmailForUser(lookupId, normalizedVin, stampedData, user, resolvedPayment);
+        }
         logger.info({ msg: "vin_lookup_hit", source: "cache_async", vin: normalizedVin, userId, lookupId });
         return;
       }
@@ -340,7 +346,9 @@ async function runProviderFulfillmentJob(lookupId: number, input: ProviderFulfil
         if (freeCouponPaymentId && freeCouponCode) {
           void countFreeCoupon(freeCouponPaymentId, freeCouponCode);
         }
-        void fireVinReadyEmailForUser(lookupId, normalizedVin, stampedData, user, resolvedPayment);
+        if (!input.skipReadyEmail) {
+          void fireVinReadyEmailForUser(lookupId, normalizedVin, stampedData, user, resolvedPayment);
+        }
         logger.info({ msg: "vin_lookup_hit", source: "provider_async", vin: normalizedVin, userId, lookupId });
     });
   } catch (err) {
@@ -354,7 +362,10 @@ async function runProviderFulfillmentJob(lookupId: number, input: ProviderFulfil
       if (errCode === "VIN_NO_DATA" || /no vehicle history data found|vin not found/i.test(err.message)) {
         errorCode = "VIN_NO_DATA";
       } else if (
-        errCode === "PROVIDER_CREDITS"
+        errCode === "VIN_CHECK_UNAVAILABLE"
+        || isTransientProviderError(err)
+        || /temporarily unavailable|please try again/i.test(err.message)
+        || errCode === "PROVIDER_CREDITS"
         || errCode === "PROVIDER_RATE_LIMIT"
         || /provider subscription|empty lots|balance is insufficient|not available|access denied|credits exhausted|rate limited/i.test(err.message)
       ) {
@@ -362,7 +373,12 @@ async function runProviderFulfillmentJob(lookupId: number, input: ProviderFulfil
       }
     }
 
-    if (errorCode === "VIN_NO_DATA" && await isVinEligibleForManualPending(normalizedVin)) {
+    // Force-68 / VHR last resort may time out or return empty. Prefer pending_manual
+    // over a dead "error" page for paid customers (same as pre-force Korean BMW path).
+    const pendingEligible =
+      (errorCode === "VIN_NO_DATA" || errorCode === "VIN_CHECK_UNAVAILABLE")
+      && await isVinEligibleForManualPending(normalizedVin);
+    if (pendingEligible) {
       try {
         await db.delete(vinLookupsTable).where(eq(vinLookupsTable.id, lookupId));
         const lookup = await fulfillManualPendingVinLookup({
@@ -375,7 +391,14 @@ async function runProviderFulfillmentJob(lookupId: number, input: ProviderFulfil
           void countFreeCoupon(freeCouponPaymentId, freeCouponCode);
         }
         // Manual pending fallback: no customer email until admin publishes.
-        logger.info({ msg: "vin_lookup_hit", source: "manual_pending_async_fallback", vin: normalizedVin, userId, lookupId: lookup.id });
+        logger.info({
+          msg: "vin_lookup_hit",
+          source: "manual_pending_async_fallback",
+          vin: normalizedVin,
+          userId,
+          lookupId: lookup.id,
+          priorError: errorCode,
+        });
         return;
       } catch (manualErr) {
         logger.error({ manualErr, vin: normalizedVin, lookupId }, "Async manual pending fallback failed");

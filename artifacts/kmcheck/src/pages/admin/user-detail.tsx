@@ -521,15 +521,15 @@ export default function AdminUserDetail({ params }: { params: { userId: string }
         credentials: "include",
         body: JSON.stringify({ vin }),
       });
-      let data: { error?: string; fromCache?: boolean; lookupId?: number } = {};
+      let data: { error?: string; fromCache?: boolean; lookupId?: number; fulfilling?: boolean } = {};
       try {
-        data = await resp.json() as { error?: string; fromCache?: boolean; lookupId?: number };
+        data = await resp.json() as { error?: string; fromCache?: boolean; lookupId?: number; fulfilling?: boolean };
       } catch {
         setGrantMsg({
           ok: false,
           text: resp.ok
             ? "Invalid response from server"
-            : `Grant failed (HTTP ${resp.status}). Often a provider timeout — if the VIN is already in catalog, redeploy the local-first fix.`,
+            : `Grant failed (HTTP ${resp.status}).`,
         });
         return;
       }
@@ -539,8 +539,15 @@ export default function AdminUserDetail({ params }: { params: { userId: string }
       }
       if (!resp.ok) { setGrantMsg({ ok: false, text: data.error ?? `Failed to grant (HTTP ${resp.status})` }); return; }
       setGrantVin("");
-      const source = data.fromCache ? "from local database" : "fetched from provider";
-      setGrantMsg({ ok: true, text: `Report added to account (${source})` });
+      if (resp.status === 202 || data.fulfilling) {
+        setGrantMsg({
+          ok: true,
+          text: "Queued — fetching from provider (incl. Korean insurance if needed). Refresh history in a moment.",
+        });
+      } else {
+        const source = data.fromCache ? "from local database" : "fetched from provider";
+        setGrantMsg({ ok: true, text: `Report added to account (${source})` });
+      }
       loadHistory(1);
       setLookupsPage(1);
       invalidateUsers();
@@ -551,7 +558,7 @@ export default function AdminUserDetail({ params }: { params: { userId: string }
       setGrantMsg({
         ok: false,
         text: msg.includes("fetch") || msg.includes("network") || msg.includes("Failed to fetch")
-          ? "Request failed or timed out (often waiting on Carstat). Local catalog grants should be instant after deploy."
+          ? "Request failed or timed out. Catalog grants should be instant; provider grants are queued after deploy."
           : (msg || "Request failed"),
       });
     }

@@ -1,5 +1,5 @@
 import { decodeVin, isVehicleTooOldForLookup } from "@workspace/vin-decode";
-import { db, vinLookupsTable, vinCatalogTable, paymentsTable, providersTable } from "@workspace/db";
+import { db, vinLookupsTable, vinCatalogTable, paymentsTable, providersTable, usersTable } from "@workspace/db";
 import type { VinCatalog } from "@workspace/db";
 import { eq, desc, and, or, ne, inArray, sql } from "drizzle-orm";
 import { logger } from "./logger";
@@ -1287,9 +1287,14 @@ export async function getCachedVin(vin: string) {
 
 export type GrantVinReportResult =
   | { status: "created"; lookupId: number; fromCache: boolean; vin: string }
+  | { status: "queued"; lookupId: number; vin: string }
   | { status: "already_exists"; lookupId: number; vin: string };
 
-/** Grant a user a complete VIN report — catalog/cache first, provider fetch only when needed. */
+/**
+ * Grant a user a VIN report — catalog/cache first (sync), else queue provider
+ * fetch in the background (same path as paid fulfillment, including force-68).
+ * Avoids admin HTTP 502 when Carstat VHR / KR insurance takes longer than the proxy.
+ */
 export async function grantVinReportToUser(
   userId: string,
   vin: string,
@@ -1360,7 +1365,10 @@ export async function grantVinReportToUser(
 
   const providers = await db.select().from(providersTable).where(eq(providersTable.isActive, true)).limit(1);
   const provider = providers[0];
-  if (!provider?.apiKey?.trim()) {
+  const { resolveGetCarApiConfig, GETCARAPI_PROVIDER_NAME } = await import("./getcarApi.js");
+  const getCarConfigured = !!(await resolveGetCarApiConfig());
+  const carstatReady = !!provider?.apiKey?.trim();
+  if (!carstatReady && !getCarConfigured) {
     throw Object.assign(new Error("No active VIN provider configured"), { code: "NO_PROVIDER" });
   }
 
@@ -1371,64 +1379,47 @@ export async function grantVinReportToUser(
     }
   }
 
-  // Prefer a fulfill-phase VHR hit before the short probe cascade — gift grants of
-  // KR insurance (+ inspections) were timing out (HTTP 502) while probe soft-missed
-  // then bought sources sequentially.
-  let data: NormalizedVinData | null = null;
-  let providerName = provider.name;
-  try {
-    const {
-      buildForcedKoreanBuyList,
-      checkCarstatVhrAvailability,
-      fetchCarstatVhrReport,
-      resolveCarstatVhrApiConfig,
-      shouldForceKoreanInsuranceReport,
-    } = await import("./carstatVhrApi.js");
-    if (await resolveCarstatVhrApiConfig()) {
-      const vhr = await checkCarstatVhrAvailability(normalizedVin, { phase: "fulfill" });
-      if (vhr.status === "exists") {
-        data = await fetchCarstatVhrReport(normalizedVin, vhr.selectedSources);
-        providerName = "Carstat VHR";
-      } else {
-        const forceGate = await shouldForceKoreanInsuranceReport(normalizedVin);
-        if (forceGate.force) {
-          // Forced 68 + cached companions (inspections/archive) — no second /checks.
-          data = await fetchCarstatVhrReport(
-            normalizedVin,
-            buildForcedKoreanBuyList(normalizedVin),
-          );
-          providerName = "Carstat VHR";
+  const [userRow] = await db.select({
+    name: usersTable.name,
+    email: usersTable.email,
+  })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+
+  const { startProviderFulfillment } = await import("./vinFulfillmentService.js");
+  const queued = await startProviderFulfillment({
+    userId,
+    normalizedVin,
+    resolvedPaymentId: null,
+    freeCouponPaymentId: null,
+    freeCouponCode: null,
+    resolvedPayment: null,
+    provider: carstatReady
+      ? {
+          id: provider!.id,
+          name: provider!.name,
+          baseUrl: provider!.baseUrl,
+          apiKey: provider!.apiKey!,
         }
-      }
-    }
-  } catch (err) {
-    logger.warn({ msg: "admin_grant_vhr_direct_failed", vin: normalizedVin, err });
-  }
-  if (!data) {
-    data = await fetchFromProvider(normalizedVin, provider.baseUrl, provider.apiKey);
-  }
-  const currentRate = await getCurrentKrwPerUsd();
-  const stamped = applyFrozenKrwPerUsd(data as unknown as Record<string, unknown>, { currentRate });
-  const [lookup] = await db.transaction(async (tx) => {
-    await upsertVinCatalog(normalizedVin, providerName, stamped);
-    return tx.insert(vinLookupsTable).values({
-      vin: normalizedVin,
-      userId,
-      status: "complete",
-      data: stamped,
-      providerName,
-      fromCache: false,
-      paymentId: null,
-    }).returning();
+      : {
+          id: 0,
+          name: GETCARAPI_PROVIDER_NAME,
+          baseUrl: "",
+          apiKey: "",
+        },
+    user: userRow,
+    skipReadyEmail: true,
   });
+
   logger.info({
     msg: "admin_grant_vin",
-    source: providerName === "Carstat VHR" ? "carstat_vhr" : "provider",
+    source: "queued",
     vin: normalizedVin,
     userId,
-    lookupId: lookup.id,
+    lookupId: queued.id,
   });
-  return { status: "created", lookupId: lookup.id, fromCache: false, vin: normalizedVin };
+  return { status: "queued", lookupId: queued.id, vin: queued.vin };
 }
 
 function providerHeaders(apiKey: string) {

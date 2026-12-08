@@ -1844,8 +1844,19 @@ router.post("/admin/users/:userId/grant-analysis", requireAdmin, async (req, res
     await logAdminAction(req.userId!, "admin_grant_analysis", userId, {
       vin: normalizedVin,
       lookupId: result.lookupId,
-      fromCache: result.fromCache,
+      fromCache: result.status === "created" ? result.fromCache : false,
+      queued: result.status === "queued",
     });
+    if (result.status === "queued") {
+      // Provider fetch (incl. force-68) runs in background — avoid proxy 502 on slow Carstat.
+      res.status(202).json({
+        lookupId: result.lookupId,
+        vin: result.vin,
+        fromCache: false,
+        fulfilling: true,
+      });
+      return;
+    }
     res.status(201).json({
       lookupId: result.lookupId,
       vin: result.vin,
@@ -1858,11 +1869,12 @@ router.post("/admin/users/:userId/grant-analysis", requireAdmin, async (req, res
       return;
     }
     if (code === "PROVIDER_RATE_LIMIT") {
-      res.status(429).json({ error: (err as Error).message });
+      res.status(429).json({ error: "Too many provider grants — wait a minute and try again" });
       return;
     }
+    // Only reached for sync catalog/cache failures — provider path is queued.
     logger.error({ err, userId, vin: normalizedVin }, "Admin grant analysis failed");
-    res.status(502).json({ error: "Failed to fetch VIN report from provider" });
+    res.status(502).json({ error: "Failed to grant VIN report" });
   }
 });
 
