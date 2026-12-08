@@ -2312,6 +2312,12 @@ export function normalizeCarstatVhrJsonPayloads(
                 type: "recall",
                 title: label,
                 subtitle: desc,
+                details: desc
+                  ? [
+                      ...(inspDate ? [{ label: "Date", value: inspDate }] : []),
+                      { label: "Description", value: desc },
+                    ]
+                  : undefined,
               });
             }
           }
@@ -2874,12 +2880,19 @@ export function normalizeCarstatVhrJsonPayloads(
               for (const row of recallData) {
                 if (!row || typeof row !== "object" || Array.isArray(row)) continue;
                 const r = row as Record<string, unknown>;
+                const recallDate = dateOnly(r.date ?? r.recall_date ?? r.announced_at);
+                const recallTitle = str(r.title) ?? str(r.name) ?? "Recall campaign";
+                const recallDesc = str(r.description) ?? str(r.detail) ?? status;
                 recallHistory.push({
-                  date: dateOnly(r.date ?? r.recall_date ?? r.announced_at),
+                  date: recallDate,
                   type: "recall",
-                  title: str(r.title) ?? str(r.name) ?? "Recall campaign",
-                  subtitle: str(r.description) ?? str(r.detail) ?? status,
+                  title: recallTitle,
+                  subtitle: recallDesc,
                   mileage: parseKmish(r.mileage ?? r.km),
+                  details: [
+                    ...(recallDate ? [{ label: "Recall date", value: recallDate }] : []),
+                    ...(recallDesc ? [{ label: "Description", value: recallDesc }] : []),
+                  ],
                 });
               }
             } else {

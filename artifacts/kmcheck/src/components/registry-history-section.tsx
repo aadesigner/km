@@ -151,7 +151,10 @@ function EventDetails({
       {rows.map((row, i) => (
         <div
           key={`${row.label}-${i}`}
-          className={cn("min-w-0", row.label.toLowerCase().includes("defect") && "sm:col-span-2")}
+          className={cn(
+            "min-w-0",
+            /defect|description|details/i.test(row.label) && "sm:col-span-2",
+          )}
         >
           <dt className="text-[10px] font-normal text-muted-foreground mb-0.5">
             {translateRegistryFieldLabel(t, row.label)}
@@ -299,7 +302,15 @@ function RegistryEventCard({
                 </div>
 
                 {showSubtitle && (
-                  <p className="text-[11px] font-normal text-muted-foreground leading-snug line-clamp-2">{subtitle}</p>
+                  <p
+                    className={cn(
+                      "text-[11px] font-normal text-muted-foreground leading-snug whitespace-pre-wrap break-words",
+                      // Recalls carry long defect text — show more on the card; full text in expand.
+                      isRecall ? "line-clamp-4" : "line-clamp-2",
+                    )}
+                  >
+                    {subtitle}
+                  </p>
                 )}
 
                 {(event.mileage != null || event.amount || location) && (

@@ -22,10 +22,30 @@ export function splitColonTitle(
   return { title: label, label, value };
 }
 
+function detailAlreadyHasBody(details: HistoryDetailRow[], body: string): boolean {
+  const needle = body.toLowerCase().replace(/\s+/g, " ").trim();
+  if (!needle) return false;
+  const short = needle.slice(0, Math.min(48, needle.length));
+  return details.some((d) => {
+    const value = d.value.toLowerCase().replace(/\s+/g, " ").trim();
+    if (!value) return false;
+    if (value === needle) return true;
+    // Long recall/defect text often starts the same even if card subtitle was truncated.
+    if (needle.length >= 40 && (value.includes(short) || needle.includes(value.slice(0, 48)))) {
+      return true;
+    }
+    return false;
+  });
+}
+
 /**
  * Ensure Events / service cards can expand like First registration:
  * reuse provider details when present, otherwise synthesize from
  * colon-titles and secondary fields (date, subtitle, mileage, …).
+ *
+ * Always keep long subtitle/description text in expand rows — Korean
+ * recalls often already have a "Recall date" detail, which used to skip
+ * the defect description entirely.
  */
 export function ensureExpandableDetails(input: {
   title?: string | null;
@@ -63,15 +83,32 @@ export function ensureExpandableDetails(input: {
     ];
   }
 
+  const body = cleanDisplayText(input.subtitle) ?? cleanDisplayText(input.description);
+  if (
+    body
+    && body.toLowerCase() !== (title ?? "").toLowerCase()
+    && !detailAlreadyHasBody(details, body)
+  ) {
+    const label = body.length > 80 || /\b(defect|interfere|engine|wiring|recall)\b/i.test(body)
+      ? "Description"
+      : "Details";
+    // Keep date-like rows first, then the full narrative.
+    const dateRows = details.filter((d) => /date|일자|일시/i.test(d.label));
+    const otherRows = details.filter((d) => !/date|일자|일시/i.test(d.label));
+    details = [...dateRows, { label, value: body }, ...otherRows];
+  }
+
   if (details.length > 0) return { title, details };
 
   const rows: HistoryDetailRow[] = [];
   const date = cleanDisplayText(input.date);
   if (date) rows.push({ label: "Date", value: date });
 
-  const body = cleanDisplayText(input.subtitle) ?? cleanDisplayText(input.description);
   if (body && body.toLowerCase() !== (title ?? "").toLowerCase()) {
-    rows.push({ label: "Details", value: body });
+    rows.push({
+      label: body.length > 80 ? "Description" : "Details",
+      value: body,
+    });
   }
 
   if (input.mileage != null && Number.isFinite(input.mileage) && input.mileage > 0) {

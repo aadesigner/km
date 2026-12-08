@@ -57,4 +57,18 @@ describe("ensureExpandableDetails", () => {
     expect(out.details.some((d) => /occurrence/i.test(d.label))).toBe(true);
     expect(out.details.some((d) => /mileage/i.test(d.label) && /106,?526\s*km/i.test(d.value))).toBe(true);
   });
+
+  it("keeps long Korean recall defect text even when a date detail already exists", () => {
+    const defect =
+      "As a problem was discovered where the engine cover may interfere with the engine wiring, there is a defect that could potentially affect engine performance in certain conditions.";
+    const out = ensureExpandableDetails({
+      title: "Recall",
+      details: [{ label: "Recall date", value: "2023-04-12" }],
+      date: "2023-04-12",
+      subtitle: defect,
+    });
+    expect(out.details.some((d) => /recall date/i.test(d.label))).toBe(true);
+    const desc = out.details.find((d) => /description|details/i.test(d.label));
+    expect(desc?.value).toBe(defect);
+  });
 });
