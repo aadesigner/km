@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeRegistryHistoryEvent } from "./report-display";
+import { sanitizeRecallHistory, sanitizeRegistryHistoryEvent } from "./report-display";
 import {
   parseKoreanPeriodEndIso,
   parseKoreanYmdToIso,
@@ -171,5 +171,46 @@ describe("Korean registry date / label cleanup", () => {
     expect(historyDateSortKey("미가입 기간: 2016년 12월 ~ 2018년 06월")).toBe(
       historyDateSortKey("2018-06-01"),
     );
+  });
+
+  it("drops recall shells that only echo the date as subtitle/description", () => {
+    const shell = sanitizeRegistryHistoryEvent({
+      type: "recall",
+      title: "Recall",
+      subtitle: "November 29, 2021",
+      date: "2021-11-29",
+      details: [
+        { label: "Recall date", value: "November 29, 2021" },
+        { label: "Description", value: "November 29, 2021" },
+      ],
+    });
+    expect(shell).toBeNull();
+
+    const defect =
+      "Recall due to the possibility of coolant leakage inside the exhaust gas recirculation cooler.";
+    const real = sanitizeRecallHistory([
+      {
+        type: "recall",
+        title: "Recall",
+        subtitle: "November 29, 2021",
+        date: "2021-11-29",
+        details: [
+          { label: "Recall date", value: "November 29, 2021" },
+          { label: "Description", value: "November 29, 2021" },
+        ],
+      },
+      {
+        type: "recall",
+        title: "Recall",
+        subtitle: defect,
+        date: "2021-11-01",
+        details: [
+          { label: "Recall date", value: "November 2021" },
+          { label: "Description", value: defect },
+        ],
+      },
+    ]);
+    expect(real).toHaveLength(1);
+    expect(real[0]?.subtitle).toContain("coolant leakage");
   });
 });

@@ -3875,12 +3875,40 @@ function mapKoreanRegistryContentItem(
   };
 }
 
+function isDateOnlyProviderText(value: string | null | undefined): boolean {
+  if (!value?.trim()) return false;
+  const trimmed = value.replace(/\n/g, " ").trim();
+  // ISO / slash dates
+  if (/^\d{4}([-/]\d{1,2}([-/]\d{1,2})?)?$/.test(trimmed)) return true;
+  if (/^\d{1,2}[./-]\d{1,2}[./-]\d{4}$/.test(trimmed)) return true;
+  // English month forms: "November 29, 2021" / "November 2021"
+  if (/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2},?\s*\d{4}$/i.test(trimmed)) {
+    return true;
+  }
+  if (/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4}$/i.test(trimmed)) {
+    return true;
+  }
+  // Korean: 2021년 11월 29일 / 2021년 11월
+  if (/^\d{4}\s*년\s*\d{1,2}\s*월(\s*\d{1,2}\s*일)?\s*$/.test(trimmed)) return true;
+  return false;
+}
+
 function sanitizeRegistryHistoryEvent(event: RegistryHistoryEvent): RegistryHistoryEvent | null {
-  const details = (event.details ?? []).filter((row) => isMeaningfulProviderText(row.value));
+  const details = (event.details ?? [])
+    .filter((row) => isMeaningfulProviderText(row.value))
+    .filter((row) => {
+      // Drop "Description: November 29, 2021" echoes — keep real date fields.
+      if (!isDateOnlyProviderText(row.value)) return true;
+      if (/date|일자|일시|post\s*date/i.test(row.label)) return true;
+      return !/description|details|defect|subtitle|summary|note/i.test(row.label);
+    });
+  let subtitle = event.subtitle && isMeaningfulProviderText(event.subtitle) ? event.subtitle : null;
+  if (subtitle && isDateOnlyProviderText(subtitle)) subtitle = null;
+
   const cleaned: RegistryHistoryEvent = {
     ...event,
     title: event.title && isMeaningfulProviderText(event.title) ? event.title : null,
-    subtitle: event.subtitle && isMeaningfulProviderText(event.subtitle) ? event.subtitle : null,
+    subtitle,
     amount: event.amount && isMeaningfulProviderText(event.amount) ? event.amount : null,
     location: event.location && isMeaningfulProviderText(event.location) ? event.location : null,
     date: event.date && isMeaningfulProviderText(event.date) ? event.date : null,
@@ -3889,6 +3917,18 @@ function sanitizeRegistryHistoryEvent(event: RegistryHistoryEvent): RegistryHist
   const titleIsGeneric = !cleaned.title
     || /^(event|no information|n\/a|unknown|-|registry event)$/i.test(cleaned.title);
   const typeIsGeneric = !cleaned.type || /^(event|other|unknown)$/i.test(String(cleaned.type));
+  const isRecall =
+    cleaned.type === "recall"
+    || /recall/i.test(cleaned.title ?? "")
+    || (cleaned.details ?? []).some((row) => /recall/i.test(row.label));
+  const titleIsRecallGeneric = !cleaned.title
+    || /^(recall|recall campaign|manufacturer recall)$/i.test(cleaned.title);
+  const nonDateDetails = (cleaned.details ?? []).filter(
+    (row) => !/date|일자|일시|post\s*date/i.test(row.label),
+  );
+  if (isRecall && !cleaned.subtitle && titleIsRecallGeneric && nonDateDetails.length === 0) {
+    return null;
+  }
   const hasMeaningfulContent = Boolean(
     (cleaned.title && !titleIsGeneric)
     || cleaned.subtitle
@@ -3896,7 +3936,7 @@ function sanitizeRegistryHistoryEvent(event: RegistryHistoryEvent): RegistryHist
     || cleaned.amount
     || cleaned.location
     || (cleaned.details?.length ?? 0) > 0
-    || (!typeIsGeneric && cleaned.date),
+    || (!typeIsGeneric && cleaned.date && !isRecall),
   );
   if (!hasMeaningfulContent) return null;
   return {

@@ -3,7 +3,7 @@
  * has no real value (null, "No information", empty strings, etc.).
  */
 
-import { isRecallRegistryEvent } from "@/lib/registry-history";
+import { isDateOnlyRegistryTitle, isRecallRegistryEvent } from "@/lib/registry-history";
 import { sanitizeReportIsoDate } from "@/lib/encar-date-repair";
 import { extractHistoryPeriodDate } from "@/lib/history-sort";
 import {
@@ -281,6 +281,11 @@ export function sanitizeRegistryHistoryEvent<T extends RegistryHistoryLike>(
     ),
     title,
   );
+  // Date-only "subtitles" are provider echo of the event date (common on KR recalls).
+  if (subtitle && isDateOnlyRegistryTitle(subtitle)) {
+    if (!date) date = cleanDisplayText(event.date) ?? subtitle;
+    subtitle = null;
+  }
 
   // Uninsured periods often arrive with date=null and the range only in subtitle
   // ("2025-12~2026-06" / "2016년 12월 ~ 2018년 06월"). Copy into date for sort.
@@ -307,20 +312,43 @@ export function sanitizeRegistryHistoryEvent<T extends RegistryHistoryLike>(
     if (fromDetails) date = fromDetails;
   }
 
+  // Drop "Description: November 29, 2021" rows — date already shown as Recall date / card date.
+  const cleanedDetails = details.filter((row) => {
+    if (!isDateOnlyRegistryTitle(row.value)) return true;
+    if (/date|일자|일시|post\s*date/i.test(row.label)) return true; // keep real date fields
+    if (/description|details|defect|subtitle|summary|note/i.test(row.label)) return false;
+    return false;
+  });
+
   const titleIsGeneric = !title || /^(event|no information|n\/a|unknown|-|registry event)$/i.test(title);
   const typeIsGeneric = !event.type || /^(event|other|unknown)$/i.test(String(event.type));
   const isOwnerLike = /owner|ownership/i.test(String(event.type ?? ""));
   // Owner transfers without a date (or uninsured-style period) are not timeline events.
   if (isOwnerLike && !date) return null;
+
+  const isRecall =
+    /recall/i.test(String(event.type ?? ""))
+    || /recall/i.test(title ?? "")
+    || isRecallRegistryEvent(event as RegistryHistoryLike);
+  const titleIsRecallGeneric = !title || /^(recall|recall campaign|manufacturer recall)$/i.test(title);
+  const nonDateDetails = cleanedDetails.filter(
+    (row) => !/date|일자|일시|post\s*date/i.test(row.label),
+  );
+  // Empty recall shells (date + "Recall" + date echoed as description) are not useful —
+  // the real campaign row usually arrives with the defect narrative.
+  if (isRecall && !subtitle && titleIsRecallGeneric && nonDateDetails.length === 0) {
+    return null;
+  }
+
   const hasMeaningfulContent = Boolean(
     (title && !titleIsGeneric)
     || subtitle
     || displayMileage != null
     || amount
     || location
-    || details.length > 0
+    || cleanedDetails.length > 0
     // Keep typed Korean-style rows that only have a specific type + date.
-    || (!typeIsGeneric && date),
+    || (!typeIsGeneric && date && !isRecall),
   );
   if (!hasMeaningfulContent) return null;
 
@@ -332,7 +360,7 @@ export function sanitizeRegistryHistoryEvent<T extends RegistryHistoryLike>(
     location,
     date,
     mileage: displayMileage,
-    details: details.length > 0 ? details : undefined,
+    details: cleanedDetails.length > 0 ? cleanedDetails : undefined,
   };
 }
 

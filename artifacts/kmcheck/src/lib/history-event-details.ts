@@ -1,4 +1,5 @@
 import { cleanDisplayText, sanitizeRegistryDetailRows } from "@/lib/report-display";
+import { isDateOnlyRegistryTitle } from "@/lib/registry-history";
 
 export type HistoryDetailRow = { label: string; value: string };
 
@@ -83,7 +84,9 @@ export function ensureExpandableDetails(input: {
     ];
   }
 
-  const body = cleanDisplayText(input.subtitle) ?? cleanDisplayText(input.description);
+  const bodyRaw = cleanDisplayText(input.subtitle) ?? cleanDisplayText(input.description);
+  // Never promote a date-only body into Description (KR recall shells echo the date there).
+  const body = bodyRaw && !isDateOnlyRegistryTitle(bodyRaw) ? bodyRaw : null;
   if (
     body
     && body.toLowerCase() !== (title ?? "").toLowerCase()
@@ -97,6 +100,13 @@ export function ensureExpandableDetails(input: {
     const otherRows = details.filter((d) => !/date|일자|일시/i.test(d.label));
     details = [...dateRows, { label, value: body }, ...otherRows];
   }
+
+  // Scrub any leftover date-only Description rows from provider details.
+  details = details.filter((d) => {
+    if (!isDateOnlyRegistryTitle(d.value)) return true;
+    if (/date|일자|일시|post\s*date/i.test(d.label)) return true;
+    return !/description|details|defect|subtitle|summary|note/i.test(d.label);
+  });
 
   if (details.length > 0) return { title, details };
 

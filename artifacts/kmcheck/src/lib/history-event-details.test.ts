@@ -71,4 +71,18 @@ describe("ensureExpandableDetails", () => {
     const desc = out.details.find((d) => /description|details/i.test(d.label));
     expect(desc?.value).toBe(defect);
   });
+
+  it("does not invent Description from a date-only subtitle", () => {
+    const out = ensureExpandableDetails({
+      title: "Recall",
+      details: [
+        { label: "Recall date", value: "November 29, 2021" },
+        { label: "Description", value: "November 29, 2021" },
+      ],
+      date: "2021-11-29",
+      subtitle: "November 29, 2021",
+    });
+    expect(out.details.some((d) => /description|details/i.test(d.label))).toBe(false);
+    expect(out.details.some((d) => /recall date/i.test(d.label))).toBe(true);
+  });
 });
