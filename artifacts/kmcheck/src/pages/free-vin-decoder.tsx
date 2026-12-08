@@ -21,6 +21,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { translateClientError } from "@/lib/translate-client-error";
 import { formatVinOriginCountry, countryLabelsFromT } from "@/lib/format-country-name";
 import { STATIC_QUERY_OPTIONS, spreadQueryExtras } from "@/lib/query-options";
+import { fetchPublicSettings, PUBLIC_SETTINGS_QUERY_KEY } from "@/lib/public-settings";
 import { isTrustworthyVinDecode } from "@/lib/vin-decode-preview";
 import { VinDecodeRecheckHint } from "@/components/vin-decode-recheck-hint";
 import { FreeDecoderSeoSection } from "@/components/free-decoder-seo-section";
@@ -104,12 +105,13 @@ export default function FreeVinDecoder() {
     [result],
   );
 
-  const { data: publicSettings, isLoading: settingsLoading } = useQuery<{
-    freeVinDecoderRequireSignIn?: boolean;
-  }>({
-    queryKey: ["/api/payments/public-settings"],
-    queryFn: () => fetch(`${basePath}/api/payments/public-settings`, { cache: "no-store" }).then((r) => r.json()),
-    ...spreadQueryExtras<{ freeVinDecoderRequireSignIn?: boolean }>(STATIC_QUERY_OPTIONS),
+  const { data: publicSettings, isLoading: settingsLoading } = useQuery({
+    queryKey: PUBLIC_SETTINGS_QUERY_KEY,
+    queryFn: ({ signal }) => fetchPublicSettings(signal),
+    select: (d) => ({
+      freeVinDecoderRequireSignIn: !!d.freeVinDecoderRequireSignIn,
+    }),
+    ...spreadQueryExtras(STATIC_QUERY_OPTIONS),
   });
 
   const registerRequired = !settingsLoading

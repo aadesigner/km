@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
 import { useTranslation } from "@/i18n/context";
 import { useAuth } from "@/lib/auth-context";
 import { useLocation } from "wouter";
@@ -19,8 +19,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useLightMotion } from "@/hooks/use-light-motion";
 import { translateClientError, translateCouponError } from "@/lib/translate-client-error";
 import { useQueryRecovery } from "@/hooks/use-query-recovery";
-import { CHECKOUT_QUERY_OPTIONS, VIN_PEEK_QUERY_OPTIONS, spreadQueryExtras } from "@/lib/query-options";
-import { isPublicPaymentSettingsHydrated } from "@/lib/public-settings";
+import { VIN_PEEK_QUERY_OPTIONS, spreadQueryExtras } from "@/lib/query-options";
+import {
+  checkoutPublicSettingsQueryOptions,
+  isPublicPaymentSettingsHydrated,
+  shouldShowPaymentNotConfigured,
+  withStickyPaymentGateways,
+} from "@/lib/public-settings";
 import { refreshClientAreaAfterUnlock } from "@/lib/client-area-queries";
 import { invalidateVinReportCaches } from "@/lib/vin-report-cache";
 import { getCheckoutAttribution } from "@/lib/acquisition";
@@ -257,18 +262,29 @@ export default function Checkout({ params }: Props) {
   /** Last PayPal order amount/currency for Meta Purchase if capture omits them. */
   const metaCheckoutBidRef = useRef<{ value: number; currency: string } | null>(null);
 
-  const { data: pubSettings, isLoading: pubSettingsLoading, isError: pubSettingsError, isFetching: pubSettingsFetching, dataUpdatedAt: pubSettingsUpdatedAt, refetch: refetchPubSettings } = useQuery<PublicSettings>({
-    queryKey: ["/api/payments/public-settings"],
-    queryFn: async () => {
-      const r = await fetch(`${basePath}/api/payments/public-settings`, { cache: "no-store" });
-      if (!r.ok) throw new Error("public_settings_failed");
-      return r.json() as Promise<PublicSettings>;
-    },
-    ...spreadQueryExtras<PublicSettings>(CHECKOUT_QUERY_OPTIONS),
+  const {
+    data: pubSettingsRaw,
+    isLoading: pubSettingsLoading,
+    isError: pubSettingsError,
+    isFetching: pubSettingsFetching,
+    dataUpdatedAt: pubSettingsUpdatedAt,
+    refetch: refetchPubSettings,
+  } = useQuery({
+    ...checkoutPublicSettingsQueryOptions(),
   });
-  useQueryRecovery(pubSettingsError && !!pubSettings, pubSettingsFetching, refetchPubSettings);
+  useQueryRecovery(pubSettingsError && !!pubSettingsRaw, pubSettingsFetching, refetchPubSettings);
+  const pubSettings = useMemo(
+    () => withStickyPaymentGateways(pubSettingsRaw as PublicSettings | undefined) as PublicSettings | undefined,
+    [pubSettingsRaw],
+  );
   const paymentSettingsHydrated = isPublicPaymentSettingsHydrated(pubSettings, {
     isLoading: pubSettingsLoading,
+    dataUpdatedAt: pubSettingsUpdatedAt,
+  });
+  const showPaymentNotConfiguredBanner = shouldShowPaymentNotConfigured(pubSettings, {
+    isLoading: pubSettingsLoading,
+    isFetching: pubSettingsFetching,
+    isError: pubSettingsError,
     dataUpdatedAt: pubSettingsUpdatedAt,
   });
 
@@ -1748,9 +1764,6 @@ export default function Checkout({ params }: Props) {
     !isFreeCoupon &&
     status !== "success" &&
     !pokAwaitingConfirmRetry;
-  /** True when at least one live gateway can take payment (POK and/or PayPal). */
-  const anyPaymentConfigured =
-    !!pubSettings?.pokEnabled || !!pubSettings?.paypalClientId;
   const showProceedButton =
     checkoutDataReady &&
     (status === "idle" || status === "error" || (status === "creating" && payMethod === "paypal")) &&
@@ -2658,8 +2671,8 @@ export default function Checkout({ params }: Props) {
                     </Button>
                   )}
 
-                  {/* Only when every gateway is actually missing — never when POK is up but PayPal is UI-hidden. */}
-                  {paymentSettingsHydrated && !pubSettingsError && !anyPaymentConfigured ? (
+                  {/* Sticky last-known-good + no-fetch-in-flight — never flash on tab-focus blips. */}
+                  {showPaymentNotConfiguredBanner ? (
                     <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-700 dark:text-amber-400 text-center">
                       {t("checkout_payment_not_configured")}
                     </div>

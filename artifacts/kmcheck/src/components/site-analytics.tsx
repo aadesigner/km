@@ -185,8 +185,8 @@ function trackMetaPageView(path: string) {
   }
 }
 
-async function fetchAnalyticsSettings(): Promise<AnalyticsPublicSettings> {
-  const d = await fetchPublicSettings();
+/** Project analytics fields only — never replace the shared public-settings cache shape. */
+function selectAnalyticsSettings(d: Awaited<ReturnType<typeof fetchPublicSettings>>): AnalyticsPublicSettings {
   return {
     analyticsGtmEnabled: !!d.analyticsGtmEnabled,
     analyticsGtmContainerId: (d.analyticsGtmContainerId as string | null) ?? null,
@@ -227,7 +227,9 @@ export function SiteAnalytics() {
 
   const { data: settings } = useQuery({
     queryKey: PUBLIC_SETTINGS_QUERY_KEY,
-    queryFn: fetchAnalyticsSettings,
+    // Full payload in cache (shared with checkout). Select keeps observers analytics-only.
+    queryFn: ({ signal }) => fetchPublicSettings(signal),
+    select: selectAnalyticsSettings,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });

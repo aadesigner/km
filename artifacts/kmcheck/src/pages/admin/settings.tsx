@@ -175,6 +175,8 @@ export default function AdminSettings() {
   const [sysSaved, setSysSaved] = useState(false);
 
   const invalidate = () => {
+    // Drop sticky checkout gateways so an admin disable is not masked by session cache.
+    void import("@/lib/public-settings").then((m) => m.clearPersistedPaymentGateways());
     queryClient.invalidateQueries({ queryKey: ["/api/admin/settings"] });
     queryClient.invalidateQueries({ queryKey: ["/api/payments/public-settings"] });
   };

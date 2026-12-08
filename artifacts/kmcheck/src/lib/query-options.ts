@@ -64,23 +64,26 @@ export const LOYALTY_QUERY_OPTIONS: SharedQueryExtras = {
 /** @deprecated Use CLIENT_AREA_QUERY_OPTIONS */
 export const AUTH_QUERY_OPTIONS = CLIENT_AREA_QUERY_OPTIONS;
 
-/** Checkout / payment — always verify live before charging. */
+/**
+ * Legacy checkout extras — prefer checkoutPublicSettingsQueryOptions for
+ * /public-settings. Do not focus-refetch; charging always re-validates server-side.
+ */
 export const CHECKOUT_QUERY_OPTIONS: SharedQueryExtras = {
-  staleTime: 0,
-  gcTime: 5 * 60 * 1000,
-  refetchOnWindowFocus: true,
-  refetchOnMount: "always",
+  staleTime: 5 * 60 * 1000,
+  gcTime: 10 * 60 * 1000,
+  refetchOnWindowFocus: false,
+  refetchOnMount: false,
   refetchOnReconnect: true,
 };
 
 /**
- * VIN checkout peek — reuse for a short window so remount/focus does not re-hit
- * every provider. Payment create still re-probes server-side (with its own cache).
+ * VIN checkout peek — same VIN reuses cache across tab/page moves.
+ * Payment create still re-probes server-side (with its own cache).
  */
 export const VIN_PEEK_QUERY_OPTIONS: SharedQueryExtras = {
-  staleTime: 2 * 60 * 1000,
-  gcTime: 10 * 60 * 1000,
+  staleTime: 5 * 60 * 1000,
+  gcTime: 15 * 60 * 1000,
   refetchOnWindowFocus: false,
-  refetchOnMount: true,
+  refetchOnMount: false,
   refetchOnReconnect: true,
 };

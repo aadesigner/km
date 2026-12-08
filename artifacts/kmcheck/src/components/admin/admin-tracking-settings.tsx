@@ -76,6 +76,7 @@ export function AdminTrackingSettings({ showTitle = false, onSaved, onSaveError 
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ["/api/admin/settings"] });
+        void import("@/lib/public-settings").then((m) => m.clearPersistedPaymentGateways());
         queryClient.invalidateQueries({ queryKey: ["/api/payments/public-settings"] });
         setError("");
         setSaved(true);
