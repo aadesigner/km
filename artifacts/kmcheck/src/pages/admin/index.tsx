@@ -158,7 +158,7 @@ function StatCell({
   footnote?: string | null;
   /** Compact secondary metric under the main value (e.g. Payment / API fees). */
   subMetric?: React.ReactNode;
-  /** Net profit badge under fees line. */
+  /** Net profit — rendered beside the main value (slightly smaller). */
   profitBadge?: React.ReactNode;
   /** Where revenue/signups came from — shown between value and label. */
   sourceParts?: Array<{ label: string; value: string; channel?: string }> | null;
@@ -251,15 +251,17 @@ function StatCell({
           <p className="text-xs sm:text-xs md:text-sm font-medium text-muted-foreground mt-2 sm:mt-2.5 truncate leading-tight">
             {label}
           </p>
-          <p className="text-xl sm:text-xl md:text-3xl lg:text-[2rem] font-bold tabular-nums tracking-tight mt-1 leading-none min-w-0 truncate">
-            {value}
-          </p>
+          <div className="mt-1 flex items-baseline gap-2 min-w-0 flex-wrap">
+            <p className="text-xl sm:text-xl md:text-3xl lg:text-[2rem] font-bold tabular-nums tracking-tight leading-none min-w-0 truncate">
+              {value}
+            </p>
+            {profitBadge ? <div className="shrink-0 translate-y-[-1px]">{profitBadge}</div> : null}
+          </div>
           {subMetric ? (
             <p className="text-[10px] sm:text-[11px] md:text-xs text-muted-foreground mt-1.5 leading-snug line-clamp-2 break-words">
               {subMetric}
             </p>
           ) : null}
-          {profitBadge ? <div className="mt-1.5">{profitBadge}</div> : null}
           {renderSourceBreakdown({ className: "mt-1.5 sm:mt-2" })}
           {compareLabel && trend != null && (
             <p className="text-[10px] sm:text-[11px] md:text-sm text-muted-foreground mt-1 truncate">
@@ -273,14 +275,14 @@ function StatCell({
             <span className="text-[11px] md:text-sm text-muted-foreground truncate leading-tight">{label}</span>
             {Icon && <Icon className="h-3.5 w-3.5 md:h-4 md:w-4 text-primary/60 shrink-0" />}
           </div>
-          <div className="flex items-baseline gap-1.5 mt-1 md:mt-1.5 min-w-0">
+          <div className="flex items-baseline gap-1.5 mt-1 md:mt-1.5 min-w-0 flex-wrap">
             <span className="text-lg md:text-2xl font-bold tabular-nums leading-none truncate">{value}</span>
+            {profitBadge ? <div className="shrink-0">{profitBadge}</div> : null}
             <TrendBadge value={trend ?? null} compact />
           </div>
           {subMetric ? (
             <p className="text-[10px] md:text-xs text-muted-foreground mt-1 leading-snug line-clamp-2 break-words">{subMetric}</p>
           ) : null}
-          {profitBadge ? <div className="mt-1">{profitBadge}</div> : null}
           {renderSourceBreakdown({ className: "mt-1.5" })}
           {compareLabel && trend != null && (
             <p className="text-[11px] md:text-sm text-muted-foreground mt-1 truncate">{compareLabel}</p>
@@ -666,6 +668,12 @@ export default function AdminOverview() {
       ? totalProfit
       : Math.max(0, totalBruto - allTimeFees - allTimeApi);
 
+    const periodPaidOrders = methodRows.reduce((sum, row) => {
+      const method = String(row.method ?? "").toLowerCase();
+      if (method === "credit" || method === "free") return sum;
+      return sum + (Number(row.count) || 0);
+    }, 0);
+
     return {
       periodMetrics,
       chartData,
@@ -682,6 +690,7 @@ export default function AdminOverview() {
       countryPurchasePrev,
       methodPrev,
       sourcePrev,
+      periodPaidOrders,
       pendingOpen: stats.pendingVinChecksOpen ?? 0,
       recentPending: stats.recentPendingVinChecks ?? [],
       totalRevStr: fmtEuro(totalBruto),
@@ -888,21 +897,21 @@ export default function AdminOverview() {
               value={<RisingCompactEuro value={derived?.periodMetrics.revenueGross ?? derived?.periodMetrics.revenue ?? 0} replayKey={period} />}
               trend={derived?.periodMetrics.revenueTrend}
               compareLabel={derived?.compareLabel}
-              subMetric={
-                derived
-                  ? `Payment Fees ${fmtEuro(derived.periodMetrics.processorFees)} · API ${fmtEuro(derived.periodMetrics.apiFees)}`
-                  : null
-              }
               profitBadge={
                 derived ? (
                   <Badge
                     variant="outline"
-                    className="text-[10px] md:text-[11px] px-1.5 py-0 font-semibold border-emerald-500/50 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10"
+                    className="text-[10px] sm:text-[11px] md:text-xs px-1.5 py-0.5 font-semibold border-emerald-500/50 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 tabular-nums"
                     title="Net after PayPal/POK + estimated API costs"
                   >
-                    Net profit {fmtEuro(derived.periodMetrics.netProfit)}
+                    Net {fmtEuro(derived.periodMetrics.netProfit)}
                   </Badge>
                 ) : null
+              }
+              subMetric={
+                derived
+                  ? `Payment Fees ${fmtEuro(derived.periodMetrics.processorFees)} · API ${fmtEuro(derived.periodMetrics.apiFees)}`
+                  : null
               }
               sourceParts={derived?.revenueSourceChips}
               icon={DollarSign}
@@ -913,6 +922,11 @@ export default function AdminOverview() {
               value={<RisingInteger value={derived?.periodMetrics.signups ?? 0} replayKey={period} />}
               trend={derived?.periodMetrics.signupsTrend}
               compareLabel={derived?.compareLabel}
+              subMetric={
+                derived
+                  ? `VIN checks ${derived.periodMetrics.checks.toLocaleString()} · Paid orders ${derived.periodPaidOrders.toLocaleString()}`
+                  : null
+              }
               sourceParts={derived?.signupSourceChips}
               icon={UserPlus}
             />
@@ -1058,21 +1072,21 @@ export default function AdminOverview() {
             <StatCell
               label="All-time bruto"
               value={derived?.totalRevStr ?? "—"}
-              subMetric={
-                derived
-                  ? `Payment Fees ${derived.totalFeesStr} · API ${derived.totalApiFeesStr}`
-                  : null
-              }
               profitBadge={
                 derived ? (
                   <Badge
                     variant="outline"
-                    className="text-[10px] md:text-[11px] px-1.5 py-0 font-semibold border-emerald-500/50 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10"
+                    className="text-[10px] md:text-[11px] px-1.5 py-0.5 font-semibold border-emerald-500/50 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 tabular-nums"
                     title="Net after PayPal/POK + estimated API costs"
                   >
-                    Net profit {derived.totalProfitStr}
+                    Net {derived.totalProfitStr}
                   </Badge>
                 ) : null
+              }
+              subMetric={
+                derived
+                  ? `Payment Fees ${derived.totalFeesStr} · API ${derived.totalApiFeesStr}`
+                  : null
               }
               icon={DollarSign}
             />
