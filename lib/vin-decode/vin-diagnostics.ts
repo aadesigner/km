@@ -405,9 +405,34 @@ function structureDiagnostics(vin: string, base: VinDecodeResult, out: VinDiagno
   push(out, "structure", "vds", vin.slice(3, 8), "Vehicle Descriptor Section (positions 4–8)");
   push(out, "structure", "vis", vin.slice(9), "Vehicle Identifier Section (positions 10–17)");
   push(out, "structure", "serial_number", vin.slice(11), "Production sequence (positions 12–17)");
-  push(out, "structure", "model_year_code", base.modelYear, `Encoded year digit (position 10)`);
+  const wmi0 = vin.slice(0, 3).toUpperCase();
+  const renaultGroupNoYear = isRenaultWmiForDiag(wmi0)
+    || wmi0 === "UU1"
+    || wmi0 === "UU6"
+    || wmi0 === "VFA";
+  if (renaultGroupNoYear) {
+    push(
+      out,
+      "structure",
+      "vis_pos10",
+      base.modelYear,
+      "VIS character (position 10) — not a model-year code on Renault-group EU VINs",
+    );
+  } else {
+    push(out, "structure", "model_year_code", base.modelYear, "Encoded year digit (position 10)");
+  }
   push(out, "structure", "check_digit", vin[8], "ISO 3779 check digit (position 9)");
-  push(out, "structure", "plant_code", base.plantCode, "Assembly plant code (position 11)");
+  if (renaultGroupNoYear) {
+    push(
+      out,
+      "structure",
+      "vis_serial_digit",
+      vin[10] ?? null,
+      "VIS serial digit (position 11) — not a plant letter on Renault-group EU VINs",
+    );
+  } else {
+    push(out, "structure", "plant_code", base.plantCode, "Assembly plant code (position 11)");
+  }
 
   const family = wmiFamily(base.wmi);
   if (family) push(out, "identity", "manufacturer_family", family);

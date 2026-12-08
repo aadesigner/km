@@ -25,23 +25,24 @@ type MakeRow = {
 };
 
 const ROWS: MakeRow[] = [
+  // Non-NA WMIs: digit year omitted without a verified window (no guessing).
   // Lexus overrides of JT catch-all (NHTSA DecodeWMI)
-  { wmi: "JT6", make: "Lexus", country: "Japan", digitYear: 2001, letterYear: null, letterCode: "A" },
-  { wmi: "JT8", make: "Lexus", country: "Japan", digitYear: 2001, letterYear: null, letterCode: "A" },
-  { wmi: "JT2", make: "Toyota", country: "Japan", digitYear: 2001, letterYear: null, letterCode: "A" },
-  { wmi: "JT5", make: "Toyota", country: "Japan", digitYear: 2001, letterYear: null, letterCode: "A" },
-  // GM DecodeWMI single-Make expansions
+  { wmi: "JT6", make: "Lexus", country: "Japan", digitYear: null, letterYear: null, letterCode: "A" },
+  { wmi: "JT8", make: "Lexus", country: "Japan", digitYear: null, letterYear: null, letterCode: "A" },
+  { wmi: "JT2", make: "Toyota", country: "Japan", digitYear: null, letterYear: null, letterCode: "A" },
+  { wmi: "JT5", make: "Toyota", country: "Japan", digitYear: null, letterYear: null, letterCode: "A" },
+  // GM DecodeWMI single-Make expansions — NA market may emit unique digit years
   { wmi: "3G1", make: "Chevrolet", country: "Mexico", digitYear: 2001, letterYear: null, letterCode: "A" },
   { wmi: "2G6", make: "Cadillac", country: "Canada", digitYear: 2001, letterYear: null, letterCode: "A" },
   { wmi: "2GC", make: "Chevrolet", country: "Canada", digitYear: 2001, letterYear: null, letterCode: "A" },
   { wmi: "2GT", make: "GMC", country: "Canada", digitYear: 2001, letterYear: null, letterCode: "A" },
   { wmi: "5GA", make: "Buick", country: "United States", digitYear: 2001, letterYear: null, letterCode: "A" },
-  { wmi: "KL1", make: "Chevrolet", country: "South Korea", digitYear: 2001, letterYear: null, letterCode: "A" },
-  { wmi: "LRE", make: "Cadillac", country: "China", digitYear: 2001, letterYear: null, letterCode: "N" },
+  { wmi: "KL1", make: "Chevrolet", country: "South Korea", digitYear: null, letterYear: null, letterCode: "A" },
+  { wmi: "LRE", make: "Cadillac", country: "China", digitYear: null, letterYear: null, letterCode: "N" },
   { wmi: "5G8", make: "Holden", country: "United States", digitYear: 2001, letterYear: null, letterCode: "A" },
   { wmi: "1G8", make: "Saturn", country: "United States", digitYear: 2001, letterYear: null, letterCode: "A" },
   { wmi: "5GR", make: "Hummer", country: "United States", digitYear: 2001, letterYear: null, letterCode: "A" },
-  { wmi: "ADM", make: "Hummer", country: "South Africa", digitYear: 2001, letterYear: null, letterCode: "A" },
+  { wmi: "ADM", make: "Hummer", country: "South Africa", digitYear: null, letterYear: null, letterCode: "A" },
   // Niche / EV — verified floors unlock newer letter twin only
   { wmi: "50G", make: "Karma", country: "United States", digitYear: null, letterYear: 2022, letterCode: "N" },
   { wmi: "SLA", make: "Rolls-Royce", country: "United Kingdom", digitYear: null, letterYear: 2023, letterCode: "P" },

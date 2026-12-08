@@ -30,10 +30,9 @@ describe("Mercedes Euro Baumuster year encoding", () => {
     { vin: "WDD213042GA123456", year: 2016, model: /E-Class/i, chassis: "W213" },
     { vin: "WDD206087MA123456", year: 2021, model: /C-Class/i, chassis: "W206" },
     { vin: "WDD177087KA123456", year: 2019, model: /A-Class/i, chassis: "W177" },
-    // Letter-series (no chassis digits): year only when ISO cycle is unique (digit codes).
+    // Letter-series (no chassis digits): year only inside a verified chassis window.
     { vin: "WDDGF8HB68A123456", year: 2008, model: /C-Class/i },
     { vin: "WDDHF5KB69A123456", year: 2009, model: /E-Class/i },
-    { vin: "WDDZF4JB05A123456", year: 2005, model: /E-Class/i },
     { vin: "WDCDA5HB6HA123456", year: 2017, model: /GLE|ML/i, chassis: "W166" },
     { vin: "WDDZZZ213GAA12345", year: 2016, model: /E-Class/i },
   ];
@@ -48,6 +47,9 @@ describe("Mercedes Euro Baumuster year encoding", () => {
     // Z+L: L→2020 uniquely inside W213 2016–2023
     expect(decodeVin("WDDZF4JB0LA123456").year).toBe(2020);
     expect(decodeVin("WDDZF4JB0LA123456").model).toMatch(/E-Class/i);
+    // Z+5: digit would be ISO 2005, but W213 is 2016–2023 — omit (no unconstrained EU digit year)
+    expect(decodeVin("WDDZF4JB05A123456").year).toBeNull();
+    expect(decodeVin("WDDZF4JB05A123456").model).toMatch(/E-Class/i);
   });
 
   it.each(baumuster)("does not invent year for Baumuster %s", (vin) => {

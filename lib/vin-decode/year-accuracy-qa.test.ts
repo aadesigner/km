@@ -111,4 +111,36 @@ describe("known makes — year only with evidence", () => {
     expect(r.make).toBe("Volkswagen");
     expect(r.year).toBeNull();
   });
+
+  it("Renault VF1 never invents ISO year from position 10 (user sample VF12R011A60099555)", () => {
+    // Fact: Renault EU VINs do not encode model year at pos.10. Digit "6" must NOT become 2006.
+    const r = decodeVin("VF12R011A60099555");
+    expect(r.make).toBe("Renault");
+    expect(r.country).toBe("France");
+    expect(r.year).toBeNull();
+    expect(r.plantCode).toBeNull();
+
+    // Same rule for other Renault group WMIs with a digit that would uniquely map under ISO.
+    expect(decodeVin("VF1RJA00061234567").year).toBeNull();
+    expect(decodeVin("VF8XXXXXX61234567").year).toBeNull();
+  });
+
+  it("non-NA makes never invent unconstrained digit years without a verified window", () => {
+    // Japan / Korea / China / EU / Africa / Sweden — pos.10 digit is not enough alone.
+    expect(decodeVin("JT2XXXXXX11234567").year).toBeNull();
+    expect(decodeVin("KL1XXXXXX61234567").year).toBeNull();
+    expect(decodeVin("LREXXXXXX11234567").year).toBeNull();
+    expect(decodeVin("ZFAXXXXXX61234567").year).toBeNull(); // Fiat Italy
+    expect(decodeVin("VF3ZZZAXX61234567").year).toBeNull(); // Peugeot
+    expect(decodeVin("VF7ZZZAXX61234567").year).toBeNull(); // Citroën
+    expect(decodeVin("UU1DXXXXX61234567").year).toBeNull(); // Dacia
+    expect(decodeVin("ADMXXXXXX11234567").year).toBeNull(); // Hummer ZA
+    expect(decodeVin("YS3FD49Y241012345").year).toBeNull(); // Saab Sweden
+    expect(decodeVin("WDDZF4JB05A123456").year).toBeNull(); // MB letter VDS digit outside chassis window
+  });
+
+  it("NA-market VINs may emit unique ISO digit years (49 CFR 565 requires year encoding)", () => {
+    expect(decodeVin("1G1XXXXXX11234567").year).toBe(2001);
+    expect(decodeVin("1G1XXXXXXA1234567").year).toBeNull(); // letter A still ambiguous
+  });
 });

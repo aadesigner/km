@@ -22,6 +22,7 @@ import {
   decodeVolkswagenModern,
   isAudiVin,
   isPorscheVin,
+  isSkodaVin,
   isVolkswagenVin,
 } from "./vag-modern";
 import { resolveIsoModelYear } from "./iso-year";
@@ -1333,21 +1334,26 @@ function decodeMercedesPremium(upper: string): PremiumEuropeanDecode | null {
       if (suv.model === "ML-Class" && suv.chassis === "W166") {
         return finalizeW166(premiumVinModelYear(upper, chassisProductionWindow("W166")));
       }
-      return finalizePremium(
-        suv.model,
-        suv.chassis ?? null,
-        premiumVinModelYear(upper, chassisProductionWindow(suv.chassis ?? null)),
-      );
+      {
+        const win = chassisProductionWindow(suv.chassis ?? null);
+        return finalizePremium(
+          suv.model,
+          suv.chassis ?? null,
+          win ? premiumVinModelYear(upper, win) : null,
+        );
+      }
     }
   }
 
   if (isMercedesPassengerWmi(wmi)) {
     const series = mercedesPassengerSeriesAt4(ruleVin[3]!, year, upper);
     if (series) {
+      // No chassis window → omit year (never unconstrained ISO digit guess for EU letter VDS).
+      const win = chassisProductionWindow(series.chassis ?? null);
       return finalizePremium(
         series.model,
         series.chassis ?? null,
-        premiumVinModelYear(upper, chassisProductionWindow(series.chassis ?? null)),
+        win ? premiumVinModelYear(upper, win) : null,
       );
     }
   }
@@ -1502,12 +1508,36 @@ export function decodePremiumEuropean(vin: string): PremiumEuropeanDecode | null
   return null;
 }
 
+/**
+ * Cheap WMI gate — avoid full premium decode on unrelated VINs.
+ * Keep in sync with branches inside decodePremiumEuropean (incl. China JV VW).
+ */
+export function mayBePremiumEuropeanVin(vin: string): boolean {
+  const u = vin.trim().toUpperCase();
+  // Full VW/Audi/Porsche/Škoda sets (includes LFV/LSV China JV on VW).
+  if (isVolkswagenVin(u) || isAudiVin(u) || isPorscheVin(u) || isSkodaVin(u)) return true;
+  const w = u.slice(0, 3);
+  return (
+    w.startsWith("WB") // BMW
+    || w === "WAP"
+    || w === "WDD" || w === "WDB" || w === "WDC" || w === "WDF" || w === "W1K" || w === "W1N"
+    || w === "4JG"
+    || w === "WMW"
+    || w === "SCA" || w === "SAL" || w === "SAJ" || w === "SAD"
+    || w === "5UX" || w === "5UM" || w === "5YM" || w === "4US"
+    || w === "3MW" || w === "3MF"
+    || isVagWmi(w)
+  );
+}
+
 export function decodePremiumEuropeanModel(vin: string): string | null {
+  if (!mayBePremiumEuropeanVin(vin)) return null;
   return decodePremiumEuropean(vin)?.displayModel ?? null;
 }
 
 /** Platform / chassis / generation (Series field). */
 export function decodePremiumEuropeanSeries(vin: string): string | null {
+  if (!mayBePremiumEuropeanVin(vin)) return null;
   return decodePremiumEuropean(vin)?.chassis ?? null;
 }
 

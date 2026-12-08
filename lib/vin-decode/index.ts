@@ -1,4 +1,9 @@
 export {
+  compilePrefixRules,
+  matchLongestPrefix,
+  type PrefixRule,
+} from "./prefix-match";
+export {
   validateCheckDigit,
   isNorthAmericanMarketVin,
   resolveCheckDigitValid,
@@ -41,6 +46,7 @@ export {
   decodePremiumEuropeanSeries,
   decodePremiumEuropeanTrim,
   isPremiumEuropeanVin,
+  mayBePremiumEuropeanVin,
   premiumVinModelYear,
   chassisProductionWindow,
   formatProductionYearRange,

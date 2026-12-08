@@ -10,8 +10,11 @@
 import { decodeModelEuropean, hasEuZzzTypeApprovalDescriptor } from "./vinDecoder-european";
 import {
   chassisProductionWindow,
+  decodePremiumEuropean,
   decodePremiumEuropeanModel,
   decodePremiumEuropeanSeries,
+  mayBePremiumEuropeanVin,
+  type PremiumEuropeanDecode,
 } from "./european-premium";
 import { isMercedesEuroBaumusterVin } from "./mercedes-baumuster";
 import { bmwEtkOmitsIsoYear, isBmwEuroEtkVin } from "./bmw-etk";
@@ -48,6 +51,7 @@ import {
 } from "./vag-modern";
 import { decodeJlr, isJlrVin } from "./jlr-eu";
 import { resolveIsoModelYear, type IsoYearWindow } from "./iso-year";
+import { isNorthAmericanMarketVin } from "./check-digit";
 import { decodeLocalSeries } from "./local-trim";
 
 // ── Model year encoding (position 10) ────────────────────────────────────────
@@ -78,12 +82,39 @@ const YEAR_UNVERIFIED_WMI = new Set([
   "2AZ", "7H4", "JH7", "JHA",
 ]);
 
+/**
+ * Renault / Alpine / Dacia EU VIS — position 10 is NOT a model-year code.
+ * Fact (Renault VIN structure): pos.10–17 are serial/VIS; pos.11 is a digit in the
+ * serial, not a plant letter. Reading ISO year from pos.10 invents years
+ * (e.g. VF12R011A60099555 → false "2006" from digit 6).
+ * Dacia (UU1/UU6) uses the same Renault-group VIS serial style.
+ */
+function isRenaultGroupEuroVisNoYearVin(vin: string): boolean {
+  const wmi = vin.toUpperCase().slice(0, 3);
+  return (
+    wmi === "VF1"
+    || wmi === "VF2"
+    || wmi === "VF6"
+    || wmi === "VF8"
+    || wmi === "VFA" // Alpine
+    || wmi === "UU1" // Dacia
+    || wmi === "UU6"
+  );
+}
+
+/** @deprecated use isRenaultGroupEuroVisNoYearVin */
+function isRenaultEuroVisNoYearVin(vin: string): boolean {
+  return isRenaultGroupEuroVisNoYearVin(vin);
+}
+
 function decodeVinLayoutYear(vin: string): { handled: true; year: number | null } | { handled: false } {
   if (YEAR_UNVERIFIED_WMI.has(vin.toUpperCase().slice(0, 3))) return { handled: true, year: null };
   // Classic European Mercedes Baumuster: pos.10 is LHD/RHD, not ISO model year.
   if (isMercedesEuroBaumusterVin(vin)) return { handled: true, year: null };
   // Classic BMW ETK FINs often put "0" at pos.10 — not a year digit.
   if (bmwEtkOmitsIsoYear(vin)) return { handled: true, year: null };
+  // Renault / Alpine / Dacia EU: pos.10 is not model year — omit rather than invent.
+  if (isRenaultGroupEuroVisNoYearVin(vin)) return { handled: true, year: null };
   // Ford Europe XX layout: production year is at position 11, not ISO pos.10.
   if (isFordEuXxLayout(vin)) return { handled: true, year: decodeFordEuXxYear(vin) };
   // Pre-~1998 Opel W0L0000TT… — first year cycle only (N=1992, not 2022).
@@ -103,18 +134,31 @@ function isNissanSunderlandQashqaiJ11(vin: string): boolean {
   return u.length === 17 && u.startsWith("SJN") && u.slice(6, 9) === "J11";
 }
 
+/** Optional hits already computed in decodeVin — skip re-decoding brand tables. */
+type YearResolveHints = {
+  global?: GlobalBrandDecode;
+  premium?: PremiumEuropeanDecode | null;
+  premiumChassis?: string | null;
+};
+
 /**
  * Resolve model year without inventing data.
- * - Unknown make → null (obscure WMIs like WSD may not use ISO year at pos.10).
- * - Verified production / platform window → unique cycle only.
- * - Known make without window → unique ISO cycle only (digit codes until +30 is plausible);
- *   ambiguous letter codes → null (never prefer-recent).
+ *
+ * Hard contract — show a year ONLY when 100% sure:
+ * 1. Layout-specific verified decoder (Ford EU XX, Opel old padded, …), OR
+ * 2. Verified production / prefix / brand-floor window leaving exactly one ISO cycle, OR
+ * 3. North-American market VIN (pos.1 = 1–5) where 49 CFR 565 requires ISO year at pos.10
+ *    and the code has exactly one plausible cycle.
+ *
+ * Never emit unconstrained ISO digit/letter years for EU/UN/Asia/etc. without a window —
+ * those markets do not require year at pos.10 (Renault/PSA/Fiat serial VIS is the proof).
  */
 function resolveVinModelYear(
   vin: string,
   make: string | null,
   model: string | null,
   yearWindow?: IsoYearWindow | null,
+  hints?: YearResolveHints,
 ): number | null {
   const layout = decodeVinLayoutYear(vin);
   if (layout.handled) return layout.year;
@@ -125,20 +169,26 @@ function resolveVinModelYear(
 
   // Verified platform windows only (VAG type / premium chassis / global chassis).
   // Never invent a cycle without a window that leaves exactly one candidate.
+  // WMI-gate modern VAG lookups — do not run four decoders on every VIN.
   const vagHit =
-    decodeVolkswagenModern(vin, null)
-    ?? decodeAudiModern(vin, null)
-    ?? decodeSkodaModern(vin, null)
-    ?? decodePorscheModern(vin, null);
-  const premiumChassis = decodePremiumEuropeanSeries(vin);
-  const globalHit = decodeGlobalBrand(vin);
+    isVolkswagenVin(vin) ? decodeVolkswagenModern(vin, null)
+    : isAudiVin(vin) ? decodeAudiModern(vin, null)
+    : isSkodaVin(vin) ? decodeSkodaModern(vin, null)
+    : isPorscheVin(vin) ? decodePorscheModern(vin, null)
+    : null;
+  const premiumChassis =
+    hints?.premiumChassis
+    ?? hints?.premium?.chassis
+    ?? (mayBePremiumEuropeanVin(vin) ? decodePremiumEuropeanSeries(vin) : null);
+  const globalHit = hints?.global ?? decodeGlobalBrand(vin);
   const globalChassis = globalHit.chassis;
   const hyRule = isHyundaiVin(vin) ? matchHyundaiRule(vin) : null;
   const asiaRule = isHyundaiToyotaVin(vin) ? matchHyundaiToyotaRule(vin) : null;
-  const usRule = matchUsVdsRule(vin);
-  const rivianRule = matchRivianRule(vin);
-  const bydRule = matchBydRule(vin);
-  const seatRule = matchSeatEuRule(vin);
+  // US VDS / Ford / GM tables only apply to NA-style / JP export WMIs we cover.
+  const usRule = /^[1-5J]/.test(vin[0] ?? "") ? matchUsVdsRule(vin) : null;
+  const rivianRule = vin.startsWith("7FC") || vin.startsWith("7PD") ? matchRivianRule(vin) : null;
+  const bydRule = vin.startsWith("L") ? matchBydRule(vin) : null;
+  const seatRule = vin.startsWith("VS") ? matchSeatEuRule(vin) : null;
   // SEAT homologation windows are authoritative for VSSZZZ* type codes — apply before
   // shared VAG chassis tokens that may be open-ended (e.g. 7N).
   if (seatRule?.yearFrom != null || seatRule?.yearTo != null) {
@@ -238,10 +288,12 @@ function resolveVinModelYear(
   if (model?.includes(" / ")) return null;
   const floor = knownModelYearFloor(vin, make, model);
   if (floor) return resolveIsoModelYear(code, floor);
-  // Known make, no verified window: unique ISO cycle only — never prefer-recent.
-  // Digit codes (2001–2009) uniquely resolve until the +30 twin is plausible;
-  // ambiguous letter codes return null rather than guess a cycle.
-  return resolveIsoModelYear(code, null);
+  // No verified window: only NA-market VINs are required to encode ISO year at pos.10.
+  // Everywhere else → omit (prefer blank over a wrong decade).
+  if (isNorthAmericanMarketVin(vin)) {
+    return resolveIsoModelYear(code, null);
+  }
+  return null;
 }
 
 function explicitYearWindow(
@@ -1225,17 +1277,39 @@ const MODEL_OVERRIDES: Record<string, string> = {
   "KMHLW4":  "IONIQ 5",
 };
 
-function decodeModel(vin: string, global?: GlobalBrandDecode): string | null {
+type DecodeModelHints = {
+  /** Already resolved dedicated-brand model (Volvo/Tesla/…). */
+  brandModel?: string | null;
+  /** Already resolved premium EU display model. */
+  premiumModel?: string | null;
+  /** Skip brand/premium lookups when callers already ran them. */
+  skipBrand?: boolean;
+  skipPremium?: boolean;
+};
+
+function decodeModel(
+  vin: string,
+  global?: GlobalBrandDecode,
+  hints?: DecodeModelHints,
+): string | null {
   const upper = vin.toUpperCase();
 
   // Pos 7–9 "J11" is the Qashqai model code. Pos 4–6 (e.g. FFA) is engine/gear — not the model.
   if (isNissanSunderlandQashqaiJ11(upper)) return "Qashqai";
 
-  const brandModel = resolveBrandVinModel(upper);
-  if (brandModel) return brandModel;
+  if (!hints?.skipBrand) {
+    const brandModel = hints?.brandModel ?? resolveBrandVinModel(upper);
+    if (brandModel) return brandModel;
+  } else if (hints.brandModel) {
+    return hints.brandModel;
+  }
 
-  const premium = decodePremiumEuropeanModel(upper);
-  if (premium) return premium;
+  if (!hints?.skipPremium) {
+    const premium = hints?.premiumModel ?? decodePremiumEuropeanModel(upper);
+    if (premium) return premium;
+  } else if (hints.premiumModel) {
+    return hints.premiumModel;
+  }
 
   for (const len of [7, 6, 5]) {
     const hit = MODEL_OVERRIDES[upper.slice(0, len)];
@@ -2445,19 +2519,34 @@ export interface VinDecodeResult {
 
 export function decodeVin(vin: string): VinDecodeResult {
   const upper = vin.toUpperCase().trim();
-  const global = decodeGlobalBrand(upper);
   const wmi = upper.slice(0, 3);
   const wmiMake = lookupWmiMake(upper);
+  // Single-pass brand stack: dedicated → global → premium (each at most once).
   const brandSpec = resolveBrandVinSpec(upper);
+  const global = decodeGlobalBrand(upper);
   const make = brandSpec?.make ?? decodeMake(upper, wmiMake, global);
   // Single JLR pass: model + year-gate (avoid a second decodeJlr via decodeModel→premium).
   const jlr = isJlrVin(upper) ? decodeJlr(upper) : null;
-  const model = (brandSpec?.model && brandSpec.model.length > 0)
-    ? brandSpec.model
-    : (jlr?.displayModel ?? decodeModel(upper, global));
+  const premium =
+    !brandSpec && !jlr && mayBePremiumEuropeanVin(upper)
+      ? decodePremiumEuropean(upper)
+      : null;
+  const brandModel = brandSpec?.model && brandSpec.model.length > 0 ? brandSpec.model : null;
+  const model = brandModel
+    ?? jlr?.displayModel
+    ?? decodeModel(upper, global, {
+      brandModel,
+      premiumModel: premium?.displayModel ?? null,
+      skipBrand: true,
+      skipPremium: true,
+    });
   const year = jlr?.year != null
     ? jlr.year
-    : resolveVinModelYear(upper, make, model);
+    : resolveVinModelYear(upper, make, model, null, {
+      global,
+      premium,
+      premiumChassis: premium?.chassis ?? null,
+    });
   const hyundaiEngine = isHyundaiVin(upper) ? decodeHyundaiEngine(upper, model, year) : null;
   const engineDecoded = brandSpec?.engineDecoded ?? hyundaiEngine ?? decodeEngineCode(upper);
   const specs = extractEngineSpecs(engineDecoded);
@@ -2471,7 +2560,10 @@ export function decodeVin(vin: string): VinDecodeResult {
     driveType = inferVagDriveFromModel(model);
   }
   // Ford XX: pos.11 is year letter — do not expose it as a plant code.
-  const plantCode = isFordEuXxLayout(upper) ? null : (upper[10] ?? null);
+  // Renault EU: pos.11 is a serial digit, not a plant letter.
+  const plantCode = (isFordEuXxLayout(upper) || isRenaultEuroVisNoYearVin(upper))
+    ? null
+    : (upper[10] ?? null);
   return {
     vin: upper,
     make,

@@ -12,32 +12,33 @@ function pad(prefix: string, yearChar = "N"): string {
 }
 
 describe("Saab YS3", () => {
-  it("YS3F… → 9-3 (NHTSA descriptor YS3FD…)", () => {
+  it("YS3F… → 9-3 (NHTSA descriptor YS3FD…); year omitted (Sweden, no verified window)", () => {
     const r = decodeVin("YS3FD49Y241012345");
     expect(r.make).toBe("Saab");
     expect(r.model).toBe("9-3");
-    expect(r.year).toBe(2004);
+    expect(r.year).toBeNull();
     expect(r.country).toBe("Sweden");
   });
 
-  it("YS3D… → 9-3", () => {
+  it("YS3D… → 9-3; year omitted without verified window", () => {
     const r = decodeVin("YS3DF78K861234567");
     expect(r.make).toBe("Saab");
     expect(r.model).toBe("9-3");
-    expect(r.year).toBe(2006);
+    expect(r.year).toBeNull();
   });
 
-  it("YS3E → 9-5", () => {
+  it("YS3E → 9-5; year omitted without verified window", () => {
     const r = decodeVin("YS3EH49G261234567");
     expect(r.make).toBe("Saab");
     expect(r.model).toBe("9-5");
-    expect(r.year).toBe(2006);
+    expect(r.year).toBeNull();
   });
 
   it("unknown YS3 line stays make-only", () => {
     const r = decodeVin(pad("YS3Z", "9"));
     expect(r.make).toBe("Saab");
     expect(r.model).toBeNull();
+    expect(r.year).toBeNull();
   });
 });
 
