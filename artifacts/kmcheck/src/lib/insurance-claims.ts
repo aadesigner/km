@@ -55,6 +55,43 @@ export function localizeInsuranceClaimDate(
   return localizeProviderDate(date, language, vehicleYear, vehicleCountry);
 }
 
+/**
+ * Drop money clauses already shown in the claim grid / loss badge
+ * (e.g. "parts ₩693,520, labor ₩169,280, paint ₩211,870").
+ */
+export function stripInsuranceCostBreakdownFromDescription(
+  description: string | null | undefined,
+  opts?: {
+    /** Parts / labor / paint rows are in the UI grid. */
+    stripBreakdown?: boolean;
+    /** Loss amount is already on the badge. */
+    stripLossNarrative?: boolean;
+  },
+): string | null {
+  if (!description?.trim()) return null;
+  let out = description.trim();
+
+  if (opts?.stripBreakdown) {
+    out = out.replace(
+      /\b(?:parts|labor|paint(?:ing)?)\s*[: ]?\s*[₩$€]?\s*[\d,.\s]+\s*(?:krw|won)?/gi,
+      "",
+    );
+  }
+  if (opts?.stripLossNarrative) {
+    out = out.replace(
+      /\b(?:paid|estimated\s*repair\s*cost)\s*[: ]?\s*[₩$€]?\s*[\d,.\s]+\s*(?:krw|won)?/gi,
+      "",
+    );
+  }
+
+  out = out
+    .replace(/[·|,;]\s*[·|,;]+/g, " · ")
+    .replace(/^[·|,;\s]+|[·|,;\s]+$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return out || null;
+}
+
 export function translateInsuranceClaimDescription(
   t: (key: string) => string,
   description: string | null | undefined,

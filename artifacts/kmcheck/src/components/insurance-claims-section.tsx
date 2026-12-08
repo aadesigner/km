@@ -15,6 +15,7 @@ import {
   type InsuranceClaimEntry,
   translateInsuranceClaimType,
   translateInsuranceClaimDescription,
+  stripInsuranceCostBreakdownFromDescription,
   formatInsuranceClaimsCount,
   localizeInsuranceClaimDate,
 } from "@/lib/insurance-claims";
@@ -72,7 +73,6 @@ function ClaimRow({
 }) {
   const typeLabel = translateInsuranceClaimType(t, claim.type);
   const displayDate = localizeInsuranceClaimDate(claim.date, language, vehicleYear, country);
-  const displayDescription = translateInsuranceClaimDescription(t, claim.description);
   const currencyCode = resolveAmountDisplayCurrency({
     currency: claim.currency,
     vehicleCountry: country,
@@ -84,6 +84,14 @@ function ClaimRow({
   const visibleLabor = hasVisibleCostBreakdownAmount(claim.laborCost, moneyOpts) ? Number(claim.laborCost) : null;
   const visiblePaint = hasVisibleCostBreakdownAmount(claim.paintingCost, moneyOpts) ? Number(claim.paintingCost) : null;
   const hasBreakdown = visiblePart != null || visibleLabor != null || visiblePaint != null;
+  // Grid already shows parts/labor/paint — don't repeat "Pjesë ₩…, Punë ₩…" under the card.
+  const descriptionForUi = stripInsuranceCostBreakdownFromDescription(claim.description, {
+    stripBreakdown: hasBreakdown,
+    stripLossNarrative: visibleLoss != null,
+  });
+  const displayDescription = descriptionForUi
+    ? translateInsuranceClaimDescription(t, descriptionForUi)
+    : null;
 
   return (
     <div className="relative pl-4">

@@ -94,6 +94,29 @@ describe("sanitizeInsuranceClaims for US-origin cars", () => {
     expect(out[1]?.paintingCost).toBeNull();
   });
 
+  it("keeps grid costs but removes duplicate parts/labor/paint text from description", () => {
+    const out = sanitizeInsuranceClaims(
+      [
+        {
+          date: "2020-05-01",
+          type: "insurance_own_damage",
+          lossAmount: 1_074_670,
+          partCost: 693_520,
+          laborCost: 169_280,
+          paintingCost: 211_870,
+          description: "parts ₩693,520, labor ₩169,280, paint ₩211,870",
+        },
+      ],
+      2015,
+      "South Korea",
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]?.partCost).toBe(693_520);
+    expect(out[0]?.laborCost).toBe(169_280);
+    expect(out[0]?.paintingCost).toBe(211_870);
+    expect(out[0]?.description).toBeNull();
+  });
+
   it("scrubs cached dump titles and descriptions", () => {
     const out = sanitizeInsuranceClaims(
       [

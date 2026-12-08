@@ -11,6 +11,7 @@ import {
   normalizeAmountCurrency,
   sanitizeCostBreakdownAmount,
 } from "@/lib/korean-currency";
+import { stripInsuranceCostBreakdownFromDescription } from "@/lib/insurance-claims";
 import { translateKoreanProviderText } from "@/lib/korean-provider-text";
 import {
   sanitizeHistoryEventDescription,
@@ -1095,18 +1096,24 @@ export function sanitizeInsuranceClaims<T extends InsuranceClaimLike>(
         const partCost = sanitizeCostBreakdownAmount(claim.partCost, breakdownOpts);
         const laborCost = sanitizeCostBreakdownAmount(claim.laborCost, breakdownOpts);
         const paintingCost = sanitizeCostBreakdownAmount(claim.paintingCost, breakdownOpts);
+        const lossAmount =
+          currency === "USD"
+            ? claim.lossAmount
+            : sanitizeKoreanRepairKrwAmount(claim.lossAmount ?? null, {
+              partCost,
+              laborCost,
+              paintingCost,
+            });
+        const hasBreakdown = partCost != null || laborCost != null || paintingCost != null;
+        const scrubbedDescription = sanitizeHistoryEventDescription(claim.description) ?? claim.description;
         return {
           ...claim,
           type: sanitizeHistoryEventTitle(claim.type) ?? claim.type,
-          description: sanitizeHistoryEventDescription(claim.description) ?? claim.description,
-          lossAmount:
-            currency === "USD"
-              ? claim.lossAmount
-              : sanitizeKoreanRepairKrwAmount(claim.lossAmount ?? null, {
-                partCost,
-                laborCost,
-                paintingCost,
-              }),
+          description: stripInsuranceCostBreakdownFromDescription(scrubbedDescription, {
+            stripBreakdown: hasBreakdown,
+            stripLossNarrative: lossAmount != null && Number(lossAmount) > 0,
+          }),
+          lossAmount,
           // Keep the claim; hide meaningless $0/$1 breakdown rows (₩181, ₩886, …).
           partCost,
           laborCost,
