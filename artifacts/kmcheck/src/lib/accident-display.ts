@@ -1,6 +1,7 @@
 import type { Language } from "@/i18n/context";
 import { inferAccidentSeverityFromLossAmount } from "@workspace/accident-severity";
 import {
+  hasVisibleCostBreakdownAmount,
   hasVisibleMoneyAmount,
   resolveAmountDisplayCurrency,
   shouldFormatAccidentLossAsKrw,
@@ -177,14 +178,11 @@ export function resolveAccidentCostBreakdown(
   }
 
   if (display) {
-    const visible = (n: number | null) =>
-      hasVisibleMoneyAmount(n, { currency: display.currency, krwPerUsd: display.krwPerUsd })
-        ? n
-        : null;
-    lossAmount = visible(lossAmount);
-    partCost = visible(partCost);
-    laborCost = visible(laborCost);
-    paintingCost = visible(paintingCost);
+    const moneyOpts = { currency: display.currency, krwPerUsd: display.krwPerUsd };
+    lossAmount = hasVisibleMoneyAmount(lossAmount, moneyOpts) ? lossAmount : null;
+    partCost = hasVisibleCostBreakdownAmount(partCost, moneyOpts) ? partCost : null;
+    laborCost = hasVisibleCostBreakdownAmount(laborCost, moneyOpts) ? laborCost : null;
+    paintingCost = hasVisibleCostBreakdownAmount(paintingCost, moneyOpts) ? paintingCost : null;
   }
 
   return { lossAmount, partCost, laborCost, paintingCost };

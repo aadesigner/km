@@ -6,7 +6,11 @@
 import { isRecallRegistryEvent } from "@/lib/registry-history";
 import { sanitizeReportIsoDate } from "@/lib/encar-date-repair";
 import { extractHistoryPeriodDate } from "@/lib/history-sort";
-import { isKoreanSourcedAccidentType, normalizeAmountCurrency } from "@/lib/korean-currency";
+import {
+  isKoreanSourcedAccidentType,
+  normalizeAmountCurrency,
+  sanitizeCostBreakdownAmount,
+} from "@/lib/korean-currency";
 import { translateKoreanProviderText } from "@/lib/korean-provider-text";
 import {
   sanitizeHistoryEventDescription,
@@ -1018,16 +1022,26 @@ export function sanitizeAccidents<T extends AccidentLike>(
         }
         return true;
       })
-      .map((entry) => ({
-        ...entry,
-        description: sanitizeHistoryEventDescription(entry.description) ?? entry.description,
-        // Keep provider KRW cleanup for Korean-sourced rows without an explicit USD tag.
-        lossAmount:
-          isKoreanSourcedAccidentType(entry.type)
-          && normalizeAmountCurrency(entry.currency) !== "USD"
-            ? sanitizeKoreanRepairKrwAmount(entry.lossAmount ?? null)
-            : entry.lossAmount,
-      })),
+      .map((entry) => {
+        const currency = normalizeAmountCurrency(entry.currency);
+        const breakdownOpts = {
+          currency: currency === "USD" || currency === "EUR" ? currency : "KRW" as const,
+        };
+        return {
+          ...entry,
+          description: sanitizeHistoryEventDescription(entry.description) ?? entry.description,
+          // Keep provider KRW cleanup for Korean-sourced rows without an explicit USD tag.
+          lossAmount:
+            isKoreanSourcedAccidentType(entry.type)
+            && currency !== "USD"
+              ? sanitizeKoreanRepairKrwAmount(entry.lossAmount ?? null)
+              : entry.lossAmount,
+          // Drop Carstat $0/$1 parts/labor/paint crumbs; keep the accident itself.
+          partCost: sanitizeCostBreakdownAmount(entry.partCost, breakdownOpts),
+          laborCost: sanitizeCostBreakdownAmount(entry.laborCost, breakdownOpts),
+          paintingCost: sanitizeCostBreakdownAmount(entry.paintingCost, breakdownOpts),
+        };
+      }),
     vehicleYear,
   );
 }
@@ -1072,19 +1086,33 @@ export function sanitizeInsuranceClaims<T extends InsuranceClaimLike>(
     (claims ?? [])
       .filter(isMeaningfulInsuranceClaim)
       .filter((claim) => !(dropKorean && isKoreanMarketInsuranceClaim(claim)))
-      .map((claim) => ({
-        ...claim,
-        type: sanitizeHistoryEventTitle(claim.type) ?? claim.type,
-        description: sanitizeHistoryEventDescription(claim.description) ?? claim.description,
-        lossAmount:
-          normalizeAmountCurrency(claim.currency) === "USD"
-            ? claim.lossAmount
-            : sanitizeKoreanRepairKrwAmount(claim.lossAmount ?? null, {
-              partCost: claim.partCost,
-              laborCost: claim.laborCost,
-              paintingCost: claim.paintingCost,
-            }),
-      })),
+      .map((claim) => {
+        const currency = normalizeAmountCurrency(claim.currency);
+        const breakdownOpts = {
+          // Korean insurance claims are KRW even when currency tag is missing.
+          currency: currency === "USD" || currency === "EUR" ? currency : "KRW" as const,
+        };
+        const partCost = sanitizeCostBreakdownAmount(claim.partCost, breakdownOpts);
+        const laborCost = sanitizeCostBreakdownAmount(claim.laborCost, breakdownOpts);
+        const paintingCost = sanitizeCostBreakdownAmount(claim.paintingCost, breakdownOpts);
+        return {
+          ...claim,
+          type: sanitizeHistoryEventTitle(claim.type) ?? claim.type,
+          description: sanitizeHistoryEventDescription(claim.description) ?? claim.description,
+          lossAmount:
+            currency === "USD"
+              ? claim.lossAmount
+              : sanitizeKoreanRepairKrwAmount(claim.lossAmount ?? null, {
+                partCost,
+                laborCost,
+                paintingCost,
+              }),
+          // Keep the claim; hide meaningless $0/$1 breakdown rows (₩181, ₩886, …).
+          partCost,
+          laborCost,
+          paintingCost,
+        };
+      }),
     vehicleYear,
   );
 }

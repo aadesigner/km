@@ -133,8 +133,8 @@ export function formatUsdAmount(usd: number): string {
 }
 
 /**
- * Whether a cost line should appear in accident / claim UI.
- * Hides null/≤0 and KRW crumbs that round to "$0" (e.g. ₩181 → $0).
+ * Whether a headline loss/payout should appear.
+ * Hides null/≤0 and KRW crumbs that round to "$0".
  */
 export function hasVisibleMoneyAmount(
   amount: number | null | undefined,
@@ -143,12 +143,45 @@ export function hasVisibleMoneyAmount(
     krwPerUsd?: number | null;
   },
 ): boolean {
-  if (amount == null || !Number.isFinite(amount) || amount <= 0) return false;
+  if (amount == null || !Number.isFinite(Number(amount)) || Number(amount) <= 0) return false;
+  const n = Number(amount);
   const currency = opts?.currency ?? "USD";
   if (currency === "KRW") {
-    return Math.round(convertKrwToUsd(amount, resolveKrwPerUsd(opts?.krwPerUsd))) >= 1;
+    return Math.round(convertKrwToUsd(n, resolveKrwPerUsd(opts?.krwPerUsd))) >= 1;
   }
-  return Math.round(amount) >= 1;
+  return Math.round(n) >= 1;
+}
+
+/**
+ * Parts / labor / paint breakdown rows — hide Carstat crumbs that show as $0 or $1
+ * (e.g. ₩181, ₩886) next to a real insurance payout.
+ */
+export function hasVisibleCostBreakdownAmount(
+  amount: number | null | undefined,
+  opts?: {
+    currency?: AmountCurrencyCode | null;
+    krwPerUsd?: number | null;
+  },
+): boolean {
+  if (amount == null || !Number.isFinite(Number(amount)) || Number(amount) <= 0) return false;
+  const n = Number(amount);
+  const currency = opts?.currency ?? "USD";
+  if (currency === "KRW") {
+    return Math.round(convertKrwToUsd(n, resolveKrwPerUsd(opts?.krwPerUsd))) >= 2;
+  }
+  return Math.round(n) >= 2;
+}
+
+/** Null out KRW breakdown crumbs for stored/report display sanitization. */
+export function sanitizeCostBreakdownAmount(
+  amount: number | null | undefined,
+  opts?: {
+    currency?: AmountCurrencyCode | null;
+    krwPerUsd?: number | null;
+  },
+): number | null {
+  if (!hasVisibleCostBreakdownAmount(amount, opts)) return null;
+  return Math.round(Number(amount));
 }
 
 /** Live admin preview string for an amount + currency. */

@@ -7,6 +7,7 @@ import { HistoryShowAllButton } from "@/components/history-show-all-button";
 import { KoreanWonAmount } from "@/components/korean-won-amount";
 import {
   formatAmountPlain,
+  hasVisibleCostBreakdownAmount,
   hasVisibleMoneyAmount,
   resolveAmountDisplayCurrency,
 } from "@/lib/korean-currency";
@@ -78,10 +79,10 @@ function ClaimRow({
     hasKoreanInsuranceClaims,
   });
   const moneyOpts = { currency: currencyCode, krwPerUsd };
-  const visibleLoss = hasVisibleMoneyAmount(claim.lossAmount, moneyOpts) ? claim.lossAmount : null;
-  const visiblePart = hasVisibleMoneyAmount(claim.partCost, moneyOpts) ? claim.partCost : null;
-  const visibleLabor = hasVisibleMoneyAmount(claim.laborCost, moneyOpts) ? claim.laborCost : null;
-  const visiblePaint = hasVisibleMoneyAmount(claim.paintingCost, moneyOpts) ? claim.paintingCost : null;
+  const visibleLoss = hasVisibleMoneyAmount(claim.lossAmount, moneyOpts) ? Number(claim.lossAmount) : null;
+  const visiblePart = hasVisibleCostBreakdownAmount(claim.partCost, moneyOpts) ? Number(claim.partCost) : null;
+  const visibleLabor = hasVisibleCostBreakdownAmount(claim.laborCost, moneyOpts) ? Number(claim.laborCost) : null;
+  const visiblePaint = hasVisibleCostBreakdownAmount(claim.paintingCost, moneyOpts) ? Number(claim.paintingCost) : null;
   const hasBreakdown = visiblePart != null || visibleLabor != null || visiblePaint != null;
 
   return (

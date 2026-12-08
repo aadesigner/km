@@ -60,6 +60,40 @@ describe("sanitizeInsuranceClaims for US-origin cars", () => {
     expect(out).toHaveLength(1);
   });
 
+  it("keeps the claim but drops $0/$1 parts/labor/paint crumbs", () => {
+    const out = sanitizeInsuranceClaims(
+      [
+        {
+          date: "2019-07-23",
+          type: "insurance_third_party_own_damage",
+          lossAmount: 761_750,
+          partCost: null,
+          laborCost: 181,
+          paintingCost: 580,
+          description: "Estimated repair cost 761,750 KRW",
+        },
+        {
+          date: "2021-09-26",
+          type: "insurance_third_party_own_damage",
+          lossAmount: 1_174_000,
+          partCost: null,
+          laborCost: 288,
+          paintingCost: 886,
+          description: "Estimated repair cost 1,174,000 KRW",
+        },
+      ],
+      2014,
+      "South Korea",
+    );
+    expect(out).toHaveLength(2);
+    expect(out[0]?.lossAmount).toBe(761_750);
+    expect(out[0]?.laborCost).toBeNull();
+    expect(out[0]?.paintingCost).toBeNull();
+    expect(out[1]?.lossAmount).toBe(1_174_000);
+    expect(out[1]?.laborCost).toBeNull();
+    expect(out[1]?.paintingCost).toBeNull();
+  });
+
   it("scrubs cached dump titles and descriptions", () => {
     const out = sanitizeInsuranceClaims(
       [

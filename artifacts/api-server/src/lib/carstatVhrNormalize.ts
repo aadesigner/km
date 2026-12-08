@@ -2644,15 +2644,18 @@ export function normalizeCarstatVhrJsonPayloads(
                 }
               }
 
+              /** Carstat column codes often leave ₩60–₩900 crumbs that render as $0/$1 — drop those. */
+              const meaningfulBreakdown = (n: number): number | null =>
+                Number.isFinite(n) && n >= 2_000 ? Math.round(n) : null;
+
               const buildEntryDesc = (te: KrAccidentEntry, includePartsList: boolean): string | null => {
-                // Structured money lives in lossAmount / partCost / laborCost / paintingCost.
-                // Keep description for: estimate when payout is also present, and repaired-part names.
+                // Money lives on the badge / structured fields — description keeps part names only,
+                // plus estimate text when both paid + estimate exist and differ.
                 const bits = [
-                  te.estimate != null && te.paid != null
+                  te.paid != null
+                  && te.estimate != null
+                  && te.estimate !== te.paid
                     ? `Estimated repair cost ${te.estimate.toLocaleString()} KRW`
-                    : null,
-                  te.paid != null && te.estimate == null
-                    ? `Paid ${te.paid.toLocaleString()} KRW`
                     : null,
                   includePartsList && partItems.length ? partItems.join("; ") : null,
                 ].filter(Boolean);
@@ -2662,13 +2665,16 @@ export function normalizeCarstatVhrJsonPayloads(
               if (typedEntries.length > 0) {
                 typedEntries.forEach((te, idx) => {
                   const claimDesc = buildEntryDesc(te, idx === 0);
+                  const partCost = meaningfulBreakdown(te.parts);
+                  const laborCost = meaningfulBreakdown(te.labor);
+                  const paintingCost = meaningfulBreakdown(te.paint);
                   insuranceClaims.push({
                     date: claimDate,
                     type: te.type,
                     lossAmount: te.displayAmount,
-                    partCost: te.parts || null,
-                    laborCost: te.labor || null,
-                    paintingCost: te.paint || null,
+                    partCost,
+                    laborCost,
+                    paintingCost,
                     description: claimDesc,
                   });
                   accidents.push({
@@ -2676,18 +2682,18 @@ export function normalizeCarstatVhrJsonPayloads(
                     description: claimDesc ?? "Korean insurance accident",
                     type: "insurance",
                     lossAmount: te.displayAmount
-                      ?? ((te.parts || te.labor || te.paint)
-                        ? te.parts + te.labor + te.paint
+                      ?? ((partCost || laborCost || paintingCost)
+                        ? (partCost ?? 0) + (laborCost ?? 0) + (paintingCost ?? 0)
                         : null),
-                    partCost: te.parts || null,
-                    laborCost: te.labor || null,
-                    paintingCost: te.paint || null,
+                    partCost,
+                    laborCost,
+                    paintingCost,
                     currency: "KRW",
                     country: "KR",
                     severity: severityFromKoreanLoss(
                       te.displayAmount
-                      ?? ((te.parts || te.labor || te.paint)
-                        ? te.parts + te.labor + te.paint
+                      ?? ((partCost || laborCost || paintingCost)
+                        ? (partCost ?? 0) + (laborCost ?? 0) + (paintingCost ?? 0)
                         : null),
                     ),
                   });
