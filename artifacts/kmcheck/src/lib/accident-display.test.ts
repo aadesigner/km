@@ -96,4 +96,21 @@ describe("accident cost vs parts list", () => {
     expect(costs.paintingCost).toBe(25000);
     expect(costs.lossAmount).toBe(266880);
   });
+
+  it("hides KRW crumbs that would display as $0", () => {
+    const costs = resolveAccidentCostBreakdown(
+      {
+        date: "2013-07-26",
+        lossAmount: 761_750,
+        laborCost: 181,
+        paintingCost: 580,
+        partCost: null,
+      },
+      null,
+      { currency: "KRW", krwPerUsd: 1415 },
+    );
+    expect(costs.lossAmount).toBe(761_750);
+    expect(costs.laborCost).toBeNull();
+    expect(costs.paintingCost).toBeNull();
+  });
 });

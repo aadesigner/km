@@ -1302,14 +1302,6 @@ export default function VinResult({ params }: Props) {
                       const tierLabel = isTierSev
                         ? (translateValue(acc.severity, SEVERITY_KEYS, t) ?? acc.severity)
                         : null;
-                      const costs = resolveAccidentCostBreakdown(acc, insuranceClaims);
-                      const headerLabel = tierLabel
-                        || formatAccidentNarrativeDescription(t, language, acc.description)
-                        || (acc.type && !/^\d+$/.test(acc.type) ? formatAccidentType(t, acc.type) : null)
-                        || (!isTierSev && acc.severity
-                          ? acc.severity.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())
-                          : null)
-                        || null;
                       const moneyCode = resolveAmountDisplayCurrency({
                         currency: acc.currency,
                         vehicleCountry: data?.country,
@@ -1317,6 +1309,17 @@ export default function VinResult({ params }: Props) {
                         accidentCountry: acc.country,
                         hasKoreanInsuranceClaims: insuranceClaims.length > 0,
                       });
+                      const costs = resolveAccidentCostBreakdown(acc, insuranceClaims, {
+                        currency: moneyCode,
+                        krwPerUsd,
+                      });
+                      const headerLabel = tierLabel
+                        || formatAccidentNarrativeDescription(t, language, acc.description)
+                        || (acc.type && !/^\d+$/.test(acc.type) ? formatAccidentType(t, acc.type) : null)
+                        || (!isTierSev && acc.severity
+                          ? acc.severity.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())
+                          : null)
+                        || null;
                       const renderMoney = (amount: number) =>
                         moneyCode === "KRW" ? (
                           <KoreanWonAmount krw={amount} krwPerUsd={krwPerUsd} />

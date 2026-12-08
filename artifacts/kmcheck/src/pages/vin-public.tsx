@@ -1272,7 +1272,17 @@ export default function VinPublic({ params }: Props) {
                         const tierLabel = isTierSev
                           ? (translateValue(acc.severity, SEVERITY_KEYS, t) ?? acc.severity)
                           : null;
-                        const costs = resolveAccidentCostBreakdown(acc, insuranceClaims);
+                        const moneyCode = resolveAmountDisplayCurrency({
+                          currency: acc.currency,
+                          vehicleCountry: data.country,
+                          accidentType: acc.type,
+                          accidentCountry: acc.country,
+                          hasKoreanInsuranceClaims: insuranceClaims.length > 0,
+                        });
+                        const costs = resolveAccidentCostBreakdown(acc, insuranceClaims, {
+                          currency: moneyCode,
+                          krwPerUsd,
+                        });
                         const narrative = formatAccidentNarrativeDescription(t, language, acc.description);
                         const headerLabel = tierLabel
                           || narrative
@@ -1281,13 +1291,6 @@ export default function VinPublic({ params }: Props) {
                             ? acc.severity.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())
                             : null)
                           || t("sev_unknown");
-                        const moneyCode = resolveAmountDisplayCurrency({
-                          currency: acc.currency,
-                          vehicleCountry: data.country,
-                          accidentType: acc.type,
-                          accidentCountry: acc.country,
-                          hasKoreanInsuranceClaims: insuranceClaims.length > 0,
-                        });
                         const renderMoney = (amount: number) =>
                           moneyCode === "KRW" ? (
                             <KoreanWonAmount krw={amount} krwPerUsd={krwPerUsd} />

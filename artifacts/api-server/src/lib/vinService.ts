@@ -45,10 +45,6 @@ import {
   applyCarstatAccidentConsistencyForServe,
   applyCarstatNotStolenForServe,
 } from "./carstatStolenUntrigger.js";
-import {
-  WDDHF0CB8EA891631_VIN,
-  repairWddhf0cb8ea891631KrInsurance,
-} from "./wddhf0cb8ea891631KrInsuranceRepair.js";
 import { isKoreaVehicleCountry, parseKmFromText, resolveLatestOdometerKm } from "@workspace/odometer-resolve";
 import {
   normalizeKrwAmountText,
@@ -744,13 +740,8 @@ export async function enrichVinReportDataForServe(
   const notStolen = applyCarstatNotStolenForServe(withFlags, providerName);
   // Drop inspection "완전무사고" extras that contradict real insurance accidents.
   const consistent = applyCarstatAccidentConsistencyForServe(notStolen, providerName);
-  // Offline one-VIN KR insurance estimate repair (until DB one-shot persists it).
-  const forServe =
-    normalizedVin === WDDHF0CB8EA891631_VIN
-      ? repairWddhf0cb8ea891631KrInsurance(consistent).data
-      : consistent;
   // Cached reports may still hold Carstat RU / Hangul labels — translate on every serve.
-  return translateNormalizedReportRuToEn(forServe);
+  return translateNormalizedReportRuToEn(consistent);
 }
 
 /** Push stamped catalog report data to every lookup row for a VIN (admin save / publish). */

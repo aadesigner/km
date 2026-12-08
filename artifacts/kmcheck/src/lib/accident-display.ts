@@ -1,6 +1,11 @@
 import type { Language } from "@/i18n/context";
 import { inferAccidentSeverityFromLossAmount } from "@workspace/accident-severity";
-import { shouldFormatAccidentLossAsKrw } from "@/lib/korean-currency";
+import {
+  hasVisibleMoneyAmount,
+  resolveAmountDisplayCurrency,
+  shouldFormatAccidentLossAsKrw,
+  type AmountCurrencyCode,
+} from "@/lib/korean-currency";
 import { translateInsuranceClaimType } from "@/lib/insurance-claims";
 import {
   translateKoreanProviderText,
@@ -105,9 +110,15 @@ function parseMoneyTokenFromDesc(raw: string, label: RegExp): number | null {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
 
+export type AccidentCostDisplayOpts = {
+  currency?: AmountCurrencyCode | null;
+  krwPerUsd?: number | null;
+};
+
 /**
  * Resolve paid / parts / labor / paint for accident expand UI.
  * Prefers accident fields, then same-day insurance claims, then moneyDesc parse.
+ * When display opts are set, drops crumbs that would render as $0.
  */
 export function resolveAccidentCostBreakdown(
   accident: {
@@ -125,6 +136,7 @@ export function resolveAccidentCostBreakdown(
     laborCost?: number | null;
     paintingCost?: number | null;
   }> | null,
+  display?: AccidentCostDisplayOpts | null,
 ): AccidentCostBreakdown {
   let lossAmount = positiveOrNull(accident.lossAmount);
   let partCost = positiveOrNull(accident.partCost);
@@ -164,6 +176,17 @@ export function resolveAccidentCostBreakdown(
     paintingCost = paintingCost ?? parseMoneyTokenFromDesc(desc, /paint(?:ing)?\s*([\d,.\s]+)/i);
   }
 
+  if (display) {
+    const visible = (n: number | null) =>
+      hasVisibleMoneyAmount(n, { currency: display.currency, krwPerUsd: display.krwPerUsd })
+        ? n
+        : null;
+    lossAmount = visible(lossAmount);
+    partCost = visible(partCost);
+    laborCost = visible(laborCost);
+    paintingCost = visible(paintingCost);
+  }
+
   return { lossAmount, partCost, laborCost, paintingCost };
 }
 
@@ -200,7 +223,17 @@ export function resolveAccidentSeverityForDisplay(
   const raw = accident.severity?.toLowerCase().trim();
   if (raw === "total_loss" || raw === "total loss") return "total_loss";
 
-  const costs = resolveAccidentCostBreakdown(accident, ctx.insuranceClaims);
+  const moneyCode = resolveAmountDisplayCurrency({
+    currency: accident.currency,
+    vehicleCountry: ctx.vehicleCountry,
+    accidentType: accident.type,
+    accidentCountry: accident.country,
+    hasKoreanInsuranceClaims: ctx.hasKoreanInsuranceClaims,
+  });
+  const costs = resolveAccidentCostBreakdown(accident, ctx.insuranceClaims, {
+    currency: moneyCode,
+    krwPerUsd: ctx.krwPerUsd,
+  });
   const amountFromParts =
     (costs.partCost ?? 0) + (costs.laborCost ?? 0) + (costs.paintingCost ?? 0);
   const amount =

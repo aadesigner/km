@@ -5,7 +5,11 @@ import { sortHistoryNewestFirst } from "@/lib/history-sort";
 import { sliceForHistoryPreview } from "@/lib/history-section-limit";
 import { HistoryShowAllButton } from "@/components/history-show-all-button";
 import { KoreanWonAmount } from "@/components/korean-won-amount";
-import { formatAmountPlain, resolveAmountDisplayCurrency } from "@/lib/korean-currency";
+import {
+  formatAmountPlain,
+  hasVisibleMoneyAmount,
+  resolveAmountDisplayCurrency,
+} from "@/lib/korean-currency";
 import {
   type InsuranceClaimEntry,
   translateInsuranceClaimType,
@@ -66,7 +70,6 @@ function ClaimRow({
   hasKoreanInsuranceClaims: boolean;
 }) {
   const typeLabel = translateInsuranceClaimType(t, claim.type);
-  const hasBreakdown = claim.partCost != null || claim.laborCost != null || claim.paintingCost != null;
   const displayDate = localizeInsuranceClaimDate(claim.date, language, vehicleYear, country);
   const displayDescription = translateInsuranceClaimDescription(t, claim.description);
   const currencyCode = resolveAmountDisplayCurrency({
@@ -74,6 +77,12 @@ function ClaimRow({
     vehicleCountry: country,
     hasKoreanInsuranceClaims,
   });
+  const moneyOpts = { currency: currencyCode, krwPerUsd };
+  const visibleLoss = hasVisibleMoneyAmount(claim.lossAmount, moneyOpts) ? claim.lossAmount : null;
+  const visiblePart = hasVisibleMoneyAmount(claim.partCost, moneyOpts) ? claim.partCost : null;
+  const visibleLabor = hasVisibleMoneyAmount(claim.laborCost, moneyOpts) ? claim.laborCost : null;
+  const visiblePaint = hasVisibleMoneyAmount(claim.paintingCost, moneyOpts) ? claim.paintingCost : null;
+  const hasBreakdown = visiblePart != null || visibleLabor != null || visiblePaint != null;
 
   return (
     <div className="relative pl-4">
@@ -95,35 +104,35 @@ function ClaimRow({
                 <p className="text-xs font-semibold text-foreground mt-0.5 leading-snug">{typeLabel}</p>
               )}
             </div>
-            {claim.lossAmount != null && (
+            {visibleLoss != null && (
               <span className="text-[11px] tabular-nums text-sky-700 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/40 rounded-full px-2 py-0.5 shrink-0">
-                <ClaimAmount amount={claim.lossAmount} currencyCode={currencyCode} krwPerUsd={krwPerUsd} />
+                <ClaimAmount amount={visibleLoss} currencyCode={currencyCode} krwPerUsd={krwPerUsd} />
               </span>
             )}
           </div>
           {hasBreakdown && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-1.5 border-t border-border/60">
-              {claim.partCost != null && (
+              {visiblePart != null && (
                 <div>
                   <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{t("insurance_claim_part_cost")}</p>
                   <p className="text-[11px] font-medium tabular-nums">
-                    <ClaimAmount amount={claim.partCost} currencyCode={currencyCode} krwPerUsd={krwPerUsd} />
+                    <ClaimAmount amount={visiblePart} currencyCode={currencyCode} krwPerUsd={krwPerUsd} />
                   </p>
                 </div>
               )}
-              {claim.laborCost != null && (
+              {visibleLabor != null && (
                 <div>
                   <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{t("insurance_claim_labor_cost")}</p>
                   <p className="text-[11px] font-medium tabular-nums">
-                    <ClaimAmount amount={claim.laborCost} currencyCode={currencyCode} krwPerUsd={krwPerUsd} />
+                    <ClaimAmount amount={visibleLabor} currencyCode={currencyCode} krwPerUsd={krwPerUsd} />
                   </p>
                 </div>
               )}
-              {claim.paintingCost != null && (
+              {visiblePaint != null && (
                 <div>
                   <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{t("insurance_claim_painting_cost")}</p>
                   <p className="text-[11px] font-medium tabular-nums">
-                    <ClaimAmount amount={claim.paintingCost} currencyCode={currencyCode} krwPerUsd={krwPerUsd} />
+                    <ClaimAmount amount={visiblePaint} currencyCode={currencyCode} krwPerUsd={krwPerUsd} />
                   </p>
                 </div>
               )}

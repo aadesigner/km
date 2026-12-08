@@ -11,7 +11,6 @@ import { runOneShotCatalogMileageRepairOnBoot } from "./lib/mileageHistoryRepair
 import { runOneShotCarstatBadDateWipeOnBoot } from "./lib/carstatBadDateWipeJob.js";
 import { runOneShotCarstatVhrCdnRenormalizeOnBoot } from "./lib/carstatVhrCdnRenormalizeJob.js";
 import { runOneShotCarstatStolenUntriggerOnBoot } from "./lib/carstatStolenUntriggerJob.js";
-import { runOneShotWddhf0cb8ea891631KrInsuranceRepairOnBoot } from "./lib/wddhf0cb8ea891631KrInsuranceRepairJob.js";
 import { invalidatePublicSettingsCache } from "./routes/payments.js";
 import { patchSystemSettingsSchema } from "./lib/schemaPatches.js";
 import { getEffectiveSystemSettings, consolidateSystemSettingsRows } from "./lib/systemSettings.js";
@@ -166,10 +165,6 @@ const server = app.listen(port, "0.0.0.0", async () => {
   // One-shot: clear false-positive isStolen on all Carstat catalog + lookups.
   void runOneShotCarstatStolenUntriggerOnBoot().catch((e) =>
     logger.warn({ err: e }, "Failed one-shot Carstat stolen untrigger"),
-  );
-  // One-shot: fix WDDHF0CB8EA891631 KR insurance estimates (offline, no API).
-  void runOneShotWddhf0cb8ea891631KrInsuranceRepairOnBoot().catch((e) =>
-    logger.warn({ err: e }, "Failed one-shot WDD KR insurance repair"),
   );
   // VIN shards are written at runtime — Railway build cannot reach postgres.railway.internal.
   void refreshVinSitemapShards()

@@ -132,6 +132,25 @@ export function formatUsdAmount(usd: number): string {
   return `$${rounded.toLocaleString()}`;
 }
 
+/**
+ * Whether a cost line should appear in accident / claim UI.
+ * Hides null/≤0 and KRW crumbs that round to "$0" (e.g. ₩181 → $0).
+ */
+export function hasVisibleMoneyAmount(
+  amount: number | null | undefined,
+  opts?: {
+    currency?: AmountCurrencyCode | null;
+    krwPerUsd?: number | null;
+  },
+): boolean {
+  if (amount == null || !Number.isFinite(amount) || amount <= 0) return false;
+  const currency = opts?.currency ?? "USD";
+  if (currency === "KRW") {
+    return Math.round(convertKrwToUsd(amount, resolveKrwPerUsd(opts?.krwPerUsd))) >= 1;
+  }
+  return Math.round(amount) >= 1;
+}
+
 /** Live admin preview string for an amount + currency. */
 export function formatAdminAmountPreview(
   amountRaw: string,
