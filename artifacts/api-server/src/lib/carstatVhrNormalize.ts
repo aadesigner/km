@@ -2598,104 +2598,142 @@ export function normalizeCarstatVhrJsonPayloads(
               const c = claim as Record<string, unknown>;
               const claimDate = dateOnly(c.date);
               const cols = ["left", "center", "right"] as const;
-              let paidSum = 0;
-              let paidCount = 0;
-              let parts = 0;
-              let labor = 0;
-              let paint = 0;
-              const typedEntries: Array<{ type: string; paid: number; parts: number; labor: number; paint: number }> = [];
+              const partItems = Array.isArray(c.parts_description)
+                ? c.parts_description.map((x) => str(x)).filter(Boolean)
+                : [];
+              const partsCountDesc = partItems.length
+                ? `${partItems.length} repaired part${partItems.length === 1 ? "" : "s"}`
+                : null;
+              // One Carstat column row = one insurance event (do not merge same-day left/center/right).
+              type KrAccidentEntry = {
+                type: string;
+                paid: number | null;
+                estimate: number | null;
+                displayAmount: number | null;
+                parts: number;
+                labor: number;
+                paint: number;
+              };
+              const typedEntries: KrAccidentEntry[] = [];
               for (const col of cols) {
                 const list = Array.isArray(c[col]) ? c[col] : [];
                 for (const entry of list) {
                   if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
                   const e = entry as Record<string, unknown>;
-                  const paid = num(e.paid) ?? num(e.estimate);
+                  // Important: paid=0 must NOT block estimate (?? only skips null/undefined).
+                  const paidRaw = num(e.paid);
+                  const estimateRaw = num(e.estimate) ?? num(e.estimated) ?? num(e.estimate_amount);
+                  const paid = paidRaw != null && paidRaw > 0 ? paidRaw : null;
+                  const estimate = estimateRaw != null && estimateRaw > 0 ? estimateRaw : null;
                   const p = num(e.parts) ?? 0;
                   const l = num(e.labor) ?? 0;
                   const pt = num(e.paint) ?? 0;
-                  parts += p;
-                  labor += l;
-                  paint += pt;
-                  if (paid != null && paid > 0) {
-                    paidSum += paid;
-                    paidCount += 1;
-                    typedEntries.push({
-                      type: mapKoreanClaimType(e.type),
-                      paid,
-                      parts: p,
-                      labor: l,
-                      paint: pt,
-                    });
-                  }
+                  const mappedType = mapKoreanClaimType(e.type);
+                  const hasTypeCode = str(e.type) != null && str(e.type) !== "";
+                  if (paid == null && estimate == null && !p && !l && !pt && !hasTypeCode) continue;
+                  typedEntries.push({
+                    type: mappedType,
+                    paid,
+                    estimate,
+                    // Badge amount: insurance payment when paid; otherwise estimated repair cost.
+                    displayAmount: paid ?? estimate,
+                    parts: p,
+                    labor: l,
+                    paint: pt,
+                  });
                 }
               }
-              const paid = paidCount > 0 ? paidSum : null;
-              const partItems = Array.isArray(c.parts_description)
-                ? c.parts_description.map((x) => str(x)).filter(Boolean)
-                : [];
-              // Money summary for timelines — full part lists live in Korea repair parts / damage map.
-              const moneyDesc =
-                [
-                  paid != null ? `Paid ${paid.toLocaleString()} KRW` : null,
-                  parts ? `Parts ${parts.toLocaleString()} KRW` : null,
-                  labor ? `Labor ${labor.toLocaleString()} KRW` : null,
-                  paint ? `Paint ${paint.toLocaleString()} KRW` : null,
-                ].filter(Boolean).join(" · ") || null;
-              const partsCountDesc = partItems.length
-                ? `${partItems.length} repaired part${partItems.length === 1 ? "" : "s"}`
-                : null;
-              const claimDesc = moneyDesc ?? partsCountDesc;
 
-              if (typedEntries.length > 1) {
-                for (const te of typedEntries) {
+              const buildEntryDesc = (te: KrAccidentEntry, includePartsList: boolean): string | null => {
+                // Structured money lives in lossAmount / partCost / laborCost / paintingCost.
+                // Keep description for: estimate when payout is also present, and repaired-part names.
+                const bits = [
+                  te.estimate != null && te.paid != null
+                    ? `Estimated repair cost ${te.estimate.toLocaleString()} KRW`
+                    : null,
+                  te.paid != null && te.estimate == null
+                    ? `Paid ${te.paid.toLocaleString()} KRW`
+                    : null,
+                  includePartsList && partItems.length ? partItems.join("; ") : null,
+                ].filter(Boolean);
+                return bits.length ? bits.join(" · ") : null;
+              };
+
+              if (typedEntries.length > 0) {
+                typedEntries.forEach((te, idx) => {
+                  const claimDesc = buildEntryDesc(te, idx === 0);
                   insuranceClaims.push({
                     date: claimDate,
                     type: te.type,
-                    lossAmount: te.paid,
+                    lossAmount: te.displayAmount,
                     partCost: te.parts || null,
                     laborCost: te.labor || null,
                     paintingCost: te.paint || null,
                     description: claimDesc,
                   });
-                }
-              } else {
+                  accidents.push({
+                    date: claimDate,
+                    description: claimDesc ?? "Korean insurance accident",
+                    type: "insurance",
+                    lossAmount: te.displayAmount
+                      ?? ((te.parts || te.labor || te.paint)
+                        ? te.parts + te.labor + te.paint
+                        : null),
+                    partCost: te.parts || null,
+                    laborCost: te.labor || null,
+                    paintingCost: te.paint || null,
+                    currency: "KRW",
+                    country: "KR",
+                    severity: severityFromKoreanLoss(
+                      te.displayAmount
+                      ?? ((te.parts || te.labor || te.paint)
+                        ? te.parts + te.labor + te.paint
+                        : null),
+                    ),
+                  });
+                });
+                const totalDisplay = typedEntries.reduce((sum, te) => sum + (te.displayAmount ?? 0), 0);
+                const subtitle = typedEntries
+                  .map((te) => buildEntryDesc(te, false))
+                  .filter(Boolean)
+                  .join(" · ")
+                  || partsCountDesc
+                  || (totalDisplay > 0 ? `${totalDisplay.toLocaleString()} KRW` : null);
+                registryHistory.push({
+                  date: claimDate,
+                  type: "insurance",
+                  title: "Insurance accident",
+                  subtitle,
+                  amount: totalDisplay > 0 ? `${totalDisplay.toLocaleString()} KRW` : null,
+                });
+              } else if (partItems.length) {
+                // Parts-only row with no money columns — still surface as a claim stub.
                 insuranceClaims.push({
                   date: claimDate,
-                  type: typedEntries[0]?.type ?? "Insurance claim",
-                  lossAmount: paid,
-                  partCost: parts || null,
-                  laborCost: labor || null,
-                  paintingCost: paint || null,
-                  description: claimDesc,
+                  type: "Insurance claim",
+                  lossAmount: null,
+                  partCost: null,
+                  laborCost: null,
+                  paintingCost: null,
+                  description: partsCountDesc,
                 });
-              }
-              {
-                const lossForSeverity =
-                  paid
-                  ?? ((parts || 0) + (labor || 0) + (paint || 0) > 0
-                    ? (parts || 0) + (labor || 0) + (paint || 0)
-                    : null);
                 accidents.push({
                   date: claimDate,
-                  // Money summary only — part name lists belong in Korea repair parts.
-                  description: moneyDesc ?? partsCountDesc ?? "Korean insurance accident",
+                  description: partsCountDesc ?? "Korean insurance accident",
                   type: "insurance",
-                  lossAmount: paid ?? lossForSeverity,
-                  partCost: parts || null,
-                  laborCost: labor || null,
-                  paintingCost: paint || null,
+                  lossAmount: null,
                   currency: "KRW",
                   country: "KR",
-                  severity: severityFromKoreanLoss(lossForSeverity),
+                  severity: null,
+                });
+                registryHistory.push({
+                  date: claimDate,
+                  type: "insurance",
+                  title: "Insurance accident",
+                  subtitle: partsCountDesc,
+                  amount: null,
                 });
               }
-              registryHistory.push({
-                date: claimDate,
-                type: "insurance",
-                title: "Insurance accident",
-                subtitle: claimDesc,
-                amount: paid != null ? `${paid.toLocaleString()} KRW` : null,
-              });
             }
 
             const totals =
@@ -2883,13 +2921,29 @@ export function normalizeCarstatVhrJsonPayloads(
               });
             }
             pushExtra(vehicleExtras, "kr_export_date", "Export date", exportDate, exportDate);
+            if (expOdo != null) {
+              pushExtra(
+                vehicleExtras,
+                "kr_export_mileage",
+                "Export mileage",
+                `${expOdo.toLocaleString()} km`,
+                exportDate,
+              );
+            }
             if (exportDate) {
+              const exportDetails: Array<{ label: string; value: string }> = [
+                { label: "Date of occurrence", value: exportDate },
+              ];
+              if (expOdo != null) {
+                exportDetails.push({ label: "Mileage", value: `${expOdo.toLocaleString()} km` });
+              }
               registryHistory.push({
                 date: exportDate,
                 type: "export",
                 title: "Export declaration",
                 subtitle: expOdo != null ? `${expOdo.toLocaleString()} km` : null,
                 mileage: expOdo,
+                details: exportDetails,
               });
             }
             pushExtra(vehicleExtras, "kr_export_fuel", "Export fuel", str(exportData.fuel_name));

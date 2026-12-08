@@ -1,6 +1,7 @@
 import { netFromGrossAndMethodRows } from "./payment-processor-fees";
+import { estimateNetProfitEur, roundMoneyCents } from "./api-provider-fees";
 
-export type DaySeries = { date: string; count?: number; revenue?: number };
+export type DaySeries = { date: string; count?: number; revenue?: number; apiFees?: number };
 
 export type DashboardPeriod = "today" | "yesterday" | "week" | "month" | "lastMonth" | "quarter" | "year";
 
@@ -50,6 +51,12 @@ export type ExtendedStats = {
   totalNetRevenue?: number;
   /** All-time estimated processor fees (display-only). */
   totalProcessorFees?: number;
+  /** All-time estimated Carstat/VHR API fees (display-only). */
+  totalApiFees?: number;
+  /** All-time net profit after processor + API fees (display-only). */
+  totalNetProfit?: number;
+  /** Daily API fee series (UTC year-start / ~90d) for period cards. */
+  apiFeesByDay90?: Array<{ date: string; apiFees: number }>;
   qualifyingPaymentCount?: number;
   avgOrderValue?: number;
   revenueThisWeek?: number;
@@ -522,8 +529,12 @@ export type PeriodMetrics = {
   /** Bruto (customer paid) — charts/trends still use this. */
   revenue: number;
   revenueGross: number;
+  /** After processor fees only (legacy neto). */
   revenueNet: number;
   processorFees: number;
+  apiFees: number;
+  /** After processor + API fees. */
+  netProfit: number;
   checks: number;
   signups: number;
   revenueTrend: number | null;
@@ -531,16 +542,46 @@ export type PeriodMetrics = {
   signupsTrend: number | null;
 };
 
+function sumApiFeesInWindow(
+  series: Array<{ date: string; apiFees: number }> | undefined,
+  fromIsoInclusive: string,
+  toIsoExclusive?: string,
+): number {
+  if (!series?.length) return 0;
+  let total = 0;
+  for (const row of series) {
+    const d = normalizeDayKey(row.date);
+    if (!d || d < fromIsoInclusive) continue;
+    if (toIsoExclusive && d >= toIsoExclusive) continue;
+    total += Number(row.apiFees) || 0;
+  }
+  return roundMoneyCents(total);
+}
+
 function withRevenueNet(
-  base: Omit<PeriodMetrics, "revenueGross" | "revenueNet" | "processorFees">,
+  base: Omit<PeriodMetrics, "revenueGross" | "revenueNet" | "processorFees" | "apiFees" | "netProfit"> & {
+    apiFees?: number;
+  },
   methodRows?: PaymentMethodStat[] | null,
 ): PeriodMetrics {
   const net = netFromGrossAndMethodRows(base.revenue, methodRows);
+  const apiFees = roundMoneyCents(Number(base.apiFees) || 0);
   return {
-    ...base,
+    revenue: base.revenue,
+    checks: base.checks,
+    signups: base.signups,
+    revenueTrend: base.revenueTrend,
+    checksTrend: base.checksTrend,
+    signupsTrend: base.signupsTrend,
     revenueGross: net.revenueGross,
     revenueNet: net.revenueNet,
     processorFees: net.processorFees,
+    apiFees,
+    netProfit: estimateNetProfitEur({
+      amount: net.revenueGross,
+      processorFeeEur: net.processorFees,
+      apiFeeEur: apiFees,
+    }),
   };
 }
 
@@ -569,6 +610,29 @@ export function derivePeriodMetrics(
   const yearStartIso = utcYearStartIso();
 
   const methods = methodRows ?? stats.paymentsByMethod?.[period] ?? null;
+  const apiSeries = stats.apiFeesByDay90;
+
+  const apiFeesForPeriod = (() => {
+    switch (period) {
+      case "today":
+        return sumApiFeesInWindow(apiSeries, todayIso);
+      case "yesterday":
+        return sumApiFeesInWindow(apiSeries, yesterdayIso, todayIso);
+      case "week":
+        return sumApiFeesInWindow(apiSeries, weekStartIso);
+      case "month":
+        return sumApiFeesInWindow(apiSeries, monthStartIso);
+      case "lastMonth":
+        return sumApiFeesInWindow(apiSeries, lastMonthStartIso, monthStartIso);
+      case "quarter":
+        return sumApiFeesInWindow(apiSeries, quarterStartIso);
+      case "year":
+        // Year can exceed 90d series — prefer all-time only when viewing full year with no better slice.
+        return sumApiFeesInWindow(apiSeries, yearStartIso);
+      default:
+        return 0;
+    }
+  })();
 
   switch (period) {
     case "today":
@@ -576,6 +640,7 @@ export function derivePeriodMetrics(
         revenue: stats.revenueToday ?? sumSeriesInUtcWindow(revenueSeries, "revenue", todayIso),
         checks: stats.checksToday ?? sumSeriesInUtcWindow(checksSeries, "count", todayIso),
         signups: stats.signupsToday ?? sumSeriesInUtcWindow(usersSeries, "count", todayIso),
+        apiFees: apiFeesForPeriod,
         revenueTrend: trendPct(
           stats.revenueToday ?? 0,
           stats.revenueYesterday ?? 0,
@@ -594,6 +659,7 @@ export function derivePeriodMetrics(
         signups: stats.signupsYesterday ?? sumSeriesInUtcWindow(
           usersSeries, "count", yesterdayIso, todayIso,
         ),
+        apiFees: apiFeesForPeriod,
         revenueTrend: null,
         checksTrend: null,
         signupsTrend: null,
@@ -603,6 +669,7 @@ export function derivePeriodMetrics(
         revenue: stats.revenueThisWeek ?? sumSeriesInUtcWindow(revenueSeries, "revenue", weekStartIso),
         checks: stats.checksThisWeek ?? sumSeriesInUtcWindow(checksSeries, "count", weekStartIso),
         signups: stats.signupsThisWeek ?? sumSeriesInUtcWindow(usersSeries, "count", weekStartIso),
+        apiFees: apiFeesForPeriod,
         revenueTrend: trendPct(stats.revenueThisWeek ?? 0, stats.revenueLastWeek ?? 0),
         checksTrend: trendPct(stats.checksThisWeek ?? 0, stats.checksLastWeek ?? 0),
         signupsTrend: trendPct(stats.signupsThisWeek ?? 0, stats.signupsLastWeek ?? 0),
@@ -612,6 +679,7 @@ export function derivePeriodMetrics(
         revenue: stats.revenueThisMonth ?? sumSeriesInUtcWindow(revenueSeries, "revenue", monthStartIso),
         checks: stats.checksThisMonth ?? sumSeriesInUtcWindow(checksSeries, "count", monthStartIso),
         signups: stats.signupsThisMonth ?? sumSeriesInUtcWindow(usersSeries, "count", monthStartIso),
+        apiFees: apiFeesForPeriod,
         revenueTrend: trendPct(stats.revenueThisMonth ?? 0, stats.revenueLastMonth ?? 0),
         checksTrend: trendPct(stats.checksThisMonth ?? 0, stats.checksLastMonth ?? 0),
         signupsTrend: trendPct(stats.signupsThisMonth ?? 0, stats.signupsLastMonth ?? 0),
@@ -627,6 +695,7 @@ export function derivePeriodMetrics(
         signups: stats.signupsLastMonth ?? sumSeriesInUtcWindow(
           usersSeries, "count", lastMonthStartIso, monthStartIso,
         ),
+        apiFees: apiFeesForPeriod,
         revenueTrend: null,
         checksTrend: null,
         signupsTrend: null,
@@ -636,6 +705,7 @@ export function derivePeriodMetrics(
         revenue: sumSeriesInUtcWindow(revenueSeries, "revenue", quarterStartIso),
         checks: sumSeriesInUtcWindow(checksSeries, "count", quarterStartIso),
         signups: sumSeriesInUtcWindow(usersSeries, "count", quarterStartIso),
+        apiFees: apiFeesForPeriod,
         revenueTrend: null,
         checksTrend: null,
         signupsTrend: null,
@@ -645,6 +715,7 @@ export function derivePeriodMetrics(
         revenue: stats.revenueThisYear ?? sumSeriesInUtcWindow(revenueSeries, "revenue", yearStartIso),
         checks: stats.checksThisYear ?? sumSeriesInUtcWindow(checksSeries, "count", yearStartIso),
         signups: stats.signupsThisYear ?? sumSeriesInUtcWindow(usersSeries, "count", yearStartIso),
+        apiFees: apiFeesForPeriod,
         revenueTrend: null,
         checksTrend: null,
         signupsTrend: null,

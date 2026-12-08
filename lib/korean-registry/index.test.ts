@@ -47,6 +47,15 @@ describe("resolveRegistryDisplayMileage", () => {
       title: "Export declaration",
     })).toBe(94_210);
   });
+
+  it("keeps export mileage even when it matches listing odometer", () => {
+    expect(resolveRegistryDisplayMileage({
+      type: "export",
+      mileage: 106_526,
+      title: "Export declaration",
+      details: [{ label: "Date of occurrence", value: "2024-04-18" }],
+    }, { listingOdometer: 106_526 })).toBe(106_526);
+  });
 });
 
 describe("normalizeKrwAmountText", () => {
@@ -71,6 +80,21 @@ describe("sanitizeKoreanRepairKrwAmount", () => {
 
   it("prefers part/labor breakdown when benefit is inflated", () => {
     expect(sanitizeKoreanRepairKrwAmount(306_000_000, {
+      partCost: 2_500_000,
+      laborCost: 800_000,
+      paintingCost: 200_000,
+    })).toBe(3_500_000);
+  });
+
+  it("keeps mid-range insurance estimates even when parts/labor codes are tiny", () => {
+    expect(sanitizeKoreanRepairKrwAmount(759_249, {
+      laborCost: 444,
+      paintingCost: 314,
+    })).toBe(759_249);
+  });
+
+  it("collapses new-car-scale amounts onto part breakdown when components exist", () => {
+    expect(sanitizeKoreanRepairKrwAmount(30_000_000, {
       partCost: 2_500_000,
       laborCost: 800_000,
       paintingCost: 200_000,

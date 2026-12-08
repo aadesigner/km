@@ -142,6 +142,7 @@ function StatCell({
   compareLabel,
   footnote,
   subMetric,
+  profitBadge,
   sourceParts,
   icon: Icon,
   highlight,
@@ -155,8 +156,10 @@ function StatCell({
   compareLabel?: string;
   /** Small secondary line (e.g. legacy text footnote). */
   footnote?: string | null;
-  /** Compact secondary metric under the main value (e.g. Neto / fees). */
+  /** Compact secondary metric under the main value (e.g. Payment / API fees). */
   subMetric?: React.ReactNode;
+  /** Net profit badge under fees line. */
+  profitBadge?: React.ReactNode;
   /** Where revenue/signups came from — shown between value and label. */
   sourceParts?: Array<{ label: string; value: string; channel?: string }> | null;
   icon?: React.ElementType;
@@ -256,6 +259,7 @@ function StatCell({
               {subMetric}
             </p>
           ) : null}
+          {profitBadge ? <div className="mt-1.5">{profitBadge}</div> : null}
           {renderSourceBreakdown({ className: "mt-1.5 sm:mt-2" })}
           {compareLabel && trend != null && (
             <p className="text-[10px] sm:text-[11px] md:text-sm text-muted-foreground mt-1 truncate">
@@ -276,6 +280,7 @@ function StatCell({
           {subMetric ? (
             <p className="text-[10px] md:text-xs text-muted-foreground mt-1 leading-snug line-clamp-2 break-words">{subMetric}</p>
           ) : null}
+          {profitBadge ? <div className="mt-1">{profitBadge}</div> : null}
           {renderSourceBreakdown({ className: "mt-1.5" })}
           {compareLabel && trend != null && (
             <p className="text-[11px] md:text-sm text-muted-foreground mt-1 truncate">{compareLabel}</p>
@@ -652,14 +657,14 @@ export default function AdminOverview() {
       : undefined;
 
     const totalBruto = Number(stats.totalRevenue) || 0;
-    const totalNeto = Number(stats.totalNetRevenue);
     const totalFees = Number(stats.totalProcessorFees);
-    const allTimeNet = Number.isFinite(totalNeto)
-      ? totalNeto
-      : Math.max(0, totalBruto - (Number.isFinite(totalFees) ? totalFees : 0));
-    const allTimeFees = Number.isFinite(totalFees)
-      ? totalFees
-      : Math.max(0, totalBruto - allTimeNet);
+    const totalApi = Number(stats.totalApiFees);
+    const allTimeFees = Number.isFinite(totalFees) ? totalFees : 0;
+    const allTimeApi = Number.isFinite(totalApi) ? totalApi : 0;
+    const totalProfit = Number(stats.totalNetProfit);
+    const allTimeProfit = Number.isFinite(totalProfit)
+      ? totalProfit
+      : Math.max(0, totalBruto - allTimeFees - allTimeApi);
 
     return {
       periodMetrics,
@@ -680,8 +685,9 @@ export default function AdminOverview() {
       pendingOpen: stats.pendingVinChecksOpen ?? 0,
       recentPending: stats.recentPendingVinChecks ?? [],
       totalRevStr: fmtEuro(totalBruto),
-      totalNetStr: fmtEuro(allTimeNet),
       totalFeesStr: fmtEuro(allTimeFees),
+      totalApiFeesStr: fmtEuro(allTimeApi),
+      totalProfitStr: fmtEuro(allTimeProfit),
       cacheStr: `${Number(stats.cacheHitRate || 0).toFixed(1)}%`,
     };
   }, [stats, period, chartMetric, chartRange]);
@@ -884,8 +890,19 @@ export default function AdminOverview() {
               compareLabel={derived?.compareLabel}
               subMetric={
                 derived
-                  ? `Neto ${fmtEuro(derived.periodMetrics.revenueNet)} · Fees ${fmtEuro(derived.periodMetrics.processorFees)}`
+                  ? `Payment Fees ${fmtEuro(derived.periodMetrics.processorFees)} · API ${fmtEuro(derived.periodMetrics.apiFees)}`
                   : null
+              }
+              profitBadge={
+                derived ? (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] md:text-[11px] px-1.5 py-0 font-semibold border-emerald-500/50 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10"
+                    title="Net after PayPal/POK + estimated API costs"
+                  >
+                    Net profit {fmtEuro(derived.periodMetrics.netProfit)}
+                  </Badge>
+                ) : null
               }
               sourceParts={derived?.revenueSourceChips}
               icon={DollarSign}
@@ -1043,8 +1060,19 @@ export default function AdminOverview() {
               value={derived?.totalRevStr ?? "—"}
               subMetric={
                 derived
-                  ? `Neto ${derived.totalNetStr} · Fees ${derived.totalFeesStr}`
+                  ? `Payment Fees ${derived.totalFeesStr} · API ${derived.totalApiFeesStr}`
                   : null
+              }
+              profitBadge={
+                derived ? (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] md:text-[11px] px-1.5 py-0 font-semibold border-emerald-500/50 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10"
+                    title="Net after PayPal/POK + estimated API costs"
+                  >
+                    Net profit {derived.totalProfitStr}
+                  </Badge>
+                ) : null
               }
               icon={DollarSign}
             />

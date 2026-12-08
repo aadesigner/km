@@ -40,12 +40,17 @@ type AdminTransaction = {
   discountAmount: number | null;
   vinLookupId: number | null;
   createdAt: string;
+  estimatedProcessorFee?: number;
+  estimatedApiFee?: number;
+  estimatedNetProfit?: number;
 };
 
 type Summary = {
   totalRevenue: number;
   totalNetRevenue?: number;
   totalProcessorFees?: number;
+  totalApiFees?: number;
+  totalNetProfit?: number;
   counts: Record<string, number>;
 };
 
@@ -161,10 +166,11 @@ function useTransactions(page: number, status: string, search: string) {
   });
 }
 
-function SummaryCard({ label, value, subMetric, icon, className }: {
+function SummaryCard({ label, value, subMetric, profitBadge, icon, className }: {
   label: string;
   value: string;
   subMetric?: string | null;
+  profitBadge?: React.ReactNode;
   icon: React.ReactNode;
   className?: string;
 }) {
@@ -181,10 +187,42 @@ function SummaryCard({ label, value, subMetric, icon, className }: {
               {subMetric}
             </p>
           ) : null}
+          {profitBadge ? <div className="mt-1">{profitBadge}</div> : null}
           <p className="text-xs text-muted-foreground font-medium mt-0.5">{label}</p>
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function fmtFee(n: number | undefined | null): string {
+  const v = Number(n);
+  if (!Number.isFinite(v) || v <= 0) return "€0.00";
+  return `€${v.toFixed(2)}`;
+}
+
+function TxFeesCell({ tx }: { tx: AdminTransaction }) {
+  const pay = Number(tx.estimatedProcessorFee) || 0;
+  const api = Number(tx.estimatedApiFee) || 0;
+  const profit = Number.isFinite(Number(tx.estimatedNetProfit))
+    ? Number(tx.estimatedNetProfit)
+    : Math.max(0, (Number(tx.amount) || 0) - pay - api);
+  const show = tx.status === "completed" || tx.status === "revoked";
+  if (!show || !(Number(tx.amount) > 0)) {
+    return <span className="text-muted-foreground text-xs">—</span>;
+  }
+  return (
+    <div className="min-w-0 space-y-0.5">
+      <p className="text-[10px] text-muted-foreground tabular-nums leading-tight">
+        Pay {fmtFee(pay)} · API {fmtFee(api)}
+      </p>
+      <Badge
+        variant="outline"
+        className="text-[10px] px-1.5 py-0 font-semibold border-emerald-500/50 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10"
+      >
+        Net {fmtFee(profit)}
+      </Badge>
+    </div>
   );
 }
 
@@ -307,8 +345,26 @@ export default function AdminTransactions() {
           value={summary ? `€${summary.totalRevenue.toFixed(2)}` : "—"}
           subMetric={
             summary
-              ? `Neto €${Number(summary.totalNetRevenue ?? Math.max(0, summary.totalRevenue - (summary.totalProcessorFees ?? 0))).toFixed(2)} · Fees €${Number(summary.totalProcessorFees ?? 0).toFixed(2)}`
+              ? `Payment Fees €${Number(summary.totalProcessorFees ?? 0).toFixed(2)} · API €${Number(summary.totalApiFees ?? 0).toFixed(2)}`
               : null
+          }
+          profitBadge={
+            summary ? (
+              <Badge
+                variant="outline"
+                className="text-[10px] px-1.5 py-0 font-semibold border-emerald-500/50 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10"
+              >
+                Net profit €{Number(
+                  summary.totalNetProfit
+                    ?? Math.max(
+                      0,
+                      summary.totalRevenue
+                        - (summary.totalProcessorFees ?? 0)
+                        - (summary.totalApiFees ?? 0),
+                    ),
+                ).toFixed(2)}
+              </Badge>
+            ) : null
           }
           icon={<DollarSign className="h-4 w-4 text-green-600" />}
         />
@@ -369,6 +425,7 @@ export default function AdminTransactions() {
                   <TableHead>User</TableHead>
                   <TableHead>VIN</TableHead>
                   <TableHead>Amount</TableHead>
+                  <TableHead>Fees</TableHead>
                   <TableHead>Coupon</TableHead>
                   <TableHead>Method</TableHead>
                   <TableHead>Order ID</TableHead>
@@ -380,14 +437,14 @@ export default function AdminTransactions() {
                 {isLoading ? (
                   Array.from({ length: 8 }).map((_, i) => (
                     <TableRow key={i}>
-                      {Array.from({ length: 9 }).map((_, j) => (
+                      {Array.from({ length: 10 }).map((_, j) => (
                         <TableCell key={j}><Skeleton className="h-4 w-20" /></TableCell>
                       ))}
                     </TableRow>
                   ))
                 ) : (data?.items ?? []).length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
+                    <TableCell colSpan={10} className="text-center py-12 text-muted-foreground">
                       <div className="flex flex-col items-center gap-2">
                         <CreditCard className="h-8 w-8 opacity-30" />
                         <p className="text-sm">No transactions found</p>
@@ -426,6 +483,9 @@ export default function AdminTransactions() {
                             (-{tx.discountAmount.toFixed(2)})
                           </span>
                         ) : null}
+                      </TableCell>
+                      <TableCell>
+                        <TxFeesCell tx={tx} />
                       </TableCell>
                       <TableCell className="text-xs">
                         {tx.couponCode

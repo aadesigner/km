@@ -48,6 +48,21 @@ export function ensureExpandableDetails(input: {
     }
   }
 
+  const hasMileageDetail = details.some((d) =>
+    /mileage|odometer|주행거리|driving\s*distance/i.test(d.label),
+  );
+  if (
+    input.mileage != null
+    && Number.isFinite(input.mileage)
+    && input.mileage > 0
+    && !hasMileageDetail
+  ) {
+    details = [
+      ...details,
+      { label: "Mileage", value: `${Number(input.mileage).toLocaleString()} km` },
+    ];
+  }
+
   if (details.length > 0) return { title, details };
 
   const rows: HistoryDetailRow[] = [];

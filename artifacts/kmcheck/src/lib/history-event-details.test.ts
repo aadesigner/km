@@ -27,7 +27,7 @@ describe("ensureExpandableDetails", () => {
       details: [{ label: "Inspection station", value: "Seoul" }],
       date: "2024-06-11",
     });
-    expect(out.details).toEqual([{ label: "Inspection station", value: "Seoul" }]);
+    expect(out.details.some((d) => /inspection station/i.test(d.label) && d.value === "Seoul")).toBe(true);
   });
 
   it("synthesizes details from date when none exist", () => {
@@ -46,5 +46,15 @@ describe("ensureExpandableDetails", () => {
     });
     expect(out.title).toBe("License plate");
     expect(out.details[0]).toEqual({ label: "License plate", value: "서울12가3456" });
+  });
+
+  it("appends mileage onto export cards that only have date of occurrence", () => {
+    const out = ensureExpandableDetails({
+      title: "Export declaration",
+      details: [{ label: "Date of occurrence", value: "April 18, 2024" }],
+      mileage: 106_526,
+    });
+    expect(out.details.some((d) => /occurrence/i.test(d.label))).toBe(true);
+    expect(out.details.some((d) => /mileage/i.test(d.label) && /106,?526\s*km/i.test(d.value))).toBe(true);
   });
 });

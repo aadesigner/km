@@ -729,14 +729,28 @@ export function ensureExportRegistryEvent<T extends RegistryHistoryLike>(
     const existing = registry[existingIdx]!;
     const needsKm = (existing.mileage == null || existing.mileage <= 0) && exportKm != null && exportKm > 0;
     const needsDate = !cleanDisplayText(existing.date) && cleanDisplayText(exportMileage?.date);
-    if (!needsKm && !needsDate) return registry;
+    const hasMileageDetail = (existing.details ?? []).some((row) =>
+      /mileage|odometer|주행거리|driving\s*distance/i.test(String(row.label ?? "")),
+    );
+    const needsMileageDetail =
+      !hasMileageDetail
+      && ((needsKm ? exportKm : existing.mileage) != null)
+      && Number(needsKm ? exportKm : existing.mileage) > 0;
+    if (!needsKm && !needsDate && !needsMileageDetail) return registry;
     const next = { ...existing } as T;
     if (needsDate) next.date = cleanDisplayText(exportMileage?.date);
-    if (needsKm) {
+    const kmForCard = needsKm ? exportKm : existing.mileage;
+    if (needsKm && exportKm != null) {
       next.mileage = exportKm;
       if (!cleanDisplayText(next.subtitle)) {
         next.subtitle = `${exportKm.toLocaleString()} km`;
       }
+    }
+    if (needsMileageDetail && kmForCard != null && Number(kmForCard) > 0) {
+      next.details = [
+        ...(existing.details ?? []),
+        { label: "Mileage", value: `${Number(kmForCard).toLocaleString()} km` },
+      ];
     }
     const copy = registry.slice();
     copy[existingIdx] = next;

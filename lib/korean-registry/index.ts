@@ -54,9 +54,17 @@ export function koreanRepairComponentSum(parts: KoreanRepairCostParts): number {
   return (parts.partCost ?? 0) + (parts.laborCost ?? 0) + (parts.paintingCost ?? 0);
 }
 
+function isExportRegistryLike(event: RegistryLike & { title?: string | null }): boolean {
+  const type = (event.type ?? "").trim().toLowerCase();
+  if (type === "export") return true;
+  return /export\s*declaration|export\s*date|\bexport\b|수출|экспорт/i.test(
+    String((event as { title?: string | null }).title ?? ""),
+  );
+}
+
 /** Mileage shown on registry cards — never listing odometer leaks onto blocked types. */
 export function resolveRegistryDisplayMileage(
-  event: RegistryLike,
+  event: RegistryLike & { title?: string | null },
   opts?: { listingOdometer?: number | null },
 ): number | null {
   const mileage = event.mileage;
@@ -64,6 +72,10 @@ export function resolveRegistryDisplayMileage(
 
   const type = event.type ?? "other";
   if (TYPES_WITHOUT_MILEAGE.has(type)) return null;
+
+  // Export declaration km often becomes the report's overall odometer — still show it
+  // on the export card (Date of occurrence alone is not enough).
+  if (isExportRegistryLike(event)) return mileage;
 
   const explicit = hasExplicitRegistryMileage(event);
   // Listing scrapes often stamp the same km onto every registry row — drop unless
@@ -224,7 +236,16 @@ export function sanitizeKoreanRepairKrwAmount(
     return null;
   }
 
-  if (hasComponents && krw > components * 8) return components;
+  // Only collapse when the headline amount looks like a new-car list price stuck in a
+  // repair field. Mid-range Korean insurance *estimates* are often >> tiny parts/labor/paint
+  // codes from Carstat (paid=0, estimate hundreds of thousands) — keep those estimates.
+  if (
+    hasComponents
+    && krw >= MIN_PLAUSIBLE_NEW_CAR_LIST_KRW
+    && krw > components * 8
+  ) {
+    return components;
+  }
 
   return Math.round(krw);
 }

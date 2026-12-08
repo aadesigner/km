@@ -151,7 +151,15 @@ import {
 import {
   SQL_PAYMENT_ESTIMATED_FEE,
   SQL_PAYMENT_ESTIMATED_NET,
+  estimateProcessorFee,
+  roundMoneyCents as roundProcessorCents,
 } from "../lib/payment-processor-fees.js";
+import {
+  computeCollectedPaymentApiFeeTotals,
+  estimateApiFeesForPaymentIds,
+  invalidatePaymentApiFeeTotalsCache,
+} from "../lib/paymentApiFees.js";
+import { estimateNetProfitEur } from "../lib/api-provider-fees.js";
 import { invalidateAdminStatsCache, registerAdminStatsInvalidationHook } from "../lib/adminStatsInvalidation.js";
 import { validateAnalyticsSettingsPatch, validateAnalyticsSettingsMerged } from "../lib/analyticsIds.js";
 import { validateProviderBaseUrl } from "../lib/providerUrl.js";
@@ -458,6 +466,7 @@ async function loadAdminStatsPayload() {
     signupsByCountryRaw,
     purchasesByCountryRaw,
     paymentsByMethodRaw,
+    apiFeeTotals,
   ] = await Promise.all([
     // Merge totals + today count + weekly trends into one query
     db.execute(sql`
@@ -655,6 +664,7 @@ async function loadAdminStatsPayload() {
       GROUP BY 1, 2
       ORDER BY date ASC
     `),
+    computeCollectedPaymentApiFeeTotals(),
   ]);
 
   const { salesRows: salesBySourceRows, signupRows: signupsByChannelRows } =
@@ -693,6 +703,10 @@ async function loadAdminStatsPayload() {
   const totalRevenue = Number(agg.total_revenue ?? 0);
   const totalNetRevenue = Number(agg.total_net_revenue ?? 0);
   const totalProcessorFees = Number(agg.total_processor_fees ?? 0);
+  const totalApiFees = Number(apiFeeTotals.totalApiFees ?? 0);
+  const totalNetProfit = roundProcessorCents(
+    Math.max(0, totalRevenue - totalProcessorFees - totalApiFees),
+  );
   const qualifyingPaymentCount = Number(agg.qualifying_payment_count ?? 0);
   const revenueThisWeek = Number(agg.revenue_this_week ?? 0);
   const revenueLastWeek = Number(agg.revenue_last_week ?? 0);
@@ -759,6 +773,9 @@ async function loadAdminStatsPayload() {
     totalRevenue,
     totalNetRevenue,
     totalProcessorFees,
+    totalApiFees,
+    totalNetProfit,
+    apiFeesByDay90: apiFeeTotals.apiFeesByDay,
     qualifyingPaymentCount,
     avgOrderValue: Number(agg.avg_paid_order_value ?? 0),
     revenueThisWeek,
@@ -818,6 +835,7 @@ const adminStatsCache = makeTtlCache<Awaited<ReturnType<typeof loadAdminStatsPay
 
 registerAdminStatsInvalidationHook(() => {
   adminStatsCache.invalidate();
+  invalidatePaymentApiFeeTotalsCache();
   invalidateAdminAnalyticsCache();
 });
 
@@ -3520,7 +3538,7 @@ router.get("/admin/transactions", requireStaff, async (req, res) => {
     .from(paymentsTable)
     .leftJoin(usersTable, eq(paymentsTable.userId, usersTable.id));
 
-  const [rawItems, countResult, summaryResult, netSummaryResult] = await Promise.all([
+  const [rawItems, countResult, summaryResult, netSummaryResult, apiFeeTotals] = await Promise.all([
     (where ? baseQuery.where(where) : baseQuery)
       .orderBy(desc(paymentsTable.createdAt))
       .limit(limit)
@@ -3553,7 +3571,10 @@ router.get("/admin/transactions", requireStaff, async (req, res) => {
       FROM payments p
       WHERE ${sql.raw(SQL_COLLECTED_REVENUE_ROW_FILTER)}
     `),
+    computeCollectedPaymentApiFeeTotals(),
   ]);
+
+  const pageApiFees = await estimateApiFeesForPaymentIds(rawItems.map((r) => r.id));
 
   const items = rawItems.map((row) => {
     const paymentMethod = row.pokOrderId
@@ -3565,10 +3586,20 @@ router.get("/admin/transactions", requireStaff, async (req, res) => {
           : row.amount === 0
             ? "free"
             : null;
+    const estimatedProcessorFee = estimateProcessorFee(row.amount, paymentMethod);
+    const estimatedApiFee = pageApiFees.get(row.id) ?? 0;
+    const estimatedNetProfit = estimateNetProfitEur({
+      amount: row.amount,
+      processorFeeEur: estimatedProcessorFee,
+      apiFeeEur: estimatedApiFee,
+    });
     return {
       ...row,
       paymentMethod,
       providerOrderId: row.pokOrderId ?? row.paypalOrderId ?? null,
+      estimatedProcessorFee,
+      estimatedApiFee,
+      estimatedNetProfit,
     };
   });
 
@@ -3585,13 +3616,24 @@ router.get("/admin/transactions", requireStaff, async (req, res) => {
   };
   const totalNetRevenue = Number(netRow.total_net_revenue ?? 0);
   const totalProcessorFees = Number(netRow.total_processor_fees ?? 0);
+  const totalApiFees = Number(apiFeeTotals.totalApiFees ?? 0);
+  const totalNetProfit = roundProcessorCents(
+    Math.max(0, totalRevenue - totalProcessorFees - totalApiFees),
+  );
 
   res.json({
     items,
     total: countResult[0]?.total ?? 0,
     page,
     limit,
-    summary: { totalRevenue, totalNetRevenue, totalProcessorFees, counts },
+    summary: {
+      totalRevenue,
+      totalNetRevenue,
+      totalProcessorFees,
+      totalApiFees,
+      totalNetProfit,
+      counts,
+    },
   });
 });
 

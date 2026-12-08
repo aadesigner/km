@@ -45,6 +45,10 @@ import {
   applyCarstatAccidentConsistencyForServe,
   applyCarstatNotStolenForServe,
 } from "./carstatStolenUntrigger.js";
+import {
+  WDDHF0CB8EA891631_VIN,
+  repairWddhf0cb8ea891631KrInsurance,
+} from "./wddhf0cb8ea891631KrInsuranceRepair.js";
 import { isKoreaVehicleCountry, parseKmFromText, resolveLatestOdometerKm } from "@workspace/odometer-resolve";
 import {
   normalizeKrwAmountText,
@@ -740,8 +744,13 @@ export async function enrichVinReportDataForServe(
   const notStolen = applyCarstatNotStolenForServe(withFlags, providerName);
   // Drop inspection "완전무사고" extras that contradict real insurance accidents.
   const consistent = applyCarstatAccidentConsistencyForServe(notStolen, providerName);
+  // Offline one-VIN KR insurance estimate repair (until DB one-shot persists it).
+  const forServe =
+    normalizedVin === WDDHF0CB8EA891631_VIN
+      ? repairWddhf0cb8ea891631KrInsurance(consistent).data
+      : consistent;
   // Cached reports may still hold Carstat RU / Hangul labels — translate on every serve.
-  return translateNormalizedReportRuToEn(consistent);
+  return translateNormalizedReportRuToEn(forServe);
 }
 
 /** Push stamped catalog report data to every lookup row for a VIN (admin save / publish). */
@@ -3241,6 +3250,9 @@ export function classifyKoreanRegistryTitle(title: string): string {
   if (/내차\s*피해|보험\s*처리|insurance processing|repair processing/i.test(raw)) {
     return "insurance_event";
   }
+  if (/export\s*declaration|export\s*date|\bexport\b|수출\s*신고|수출신고|экспорт/i.test(raw) || /\bexport\b/.test(t)) {
+    return "export";
+  }
   return "other";
 }
 
@@ -3825,7 +3837,10 @@ function mapKoreanRegistryContentItem(
     details.push({ label: key, value });
   }
 
-  if (!mileageFromField && (type === "inspection" || type === "owner_change" || type === "other")) {
+  if (
+    !mileageFromField
+    && (type === "inspection" || type === "owner_change" || type === "export" || type === "other")
+  ) {
     mileage =
       parseKmFromText(subtitle)
       ?? parseKmFromText(title)

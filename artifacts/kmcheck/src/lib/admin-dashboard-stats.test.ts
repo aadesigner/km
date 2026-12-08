@@ -87,6 +87,21 @@ describe("derivePeriodMetrics", () => {
     // 100*0.039 + 5*0.30 = 5.4
     expect(m.processorFees).toBe(5.4);
     expect(m.revenueNet).toBe(94.6);
+    expect(m.apiFees).toBe(0);
+    expect(m.netProfit).toBe(94.6);
+  });
+
+  it("subtracts API fees from net profit", () => {
+    const withApi: ExtendedStats = {
+      ...baseStats,
+      apiFeesByDay90: [{ date: new Date().toISOString().slice(0, 10), apiFees: 2.5 }],
+    };
+    const m = derivePeriodMetrics(withApi, "today", [
+      { method: "paypal", count: 5, revenue: 100 },
+    ]);
+    expect(m.apiFees).toBe(2.5);
+    expect(m.processorFees).toBe(5.4);
+    expect(m.netProfit).toBe(92.1);
   });
 });
 

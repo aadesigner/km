@@ -129,9 +129,9 @@ function ClaimRow({
               )}
             </div>
           )}
-          {displayDescription && !hasBreakdown && (
+          {displayDescription ? (
             <p className="text-[11px] text-muted-foreground pt-0.5 leading-snug">{displayDescription}</p>
-          )}
+          ) : null}
         </div>
       </div>
     </div>

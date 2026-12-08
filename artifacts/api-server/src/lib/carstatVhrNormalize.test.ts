@@ -814,8 +814,9 @@ describe("carstatVhrNormalize", () => {
     expect(out.ownerHistory?.length).toBe(1);
     expect(out.insuranceClaims?.[0]?.lossAmount).toBe(6217990);
     expect(out.insuranceClaims?.[0]?.type).toBe("insurance_own_damage");
-    const novClaimAccident = out.accidents?.find((a) => a.date === "2024-11-08");
-    expect(novClaimAccident?.lossAmount).toBe(266880);
+    const novClaimAccidents = (out.accidents ?? []).filter((a) => a.date === "2024-11-08");
+    expect(novClaimAccidents.reduce((sum, a) => sum + (a.lossAmount ?? 0), 0)).toBe(266880);
+    expect(novClaimAccidents.length).toBe(3);
     const novTyped = out.insuranceClaims?.filter((c) => c.date === "2024-11-08") ?? [];
     expect(novTyped.length).toBe(3);
     expect(novTyped.some((c) => c.type === "insurance_own_damage" && c.lossAmount === 67680)).toBe(true);
@@ -1634,6 +1635,60 @@ describe("carstatVhrNormalize", () => {
     expect(
       simplifyInspectionAccidentDescription("Front Bumper", "Cosmetic repair"),
     ).toBe("Front Bumper: Cosmetic repair");
+  });
+
+  it("keeps estimate when paid is 0 and splits same-day insurance column events", () => {
+    const out = normalizeCarstatVhrJsonPayloads([
+      {
+        schema_version: 2,
+        source: {
+          id: 68,
+          sections: [{
+            type: "korean_insurance",
+            items: [{
+              korea_section: "accidents_detail",
+              data: {
+                items: [
+                  {
+                    date: "2022-06-28",
+                    center: [{ type: "2", paid: 0, estimate: 759_249, parts: 0, labor: 444, paint: 314 }],
+                  },
+                  {
+                    date: "2021-09-26",
+                    parts_description: [
+                      "Door (Rear | Automatic Door) (Sheet Metal)",
+                      "Door (Front Right | Automatic Door) (Sheet Metal)",
+                    ],
+                    left: [{ type: "2", paid: 0, estimate: 1_174_000, parts: 0, labor: 288, paint: 886 }],
+                    center: [{ type: "3", paid: 0, estimate: 599_869, parts: 407, labor: 60, paint: 131 }],
+                  },
+                  {
+                    date: "2015-02-08",
+                    center: [{ type: "1", paid: 1_954_000, estimate: 0, parts: 0, labor: 0, paint: 0 }],
+                  },
+                ],
+              },
+            }],
+          }],
+        },
+      },
+    ], { vin: "KNADN412BB6123456" });
+
+    const jun = out.insuranceClaims?.find((c) => c.date === "2022-06-28");
+    expect(jun?.lossAmount).toBe(759_249);
+    expect(jun?.type).toBe("insurance_third_party_own_damage");
+    expect(jun?.laborCost).toBe(444);
+    expect(jun?.paintingCost).toBe(314);
+
+    const sep = out.insuranceClaims?.filter((c) => c.date === "2021-09-26") ?? [];
+    expect(sep).toHaveLength(2);
+    expect(sep.some((c) => c.type === "insurance_third_party_own_damage" && c.lossAmount === 1_174_000)).toBe(true);
+    expect(sep.some((c) => c.type === "insurance_third_party" && c.lossAmount === 599_869 && c.partCost === 407)).toBe(true);
+    expect(sep.some((c) => /Door \(Rear/i.test(c.description ?? ""))).toBe(true);
+
+    const feb = out.insuranceClaims?.find((c) => c.date === "2015-02-08");
+    expect(feb?.lossAmount).toBe(1_954_000);
+    expect(feb?.type).toBe("insurance_own_damage");
   });
 
   it("keeps KR as catalog country for EU WMI cars with real Korean insurance", () => {
