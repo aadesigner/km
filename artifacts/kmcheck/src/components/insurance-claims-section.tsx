@@ -88,6 +88,9 @@ function ClaimRow({
   const descriptionForUi = stripInsuranceCostBreakdownFromDescription(claim.description, {
     stripBreakdown: hasBreakdown,
     stripLossNarrative: visibleLoss != null,
+    // Provider descriptions sometimes include a long "component operations list"
+    // (e.g. "No. 1 Muffler (Detachable); ...") that is redundant below the grid.
+    stripComponentList: true,
   });
   const displayDescription = descriptionForUi
     ? translateInsuranceClaimDescription(t, descriptionForUi)

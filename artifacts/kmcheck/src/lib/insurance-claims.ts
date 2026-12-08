@@ -66,6 +66,11 @@ export function stripInsuranceCostBreakdownFromDescription(
     stripBreakdown?: boolean;
     /** Loss amount is already on the badge. */
     stripLossNarrative?: boolean;
+    /**
+     * Hide verbose "component operations list" descriptions that show up as:
+     * "No. 1 Muffler (Detachable); ... Various instrument cables (detachable); ..."
+     */
+    stripComponentList?: boolean;
   },
 ): string | null {
   if (!description?.trim()) return null;
@@ -82,6 +87,24 @@ export function stripInsuranceCostBreakdownFromDescription(
       /\b(?:paid|estimated\s*repair\s*cost)\s*[: ]?\s*[₩$€]?\s*[\d,.\s]+\s*(?:krw|won)?/gi,
       "",
     );
+  }
+
+  if (opts?.stripComponentList) {
+    // Heuristic: a component operations list is typically:
+    // - semicolon-separated segments
+    // - frequent parentheses describing work state: Detachable/Removable/replacement/replace/Sheet Metal/Automatic Door
+    // - often starts with "No. <n>"
+    const looksLikeComponentOpsList =
+      /\bNo\.\s*\d+/i.test(out)
+      || (
+        // Many segments + at least one common work-state keyword in parentheses.
+        (out.match(/;/g)?.length ?? 0) >= 2
+        && /\(([^)]+)\)/.test(out)
+        && /\b(detachable|removable|replacement|replace|sheet\s*metal|automatic\s*door)\b/i.test(out)
+      );
+    if (looksLikeComponentOpsList && /\((detachable|removable|replacement|replace|sheet\s*metal|automatic\s*door)[^)]+\)/i.test(out)) {
+      return null;
+    }
   }
 
   out = out
