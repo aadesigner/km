@@ -260,7 +260,8 @@ export function canIncludeKoreanInsuranceInCheck(): boolean {
 
 /**
  * Korean WMI only (K*). Prefer shouldForceKoreanInsuranceReport() for full
- * Korean-market gating (country / inspections signals for import VINs).
+ * gating — that always allows last-resort force-buy of source 68 for any VIN,
+ * and sets koreanMarket from WMI / country / inspections / catalog.
  */
 export function isForceKoreanInsuranceVin(vin: string): boolean {
   return /^K/i.test(vin.trim());

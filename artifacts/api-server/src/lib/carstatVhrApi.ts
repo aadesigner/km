@@ -15,9 +15,11 @@
  * translate string leaves to English before normalize. HTML is secondary only.
  *
  * KR check quota: peeks never ask source 68. Fulfill includes 68 only when
- * quota allows; otherwise force:true 68 for Korean-market VINs (± companions).
- * Post-pay last resort: Korean-market VINs always get a 68 buy attempt (force
- * when check missed/flaky); empty/failed → VIN_NO_DATA → pending_manual.
+ * quota allows; otherwise force:true 68 when buying without a confirmed check.
+ * Post-pay last resort (all VINs): if /checks finds nothing buyable, force-buy
+ * source 68; data → deliver, empty/failed → VIN_NO_DATA → pending_manual.
+ * Korean-market VINs still attach 68 as a companion when other sources matched
+ * but the check missed/flaked on 68.
  */
 import { and, eq } from "drizzle-orm";
 import { db, providersTable } from "@workspace/db";
@@ -364,29 +366,40 @@ export function mergeForcedKoreanIntoSelection(
   return merged.sort((a, b) => order(a.sourceId) - order(b.sourceId));
 }
 
+export type ForceKoreanInsuranceGate = {
+  /** Buy source 68 with force:true when check missed it / as empty-check last resort. */
+  force: boolean;
+  reason: string;
+  /**
+   * True when this VIN looks like a Korean-market dossier (K* / Korea country /
+   * inspections). Companion attach (add 68 next to archive/history) only when true.
+   * Last-resort empty-check force-buy applies to every VIN (`force` always true).
+   */
+  koreanMarket: boolean;
+};
+
 /**
- * When KR check quota is low, decide whether to force-buy source 68 without a check.
+ * Decide whether to force-buy source 68 (and whether this is a Korean-market VIN).
  *
  * Cheap by design — never used on checkout peek, and never starts a new VHR
- * /checks round-trip (that would slow pay/grant and risk double work). Relies on:
- * - Korean WMI (K*)
- * - sync WMI country decode
- * - one catalog row read (Korea country already stored)
- * - inspections signal remembered from a check that already ran (peek or fulfill)
+ * /checks round-trip. Korean-market signals (WMI / country / inspections / catalog)
+ * set `koreanMarket` so we attach 68 beside other matched sources. Every VIN gets
+ * `force: true` as last resort when /checks finds nothing buyable — buy 68; if
+ * empty → VIN_NO_DATA → pending_manual.
  */
 export async function shouldForceKoreanInsuranceReport(
   vin: string,
-): Promise<{ force: boolean; reason: string }> {
+): Promise<ForceKoreanInsuranceGate> {
   const normalized = vin.trim().toUpperCase();
   if (isForceKoreanInsuranceVin(normalized)) {
-    return { force: true, reason: "korean_wmi" };
+    return { force: true, reason: "korean_wmi", koreanMarket: true };
   }
 
   // Sync — no I/O. Import WMI country only (e.g. still "Germany" for WDD…).
   try {
     const { decodeCountry } = await import("@workspace/vin-decode");
     if (looksLikeKoreanMarketCountry(decodeCountry(normalized))) {
-      return { force: true, reason: "decode_country_korea" };
+      return { force: true, reason: "decode_country_korea", koreanMarket: true };
     }
   } catch {
     // ignore
@@ -394,7 +407,7 @@ export async function shouldForceKoreanInsuranceReport(
 
   // Already collected during peek/fulfill check — Map lookup only.
   if (readVhrMarketInspectionsSignal(normalized) === true) {
-    return { force: true, reason: "vhr_inspections_signal" };
+    return { force: true, reason: "vhr_inspections_signal", koreanMarket: true };
   }
 
   // Single DB read — only path with I/O; skipped when WMI/cache already matched.
@@ -405,13 +418,14 @@ export async function shouldForceKoreanInsuranceReport(
       ? (catalog.data as Record<string, unknown>)
       : null;
     if (looksLikeKoreanMarketCountry(data?.country)) {
-      return { force: true, reason: "catalog_country_korea" };
+      return { force: true, reason: "catalog_country_korea", koreanMarket: true };
     }
   } catch {
     // ignore catalog failures
   }
 
-  return { force: false, reason: "no_korean_market_signal" };
+  // All VINs: last-resort force-buy of 68 when nothing else is buyable.
+  return { force: true, reason: "last_resort_all_vins", koreanMarket: false };
 }
 
 type VhrSourceCheck = {
@@ -1139,10 +1153,10 @@ function isVhrNoDataError(err: unknown): boolean {
  * Partial success (at least one report with usable structured data) is delivered.
  *
  * Korean Insurance (68) last resort (post-pay only):
- * - For Korean-market VINs, always ensure 68 is purchased — even when /checks is flaky
- *   or returned other sources without 68 (provider KR-check troubles).
+ * - When /checks finds nothing buyable, force-buy 68 for every VIN.
+ * - Korean-market VINs also attach 68 when check matched other sources but missed 68.
  * - Buy with force:true when check did not confirm 68.
- * - If 68 buy fails without force, retry once with force:true.
+ * - If 68 buy fails without force, retry once with force:true (when gate.force).
  * - If nothing usable comes back → VIN_NO_DATA (fulfillment → pending_manual).
  */
 export async function fetchCarstatVhrReport(
@@ -1172,24 +1186,19 @@ export async function fetchCarstatVhrReport(
     if (check.status === "exists") {
       toBuy = [...check.selectedSources];
     } else {
+      // Last resort for all VINs: force-buy 68 (± cached companions).
       const gate = await getForceGate();
-      if (gate.force) {
-        forceKorean = true;
-        // Pair forced 68 with inspections/archive remembered from peek/check (never inspections alone).
-        toBuy = buildForcedKoreanBuyList(normalized);
-        logger.info({
-          msg: "carstat_vhr_force_68_no_check",
-          vin: normalized,
-          reason: gate.reason,
-          checkStatus: check.status,
-          selected: toBuy.map((s) => s.sourceId),
-          canSpendKrCheck: canIncludeKoreanInsuranceInCheck(),
-        });
-      } else {
-        throw Object.assign(new Error("No vehicle history data found for this VIN in our database."), {
-          code: "VIN_NO_DATA",
-        });
-      }
+      forceKorean = true;
+      toBuy = buildForcedKoreanBuyList(normalized);
+      logger.info({
+        msg: "carstat_vhr_force_68_no_check",
+        vin: normalized,
+        reason: gate.reason,
+        koreanMarket: gate.koreanMarket,
+        checkStatus: check.status,
+        selected: toBuy.map((s) => s.sourceId),
+        canSpendKrCheck: canIncludeKoreanInsuranceInCheck(),
+      });
     }
   } else if (
     toBuy.some((s) => s.sourceId === VHR_KOREAN_INSURANCE_ID)
@@ -1201,17 +1210,19 @@ export async function fetchCarstatVhrReport(
     toBuy = mergeForcedKoreanIntoSelection(normalized, toBuy);
   }
 
-  // Korean-market last resort: always attach 68 when check missed it / is flaky.
-  // (Previously only under low quota — broken KR checks could return 5/4 without 68.)
+  // Korean-market only: attach 68 when check matched other sources but missed 68.
+  // Non-KR VINs do not buy 68 as a companion when archive/history already matched —
+  // empty-check last resort above covers them.
   if (!toBuy.some((s) => s.sourceId === VHR_KOREAN_INSURANCE_ID)) {
     const gate = await getForceGate();
-    if (gate.force) {
+    if (gate.koreanMarket) {
       forceKorean = true;
       toBuy = mergeForcedKoreanIntoSelection(normalized, toBuy);
       logger.info({
         msg: "carstat_vhr_force_68_attach",
         vin: normalized,
         reason: gate.reason,
+        koreanMarket: true,
         selected: toBuy.map((s) => s.sourceId),
         canSpendKrCheck: canIncludeKoreanInsuranceInCheck(),
       });

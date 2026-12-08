@@ -17,6 +17,7 @@ import {
   pickAllAuctionArchives,
   pickBestAuctionArchive,
   selectVhrSourcesToBuy,
+  shouldForceKoreanInsuranceReport,
   VHR_KOREAN_INSURANCE_ID,
   VHR_NON_KR_CHECK_SOURCE_IDS,
   VHR_SKIP_SOURCE_IDS,
@@ -70,6 +71,24 @@ describe("carstatVhrApi selection", () => {
     expect(typeof looksLikeKoreanMarketCountry).toBe("function");
     expect(typeof hasKoreanMarketVhrSignal).toBe("function");
     expect(VHR_NON_KR_CHECK_SOURCE_IDS.includes(68 as never)).toBe(false);
+  });
+
+  it("always last-resort force-buys 68 for non-Korean-market VINs (e.g. German BMW)", async () => {
+    const gate = await shouldForceKoreanInsuranceReport("WBA3V7106FJ995387");
+    expect(gate).toEqual({
+      force: true,
+      reason: "last_resort_all_vins",
+      koreanMarket: false,
+    });
+  });
+
+  it("marks K* WMI as korean-market force (companion attach)", async () => {
+    const gate = await shouldForceKoreanInsuranceReport("KNAF241BEMA915413");
+    expect(gate).toEqual({
+      force: true,
+      reason: "korean_wmi",
+      koreanMarket: true,
+    });
   });
 
   it("forced KR buy list is 68 alone when no companions were cached", () => {

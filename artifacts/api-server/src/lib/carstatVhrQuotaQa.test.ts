@@ -102,7 +102,7 @@ describe("QA: peek never asks source 68", () => {
 });
 
 describe("QA: force-68 Korean-market signals", () => {
-  it("K* WMI forces; German WMI alone does not", () => {
+  it("K* WMI is korean-market; German WMI alone is not (last-resort force still applies)", () => {
     expect(isForceKoreanInsuranceVin("KNAF241BEMA915413")).toBe(true);
     expect(isForceKoreanInsuranceVin("WDDHF0CB9EA796317")).toBe(false);
   });

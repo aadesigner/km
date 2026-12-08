@@ -115,7 +115,8 @@ export async function resolveVinFulfillmentMode(vin: string): Promise<VinFulfill
         });
         return "standard";
       }
-      // Korean-market VINs (K* / Korea country / inspections): force:true on 68 if needed.
+      // Last resort: force-buy source 68 for every VIN when check found nothing.
+      // Deliver if 68 has data; VIN_NO_DATA → async fallback to pending_manual.
       const forceGate = await shouldForceKoreanInsuranceReport(normalized);
       if (forceGate.force) {
         logger.info({
@@ -124,6 +125,7 @@ export async function resolveVinFulfillmentMode(vin: string): Promise<VinFulfill
           probeStatus: probe.status,
           vhrStatus: vhr.status,
           reason: forceGate.reason,
+          koreanMarket: forceGate.koreanMarket,
         });
         return "standard";
       }
