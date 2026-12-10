@@ -97,10 +97,10 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
   const isStaff = canAccessAdminArea(user);
   const fullAdmin = isFullAdmin(user);
   useAdminThemeDocumentSync(isLoaded && isSignedIn && isStaff);
-  /** Hide revenue mood chip + atmosphere on pending VIN work pages. */
+  /** Hide the floating gauge on pending VIN pages only — keep shell mood tint everywhere. */
   const isPendingVinPage = navPath.startsWith("/adminx/pending-vin-checks");
   const { mood, revenueToday, ready: moodReady } = useAdminRevenueMood(
-    isLoaded && isSignedIn && isStaff && !isPendingVinPage,
+    isLoaded && isSignedIn && isStaff,
   );
 
   const { data: pendingCount } = useQuery({
@@ -269,7 +269,7 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
         {/* Desktop: mood + theme + dark — bottom-right */}
         <div className="fixed bottom-4 right-4 z-40 hidden md:flex flex-col items-end gap-2.5">
-          {moodReady && mood ? (
+          {moodReady && mood && !isPendingVinPage ? (
             <AdminRevenueMoodBadge mood={mood} revenueToday={revenueToday} />
           ) : null}
           <div className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/90 p-1 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/80">

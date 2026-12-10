@@ -201,21 +201,28 @@ export function clearLeakedAdminDocumentStyles(): void {
   clearInlineThemeProps(root);
 }
 
-/** Apply mood accents on `.admin-shell` only (never <html>). Visual only. */
-export function applyAdminRevenueMoodStyles(mood: AdminRevenueMood | null): () => void {
-  if (typeof document === "undefined") return () => undefined;
+/** Clear mood accents from `.admin-shell` (and any leaked html leftovers). */
+export function clearAdminRevenueMoodStyles(): void {
+  if (typeof document === "undefined") return;
+  clearInlineThemeProps(document.documentElement);
+  clearInlineThemeProps(document.querySelector(".admin-shell") as HTMLElement | null);
+}
+
+/**
+ * Apply mood accents on `.admin-shell` only (never <html>). Visual only.
+ * Does not clear on its own — call clearAdminRevenueMoodStyles when leaving admin
+ * so React effect re-runs don't flash the default green between paints.
+ */
+export function applyAdminRevenueMoodStyles(mood: AdminRevenueMood | null): void {
+  if (typeof document === "undefined") return;
 
   // Scrub any older html-level leftovers immediately.
   clearInlineThemeProps(document.documentElement);
 
   const shell = document.querySelector(".admin-shell") as HTMLElement | null;
-
   if (!mood || !shell) {
     clearInlineThemeProps(shell);
-    return () => {
-      clearInlineThemeProps(shell);
-      clearInlineThemeProps(document.documentElement);
-    };
+    return;
   }
 
   ensureAdminRevenueMoodFonts(mood);
@@ -265,9 +272,4 @@ export function applyAdminRevenueMoodStyles(mood: AdminRevenueMood | null): () =
   } else {
     shell.style.removeProperty("--admin-tracking");
   }
-
-  return () => {
-    clearInlineThemeProps(shell);
-    clearInlineThemeProps(document.documentElement);
-  };
 }

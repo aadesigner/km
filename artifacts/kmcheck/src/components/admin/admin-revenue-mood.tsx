@@ -4,6 +4,7 @@ import { useAdminGetStats } from "@workspace/api-client-react";
 import { adminStatsQuery } from "@/lib/admin-query-options";
 import {
   applyAdminRevenueMoodStyles,
+  clearAdminRevenueMoodStyles,
   moodNeedleAngle,
   resolveAdminRevenueMood,
   revenueToClusterSpeed,
@@ -31,19 +32,33 @@ export function useAdminRevenueMood(enabled: boolean): {
     return Number.isFinite(n) ? n : 0;
   }, [rawStats]);
 
-  const mood = useMemo(
-    () => (enabled && isSuccess ? resolveAdminRevenueMood(revenueToday) : null),
-    [enabled, isSuccess, revenueToday],
-  );
+  /** Keep last good mood across refetches so we never flash default green. */
+  const lastMoodRef = useRef<AdminRevenueMood | null>(null);
+
+  const mood = useMemo(() => {
+    if (!enabled) {
+      lastMoodRef.current = null;
+      return null;
+    }
+    if (!isSuccess) return lastMoodRef.current;
+    const next = resolveAdminRevenueMood(revenueToday);
+    lastMoodRef.current = next;
+    return next;
+  }, [enabled, isSuccess, revenueToday]);
 
   useEffect(() => {
-    if (!enabled || !mood) {
-      return applyAdminRevenueMoodStyles(null);
+    if (!enabled) {
+      clearAdminRevenueMoodStyles();
+      return;
     }
-    return applyAdminRevenueMoodStyles(mood);
+    if (!mood) return; // wait for first stats — don't wipe current shell tint
+    applyAdminRevenueMoodStyles(mood);
   }, [enabled, mood]);
 
-  return { mood, revenueToday, ready: enabled && isSuccess };
+  // Clear only when the admin shell unmounts — not between mood updates.
+  useEffect(() => () => clearAdminRevenueMoodStyles(), []);
+
+  return { mood, revenueToday, ready: Boolean(enabled && mood) };
 }
 
 function polar(cx: number, cy: number, r: number, deg: number) {
