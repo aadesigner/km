@@ -118,6 +118,8 @@ type Props = {
   value: TimelineSelection;
   onChange: (next: TimelineSelection) => void;
   allowCustom?: boolean;
+  /** Right-aligned, tighter chrome for page/header toolbars. */
+  variant?: "default" | "navbar";
   className?: string;
 };
 
@@ -125,8 +127,10 @@ export function AdminTimelinePicker({
   value,
   onChange,
   allowCustom = true,
+  variant = "default",
   className,
 }: Props) {
+  const navbar = variant === "navbar";
   const [open, setOpen] = useState(false);
   const [customFrom, setCustomFrom] = useState(
     value.mode === "custom" ? value.from : addUtcDays(utcTodayIso(), -29),
@@ -201,25 +205,44 @@ export function AdminTimelinePicker({
   };
 
   return (
-    <div className={cn("flex flex-col gap-1.5 min-w-0", className)}>
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div
+      className={cn(
+        "flex flex-col gap-1.5 min-w-0",
+        navbar && "items-end gap-1",
+        className,
+      )}
+    >
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-1.5",
+          navbar && "justify-end",
+        )}
+      >
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="h-9 gap-2 rounded-xl border-border/70 bg-card/80 px-3 font-semibold shadow-sm hover:bg-card"
+              className={cn(
+                "gap-2 rounded-xl border-border/70 bg-card/80 font-semibold shadow-sm hover:bg-card",
+                navbar ? "h-8 px-2.5" : "h-9 px-3",
+              )}
             >
               <CalendarDays className="h-3.5 w-3.5 text-primary" />
-              <span className="max-w-[12rem] truncate text-[12px] sm:max-w-[16rem]">
+              <span
+                className={cn(
+                  "truncate text-[12px]",
+                  navbar ? "max-w-[7.5rem] sm:max-w-[11rem]" : "max-w-[12rem] sm:max-w-[16rem]",
+                )}
+              >
                 {value.mode === "preset" ? PERIOD_LABELS[value.period] : "Custom range"}
               </span>
               <ChevronDown className="h-3.5 w-3.5 opacity-60" />
             </Button>
           </PopoverTrigger>
           <PopoverContent
-            align="start"
+            align={navbar ? "end" : "start"}
             className="w-[min(100vw-1.5rem,21rem)] rounded-2xl border-border/60 p-0 shadow-xl"
           >
             <div className="border-b border-border/50 px-3.5 py-2.5">
@@ -312,7 +335,7 @@ export function AdminTimelinePicker({
           </PopoverContent>
         </Popover>
 
-        <div className="flex flex-wrap gap-1">
+        <div className={cn("flex flex-wrap gap-1", navbar && "justify-end")}>
           {QUICK_CHIPS.map((p) => (
             <button
               key={p}
@@ -320,6 +343,7 @@ export function AdminTimelinePicker({
               onClick={() => applyPreset(p)}
               className={cn(
                 "rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors",
+                navbar && "hidden sm:inline-flex",
                 activeKey === `p:${p}`
                   ? "bg-primary/15 text-primary"
                   : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
@@ -331,7 +355,13 @@ export function AdminTimelinePicker({
         </div>
       </div>
 
-      <p className="text-[11px] text-muted-foreground tabular-nums truncate">{window.label}</p>
+      {navbar ? (
+        <p className="hidden sm:block max-w-[22rem] text-right text-[10px] text-muted-foreground tabular-nums truncate">
+          {window.label}
+        </p>
+      ) : (
+        <p className="text-[11px] text-muted-foreground tabular-nums truncate">{window.label}</p>
+      )}
     </div>
   );
 }

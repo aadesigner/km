@@ -785,8 +785,8 @@ export default function AdminOverview() {
       )}
     >
       <div className="space-y-4 md:space-y-5 lg:space-y-6">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 pb-1">
+        {/* Header — timeline top-right */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between pb-1">
           <div className="min-w-0">
             <h1 className="text-xl md:text-2xl font-bold tracking-tight">Dashboard</h1>
             {(lastUpdated || krQuota != null) && (
@@ -815,71 +815,78 @@ export default function AdminOverview() {
               </p>
             )}
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {krQuota != null && (
-              <div
-                className={cn(
-                  "hidden sm:flex items-center gap-2 rounded-md border px-2.5 py-1.5",
-                  krCritical
-                    ? "border-red-500/35 bg-red-500/[0.04]"
-                    : krLow
-                      ? "border-amber-500/35 bg-amber-500/[0.04]"
-                      : "border-border/50 bg-card",
-                )}
-                title="Korean Insurance availability checks. At ≤2 we force-buy after pay."
-              >
-                <span className="text-[11px] text-muted-foreground whitespace-nowrap">KR checks</span>
-                <span
+          <div className="flex flex-col items-stretch sm:items-end gap-2 min-w-0 shrink-0">
+            <div className="flex items-center gap-2 justify-end">
+              {krQuota != null && (
+                <div
                   className={cn(
-                    "text-sm font-semibold tabular-nums leading-none",
-                    krCritical && "text-red-600 dark:text-red-400",
-                    !krCritical && krLow && "text-amber-700 dark:text-amber-400",
-                  )}
-                >
-                  {krRemaining == null ? "—" : krRemaining}
-                </span>
-                {krFillPct != null && (
-                  <div
-                    className="w-14 h-1 rounded-full bg-muted overflow-hidden"
-                    role="meter"
-                    aria-label="Korean Insurance checks remaining"
-                    aria-valuemin={0}
-                    aria-valuemax={krCapacity ?? 10}
-                    aria-valuenow={krRemaining ?? 0}
-                  >
-                    <div
-                      className={cn(
-                        "h-full rounded-full",
-                        krCritical ? "bg-red-500" : krLow ? "bg-amber-500" : "bg-primary",
-                      )}
-                      style={{ width: `${krFillPct}%` }}
-                    />
-                  </div>
-                )}
-                <span
-                  className={cn(
-                    "text-[10px] font-medium whitespace-nowrap",
+                    "hidden sm:flex items-center gap-2 rounded-md border px-2.5 py-1.5",
                     krCritical
-                      ? "text-red-700 dark:text-red-400"
+                      ? "border-red-500/35 bg-red-500/[0.04]"
                       : krLow
-                        ? "text-amber-800 dark:text-amber-400"
-                        : "text-muted-foreground",
+                        ? "border-amber-500/35 bg-amber-500/[0.04]"
+                        : "border-border/50 bg-card",
                   )}
+                  title="Korean Insurance availability checks. At ≤2 we force-buy after pay."
                 >
-                  {krStatusLabel}
-                </span>
-              </div>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => { void handleDashboardRefresh(); }}
-              disabled={statsRefreshing}
-              className="h-9 md:h-10 gap-1.5 px-3 text-xs md:text-sm shrink-0"
-            >
-              <RefreshCw className={cn("h-4 w-4", statsRefreshing && "animate-spin")} />
-              <span className="hidden sm:inline">Refresh</span>
-            </Button>
+                  <span className="text-[11px] text-muted-foreground whitespace-nowrap">KR checks</span>
+                  <span
+                    className={cn(
+                      "text-sm font-semibold tabular-nums leading-none",
+                      krCritical && "text-red-600 dark:text-red-400",
+                      !krCritical && krLow && "text-amber-700 dark:text-amber-400",
+                    )}
+                  >
+                    {krRemaining == null ? "—" : krRemaining}
+                  </span>
+                  {krFillPct != null && (
+                    <div
+                      className="w-14 h-1 rounded-full bg-muted overflow-hidden"
+                      role="meter"
+                      aria-label="Korean Insurance checks remaining"
+                      aria-valuemin={0}
+                      aria-valuemax={krCapacity ?? 10}
+                      aria-valuenow={krRemaining ?? 0}
+                    >
+                      <div
+                        className={cn(
+                          "h-full rounded-full",
+                          krCritical ? "bg-red-500" : krLow ? "bg-amber-500" : "bg-primary",
+                        )}
+                        style={{ width: `${krFillPct}%` }}
+                      />
+                    </div>
+                  )}
+                  <span
+                    className={cn(
+                      "text-[10px] font-medium whitespace-nowrap",
+                      krCritical
+                        ? "text-red-700 dark:text-red-400"
+                        : krLow
+                          ? "text-amber-800 dark:text-amber-400"
+                          : "text-muted-foreground",
+                    )}
+                  >
+                    {krStatusLabel}
+                  </span>
+                </div>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => { void handleDashboardRefresh(); }}
+                disabled={statsRefreshing}
+                className="h-9 md:h-10 gap-1.5 px-3 text-xs md:text-sm shrink-0"
+              >
+                <RefreshCw className={cn("h-4 w-4", statsRefreshing && "animate-spin")} />
+                <span className="hidden sm:inline">Refresh</span>
+              </Button>
+            </div>
+            <AdminTimelinePicker
+              variant="navbar"
+              value={timeline}
+              onChange={setTimeline}
+            />
           </div>
         </div>
 
@@ -899,9 +906,6 @@ export default function AdminOverview() {
         {/* Period stats */}
         <section>
           <SectionHead title="Performance" icon={BarChart3} />
-          <div className="mb-2.5 md:mb-3">
-            <AdminTimelinePicker value={timeline} onChange={setTimeline} />
-          </div>
           <div className="grid grid-cols-2 items-stretch gap-2 sm:gap-3 md:gap-5">
             <StatCell
               size="main"

@@ -657,7 +657,7 @@ export default function AdminAnalytics() {
         {/* Hero */}
         <div className="relative overflow-hidden rounded-xl border border-border/40 bg-gradient-to-br from-card via-card to-primary/[0.04] px-3.5 py-3.5 md:px-5 md:py-4 shadow-[0_10px_28px_-20px_rgba(0,0,0,0.45)]">
           <div className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl pointer-events-none" />
-          <div className="relative flex items-start justify-between gap-3">
+          <div className="relative flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <div className="flex items-center gap-2.5">
                 <span className="h-9 w-9 rounded-xl bg-primary/10 ring-1 ring-primary/15 flex items-center justify-center shrink-0">
@@ -673,19 +673,25 @@ export default function AdminAnalytics() {
                 </div>
               </div>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => { void handleRefresh(); }}
-              disabled={busy}
-              className="h-9 gap-1.5 px-3 text-xs shrink-0 bg-background/60 backdrop-blur-sm"
-            >
-              <RefreshCw className={cn("h-4 w-4", busy && "animate-spin")} />
-              <span className="hidden sm:inline">Refresh</span>
-            </Button>
-          </div>
-          <div className="relative mt-3.5">
-            <AdminTimelinePicker value={timeline} onChange={handleTimelineChange} />
+            <div className="flex flex-col items-stretch sm:items-end gap-2 min-w-0 shrink-0">
+              <div className="flex justify-end">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => { void handleRefresh(); }}
+                  disabled={busy}
+                  className="h-9 gap-1.5 px-3 text-xs shrink-0 bg-background/60 backdrop-blur-sm"
+                >
+                  <RefreshCw className={cn("h-4 w-4", busy && "animate-spin")} />
+                  <span className="hidden sm:inline">Refresh</span>
+                </Button>
+              </div>
+              <AdminTimelinePicker
+                variant="navbar"
+                value={timeline}
+                onChange={handleTimelineChange}
+              />
+            </div>
           </div>
         </div>
 
