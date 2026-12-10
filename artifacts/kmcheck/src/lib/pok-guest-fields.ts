@@ -265,8 +265,10 @@ export function syncPokGuestVisibleFields(
     if (shouldHidePokOptionalField(label)) hidePokRow(row);
   });
 
-  const billing = box?.closest(".pok-payment-checkbox-container")
-    ?? root.querySelector<HTMLElement>(".pok-payment-checkbox-container");
+  const billingRaw =
+    box?.closest(".pok-payment-checkbox-container")
+    ?? root.querySelector(".pok-payment-checkbox-container");
+  const billing = billingRaw instanceof HTMLElement ? billingRaw : null;
   if (billing) {
     const wrap = billing.parentElement instanceof HTMLElement ? billing.parentElement : billing;
     hidePokRow(wrap);

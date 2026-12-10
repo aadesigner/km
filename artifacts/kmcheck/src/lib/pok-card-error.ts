@@ -10,11 +10,11 @@ export type PokCardErrorDecision = {
   remount: boolean;
 };
 
-/** Apple/Google Pay setup failures must not kill card checkout (POK docs). */
+/** Apple/Google/Samsung Pay setup failures must not kill card checkout (POK docs). */
 export function isPokWalletSetupError(error: PaymentErrorResponse | null | undefined): boolean {
   if (!error || error.type !== "GENERAL_ERROR") return false;
   const msg = String(error.message ?? "").toLowerCase();
-  return /apple\s*pay|google\s*pay|wallet|digital\s*wallet|payment\s*request/.test(msg);
+  return /apple\s*pay|google\s*pay|samsung\s*pay|wallet|digital\s*wallet|payment\s*request|unified\s*checkout/.test(msg);
 }
 
 /**

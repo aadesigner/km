@@ -19,9 +19,11 @@ describe("pokCardErrorI18nKey", () => {
 });
 
 describe("decidePokCardError", () => {
-  it("ignores Apple/Google Pay setup GENERAL_ERROR so card fields stay usable", () => {
+  it("ignores Apple/Google/Samsung Pay setup GENERAL_ERROR so card fields stay usable", () => {
     expect(isPokWalletSetupError({ type: "GENERAL_ERROR", message: "Apple Pay is not available" })).toBe(true);
     expect(decidePokCardError({ type: "GENERAL_ERROR", message: "Google Pay setup failed" }))
+      .toEqual({ i18nKey: null, remount: false });
+    expect(decidePokCardError({ type: "GENERAL_ERROR", message: "Samsung Pay unavailable" }))
       .toEqual({ i18nKey: null, remount: false });
   });
 
