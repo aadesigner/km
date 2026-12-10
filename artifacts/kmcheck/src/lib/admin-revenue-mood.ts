@@ -175,6 +175,11 @@ const INLINE_PROPS = [
   "--sidebar-primary-foreground",
   "--sidebar-ring",
   "--chart-1",
+  "--admin-nav-active-bg",
+  "--admin-nav-active-fg",
+  "--admin-nav-active-shadow",
+  "--admin-sidebar-accent-line",
+  "--admin-main-glow",
   "--admin-font-sans",
   "--admin-font-display",
   "--admin-tracking",
@@ -217,34 +222,33 @@ export function applyAdminRevenueMoodStyles(mood: AdminRevenueMood | null): () =
   shell.setAttribute("data-admin-revenue-mood", mood.id);
   shell.style.setProperty("--admin-mood-intensity", String(mood.intensity));
 
-  // Low tiers (Warm-up → Building): keep theme colors — don't wash the shell in mood green.
-  // Hot tiers still tint accents for the sport vibe.
-  const tintShell = mood.intensity >= 0.68;
-  if (tintShell) {
-    shell.style.setProperty("--primary", mood.primary);
-    shell.style.setProperty("--primary-foreground", mood.primaryForeground);
-    shell.style.setProperty("--accent", mood.primary);
-    shell.style.setProperty("--accent-foreground", mood.primaryForeground);
-    shell.style.setProperty("--ring", mood.primary);
-    shell.style.setProperty("--sidebar-primary", mood.primary);
-    shell.style.setProperty("--sidebar-primary-foreground", mood.primaryForeground);
-    shell.style.setProperty("--sidebar-ring", mood.primary);
-    shell.style.setProperty("--chart-1", mood.primary);
-  } else {
-    for (const prop of [
-      "--primary",
-      "--primary-foreground",
-      "--accent",
-      "--accent-foreground",
-      "--ring",
-      "--sidebar-primary",
-      "--sidebar-primary-foreground",
-      "--sidebar-ring",
-      "--chart-1",
-    ] as const) {
-      shell.style.removeProperty(prop);
-    }
-  }
+  // Tint the whole admin shell (menu, chips, accents) so mood stays consistent —
+  // not only dashboard cards that use text-primary.
+  shell.style.setProperty("--primary", mood.primary);
+  shell.style.setProperty("--primary-foreground", mood.primaryForeground);
+  shell.style.setProperty("--accent", mood.primary);
+  shell.style.setProperty("--accent-foreground", mood.primaryForeground);
+  shell.style.setProperty("--ring", mood.primary);
+  shell.style.setProperty("--sidebar-primary", mood.primary);
+  shell.style.setProperty("--sidebar-primary-foreground", mood.primaryForeground);
+  shell.style.setProperty("--sidebar-ring", mood.primary);
+  shell.style.setProperty("--chart-1", mood.primary);
+  shell.style.setProperty("--admin-nav-active-bg", `hsl(${mood.primary} / 0.12)`);
+  shell.style.setProperty(
+    "--admin-nav-active-fg",
+    mood.intensity >= 0.68
+      ? `color-mix(in oklab, hsl(${mood.primary}) 72%, white)`
+      : `hsl(${mood.primary})`,
+  );
+  shell.style.setProperty("--admin-nav-active-shadow", `inset 2px 0 0 hsl(${mood.primary})`);
+  shell.style.setProperty(
+    "--admin-sidebar-accent-line",
+    `linear-gradient(180deg, transparent 8%, hsl(${mood.primary} / 0.9) 42%, hsl(${mood.primary} / 0.45) 68%, transparent 92%)`,
+  );
+  shell.style.setProperty(
+    "--admin-main-glow",
+    `radial-gradient(ellipse 45% 30% at 100% 0%, hsl(${mood.primary} / ${0.06 + mood.intensity * 0.08}), transparent 60%)`,
+  );
 
   if (mood.fontSans) {
     shell.style.setProperty("--admin-font-sans", mood.fontSans);

@@ -926,7 +926,7 @@ export default function AdminOverview() {
                 derived ? (
                   <Badge
                     variant="outline"
-                    className="text-[10px] sm:text-[11px] md:text-xs px-1.5 py-0.5 font-semibold border-emerald-500/50 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 tabular-nums"
+                    className="text-[10px] sm:text-[11px] md:text-xs px-1.5 py-0.5 font-semibold border-primary/50 text-primary bg-primary/10 tabular-nums"
                     title="Net after PayPal/POK + estimated API costs"
                   >
                     Net {fmtEuro(derived.periodMetrics.netProfit)}
@@ -1109,7 +1109,7 @@ export default function AdminOverview() {
                 derived ? (
                   <Badge
                     variant="outline"
-                    className="text-[10px] md:text-[11px] px-1.5 py-0.5 font-semibold border-emerald-500/50 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 tabular-nums"
+                    className="text-[10px] md:text-[11px] px-1.5 py-0.5 font-semibold border-primary/50 text-primary bg-primary/10 tabular-nums"
                     title="Net after PayPal/POK + estimated API costs"
                   >
                     Net {derived.totalProfitStr}

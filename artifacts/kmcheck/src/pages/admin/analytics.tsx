@@ -267,7 +267,7 @@ function KpiTile({
               className={cn(
                 "text-[10px] tabular-nums truncate",
                 m.emphasize
-                  ? "font-semibold text-emerald-700 dark:text-emerald-300"
+                  ? "font-semibold text-primary"
                   : "text-muted-foreground/85",
               )}
               title={`${m.label} ${m.value}`}
