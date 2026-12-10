@@ -23,7 +23,12 @@ import { logger } from "../lib/logger.js";
 import { decodeVin, decodeCountry, resolveCheckDigitValid, decodeVinDiagnostics, isVehicleTooOldForLookup } from "@workspace/vin-decode";
 import { decodeFreeVin } from "../lib/vinDecodeFree.js";
 import { decodeVinPeek } from "../lib/vinDecodePreview.js";
-import { verifyImageToken, transformVinPhotoData, resolveVinPhotoUrlForClient } from "../lib/imageProxy.js";
+import {
+  verifyImageToken,
+  transformVinPhotoData,
+  resolveVinPhotoUrlForClient,
+  ensureOtherMedia,
+} from "../lib/imageProxy.js";
 import {
   assertAllowedUsaReportUrl,
   redactCarstatUsaDataForClient,
@@ -249,6 +254,9 @@ function transformVinPhotos(data: unknown, mediaVersion?: number): unknown {
   }
   if (Array.isArray(transformed.photosHd)) {
     transformed.photosHd = (transformed.photosHd as string[]).slice(0, MAX_VIN_PHOTOS);
+  }
+  if (Array.isArray(transformed.otherMedia)) {
+    transformed.otherMedia = (transformed.otherMedia as unknown[]).slice(0, 48);
   }
   if (Array.isArray(transformed.photos360Exterior)) {
     transformed.photos360Exterior = (transformed.photos360Exterior as string[]).slice(0, MAX_VIN_SPIN_PHOTOS);
@@ -933,10 +941,12 @@ router.get("/vin/public/:vin", publicVinLimiter, optionalAuth, async (req, res) 
     return;
   }
 
-  const { dataSource: d, inCatalog, mediaVersion, lookupId: ownedLookupId } = report;
+  const { dataSource: rawData, inCatalog, mediaVersion, lookupId: ownedLookupId } = report;
   // Only the purchasing account (or admin) unlocks — share links never bypass payment.
   const isUnlocked = ownsReport;
-  const floodReady = applyMissingFloodFlagsForServe(d as Record<string, unknown>) ?? d;
+  const floodReady =
+    applyMissingFloodFlagsForServe(rawData as Record<string, unknown>) ?? rawData;
+  let d = floodReady as Record<string, unknown>;
 
   const catalogPhotos = Array.isArray(d.photos)
     ? (d.photos as string[]).filter(Boolean)
@@ -988,6 +998,7 @@ router.get("/vin/public/:vin", publicVinLimiter, optionalAuth, async (req, res) 
   }
 
   if (isUnlocked) {
+    d = ensureOtherMedia(d);
     const catalogPhotosHd = Array.isArray(d.photosHd)
       ? (d.photosHd as string[]).filter(Boolean)
       : [];
@@ -1023,6 +1034,24 @@ router.get("/vin/public/:vin", publicVinLimiter, optionalAuth, async (req, res) 
       ...(catalogPhotosHd.length > 0
         && catalogPhotosHd.join("\0") !== catalogPhotos.join("\0")
         ? { photosHd: proxyPhotoUrls(catalogPhotosHd, mediaVersion) }
+        : {}),
+      ...(Array.isArray(d.otherMedia) && (d.otherMedia as unknown[]).length > 0
+        ? {
+            otherMedia: (d.otherMedia as Array<Record<string, unknown>>)
+              .filter((item) => item && typeof item === "object" && typeof item.url === "string")
+              .slice(0, 48)
+              .map((item) => {
+                const url = String(item.url);
+                const hdUrl = typeof item.hdUrl === "string" && item.hdUrl ? item.hdUrl : null;
+                return {
+                  ...item,
+                  url: resolveVinPhotoUrlForClient(url, { mediaVersion }),
+                  ...(hdUrl
+                    ? { hdUrl: resolveVinPhotoUrlForClient(hdUrl, { mediaVersion }) }
+                    : {}),
+                };
+              }),
+          }
         : {}),
       ...(photos360Exterior.length > 0
         ? { photos360Exterior: proxySpinPhotoUrls(photos360Exterior, mediaVersion) }

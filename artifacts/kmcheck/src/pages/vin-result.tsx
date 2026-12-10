@@ -105,6 +105,8 @@ import {
 } from "@/lib/korean-currency";
 import { shouldShowMarketDataSection, VinMarketDataSection } from "@/components/vin-market-data-section";
 import { InsuranceClaimsSection } from "@/components/insurance-claims-section";
+import { OtherMediaSection } from "@/components/other-media-section";
+import { resolveReportOtherMedia } from "@/lib/report-other-media";
 import { FloodDamageSection } from "@/components/flood-damage-section";
 import { TaxiUseSection } from "@/components/taxi-use-section";
 import { hasTaxiOrRentalUse } from "@/lib/taxi-rental-use";
@@ -305,6 +307,13 @@ type LookupData = {
   photos?: string[];
   photosHd?: string[];
   photoAlternates?: Array<string | null>;
+  otherMedia?: Array<{
+    url: string;
+    hdUrl?: string | null;
+    kind?: "image" | "document";
+    label?: string | null;
+    source?: string | null;
+  }>;
   photos360Exterior?: string[];
   photos360Interior?: string[];
   photos360EmbedUrl?: string | null;
@@ -871,6 +880,7 @@ export default function VinResult({ params }: Props) {
         firstRegistrationDate: resolveFirstRegistrationDate(
           registryForMileage,
           data?.vehicleExtras,
+          data?.year,
         ),
         vehicleYear: data?.year,
       },
@@ -1465,6 +1475,15 @@ export default function VinResult({ params }: Props) {
             </div>
           </VinReportSection>
         </ReportReveal>
+        )}
+
+        {!isPendingManual && (
+          <OtherMediaSection
+            items={resolveReportOtherMedia(data)}
+            t={t}
+            variant="report"
+            delay={0.142}
+          />
         )}
 
         {/* Korea repair parts + damage map — directly under accidents */}

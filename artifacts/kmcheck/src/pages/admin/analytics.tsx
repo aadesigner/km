@@ -18,7 +18,6 @@ import { userCountryLabel } from "@/lib/user-countries";
 import {
   type DashboardPeriod,
   type AcquisitionBucket,
-  PERIOD_LABELS,
   fmtCompact,
   fmtEuro,
   ACQUISITION_BUCKET_LABELS,
@@ -30,12 +29,15 @@ import {
   PAYMENT_METHOD_LABELS,
   isOtherAcquisitionChannel,
 } from "@/lib/admin-dashboard-stats";
+import { netFromGrossAndMethodRows } from "@/lib/payment-processor-fees";
+import {
+  AdminTimelinePicker,
+  type TimelineSelection,
+} from "@/components/admin-timeline-picker";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const AdminAnalyticsChart = lazyWithRetry(() => import("@/pages/admin/admin-analytics-chart"));
-
-const PERIODS: DashboardPeriod[] = ["today", "yesterday", "week", "month", "lastMonth", "quarter", "year"];
 
 const MEDIUM_LABELS: Record<string, string> = {
   cpc: "CPC",
@@ -80,7 +82,7 @@ type ChannelRow = {
 };
 
 type AnalyticsPayload = {
-  period: DashboardPeriod;
+  period: DashboardPeriod | "custom";
   from: string;
   toExclusive: string | null;
   summary: {
@@ -132,8 +134,20 @@ type DimTab =
   | "clickIds"
   | "referrers";
 
-async function fetchAnalytics(period: DashboardPeriod, refresh = false): Promise<AnalyticsPayload> {
-  const qs = new URLSearchParams({ period });
+function timelineQueryKey(selection: TimelineSelection): string {
+  return selection.mode === "preset"
+    ? `p:${selection.period}`
+    : `c:${selection.from}:${selection.to}`;
+}
+
+async function fetchAnalytics(selection: TimelineSelection, refresh = false): Promise<AnalyticsPayload> {
+  const qs = new URLSearchParams();
+  if (selection.mode === "custom") {
+    qs.set("from", selection.from);
+    qs.set("to", selection.to);
+  } else {
+    qs.set("period", selection.period);
+  }
   if (refresh) qs.set("refresh", "1");
   const res = await fetch(`${basePath}/api/admin/analytics?${qs}`, { credentials: "include" });
   if (!res.ok) throw new Error("Failed to load analytics");
@@ -218,12 +232,15 @@ function KpiTile({
   icon: Icon,
   hint,
   accent,
+  subMetrics,
 }: {
   label: string;
   value: ReactNode;
   icon: ElementType;
   hint?: string;
   accent?: string;
+  /** Extra bruto/neto (or similar) lines under the main value. */
+  subMetrics?: Array<{ label: string; value: string; emphasize?: boolean }>;
 }) {
   return (
     <div className="group relative rounded-xl border border-border/40 bg-gradient-to-b from-card via-card to-card/70 px-3 py-2.5 md:px-3.5 md:py-3 min-w-0 overflow-hidden shadow-[0_1px_0_rgba(255,255,255,0.04)_inset] hover:border-border/70 transition-colors">
@@ -237,6 +254,24 @@ function KpiTile({
         </span>
       </div>
       <p className="text-base md:text-xl font-bold tabular-nums mt-1.5 leading-none truncate tracking-tight">{value}</p>
+      {subMetrics?.length ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          {subMetrics.map((m) => (
+            <p
+              key={m.label}
+              className={cn(
+                "text-[10px] tabular-nums truncate",
+                m.emphasize
+                  ? "font-semibold text-emerald-700 dark:text-emerald-300"
+                  : "text-muted-foreground/85",
+              )}
+              title={`${m.label} ${m.value}`}
+            >
+              <span className="font-medium">{m.label}</span> {m.value}
+            </p>
+          ))}
+        </div>
+      ) : null}
       {hint ? <p className="text-[10px] text-muted-foreground/80 mt-1 truncate">{hint}</p> : null}
     </div>
   );
@@ -457,16 +492,17 @@ function SortButton({
 
 export default function AdminAnalytics() {
   const queryClient = useQueryClient();
-  const [period, setPeriod] = useState<DashboardPeriod>("week");
+  const [timeline, setTimeline] = useState<TimelineSelection>({ mode: "preset", period: "week" });
   const [chartMetric, setChartMetric] = useState<ChartMetric>("revenue");
   const [refreshing, setRefreshing] = useState(false);
   const [channelSort, setChannelSort] = useState<ChannelSort>("revenue");
   const [bucketFilter, setBucketFilter] = useState<string>("all");
   const [dimTab, setDimTab] = useState<DimTab>("campaigns");
+  const timelineKey = timelineQueryKey(timeline);
 
   const { data, isLoading, isError, error, isFetching, dataUpdatedAt, refetch } = useQuery({
-    queryKey: ["admin", "analytics", period],
-    queryFn: () => fetchAnalytics(period),
+    queryKey: ["admin", "analytics", timelineKey],
+    queryFn: () => fetchAnalytics(timeline),
     staleTime: 60_000,
   });
 
@@ -474,13 +510,18 @@ export default function AdminAnalytics() {
     setRefreshing(true);
     try {
       await queryClient.fetchQuery({
-        queryKey: ["admin", "analytics", period],
-        queryFn: () => fetchAnalytics(period, true),
+        queryKey: ["admin", "analytics", timelineKey],
+        queryFn: () => fetchAnalytics(timeline, true),
       });
     } finally {
       setRefreshing(false);
     }
-  }, [period, queryClient]);
+  }, [timeline, timelineKey, queryClient]);
+
+  const handleTimelineChange = useCallback((next: TimelineSelection) => {
+    setTimeline(next);
+    setBucketFilter("all");
+  }, []);
 
   const chartData = useMemo(() => {
     const rows = data?.daily ?? [];
@@ -504,6 +545,11 @@ export default function AdminAnalytics() {
   const summary = data?.summary;
   const countryTotal = data?.countries.reduce((s, c) => s + c.count, 0) ?? 0;
   const payTotal = data?.paymentMethods.reduce((s, m) => s + m.revenue, 0) ?? 0;
+
+  const revenueSplit = useMemo(() => {
+    const bruto = Number(summary?.revenue ?? 0);
+    return netFromGrossAndMethodRows(bruto, data?.paymentMethods ?? []);
+  }, [summary?.revenue, data?.paymentMethods]);
 
   const mixParts = (data?.buckets ?? []).map((b) => ({
     key: b.key,
@@ -639,24 +685,29 @@ export default function AdminAnalytics() {
             </Button>
           </div>
           <div className="relative mt-3.5">
-            <PillTabs
-              value={period}
-              options={PERIODS.map((p) => ({ id: p, label: PERIOD_LABELS[p] }))}
-              onChange={(p) => {
-                setPeriod(p);
-                setBucketFilter("all");
-              }}
-            />
+            <AdminTimelinePicker value={timeline} onChange={handleTimelineChange} />
           </div>
         </div>
 
         {/* KPIs */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 md:gap-2.5">
-          <KpiTile label="Revenue" value={<RisingCompactEuro value={summary?.revenue ?? 0} replayKey={period} />} icon={DollarSign} />
-          <KpiTile label="Checks" value={<RisingInteger value={summary?.checks ?? 0} replayKey={period} />} icon={Search} />
-          <KpiTile label="Signups" value={<RisingInteger value={summary?.signups ?? 0} replayKey={period} />} icon={UserPlus} />
-          <KpiTile label="Paying users" value={<RisingInteger value={summary?.payingUsers ?? 0} replayKey={period} />} icon={Users} />
-          <KpiTile label="AOV" value={<RisingEuro value={summary?.aov ?? 0} replayKey={period} />} icon={DollarSign} />
+          <KpiTile
+            label="Bruto"
+            value={<RisingCompactEuro value={revenueSplit.revenueGross} replayKey={timelineKey} />}
+            icon={DollarSign}
+            subMetrics={[
+              { label: "Neto", value: fmtEuro(revenueSplit.revenueNet), emphasize: true },
+            ]}
+            hint={
+              revenueSplit.processorFees > 0
+                ? `Fees ${fmtEuro(revenueSplit.processorFees)}`
+                : undefined
+            }
+          />
+          <KpiTile label="Checks" value={<RisingInteger value={summary?.checks ?? 0} replayKey={timelineKey} />} icon={Search} />
+          <KpiTile label="Signups" value={<RisingInteger value={summary?.signups ?? 0} replayKey={timelineKey} />} icon={UserPlus} />
+          <KpiTile label="Paying users" value={<RisingInteger value={summary?.payingUsers ?? 0} replayKey={timelineKey} />} icon={Users} />
+          <KpiTile label="AOV" value={<RisingEuro value={summary?.aov ?? 0} replayKey={timelineKey} />} icon={DollarSign} />
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-px rounded-xl border border-border/50 bg-border/40 overflow-hidden">

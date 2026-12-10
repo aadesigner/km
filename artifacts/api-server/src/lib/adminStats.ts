@@ -129,7 +129,19 @@ export function trendPct(current: number, prev: number): number | null {
   return Math.round(((current - prev) / prev) * 100);
 }
 
-export type DashboardPeriodKey = "today" | "yesterday" | "week" | "month" | "lastMonth" | "quarter" | "year";
+export type DashboardPeriodKey =
+  | "today"
+  | "yesterday"
+  | "d7"
+  | "d14"
+  | "d30"
+  | "d60"
+  | "week"
+  | "month"
+  | "lastMonth"
+  | "quarter"
+  | "d180"
+  | "year";
 
 export type CountryCountRow = { countryCode: string; count: number };
 export type PaymentMethodRow = {
@@ -172,7 +184,20 @@ export type PeriodBreakdownMaps = {
   signupsByChannel: Record<DashboardPeriodKey, SignupsByChannelRow[]>;
 };
 
-const PERIOD_KEYS: DashboardPeriodKey[] = ["today", "yesterday", "week", "month", "lastMonth", "quarter", "year"];
+export const PERIOD_KEYS: DashboardPeriodKey[] = [
+  "today",
+  "yesterday",
+  "d7",
+  "d14",
+  "d30",
+  "d60",
+  "week",
+  "month",
+  "lastMonth",
+  "quarter",
+  "d180",
+  "year",
+];
 const METHOD_ORDER: Array<PaymentMethodRow["method"]> = ["paypal", "pok", "credit", "free"];
 const SOURCE_ORDER: AcquisitionBucket[] = [
   "paid_ads",
@@ -183,24 +208,28 @@ const SOURCE_ORDER: AcquisitionBucket[] = [
   "unknown",
 ];
 
+function emptyPeriodRecord<T>(factory: () => T): Record<DashboardPeriodKey, T> {
+  return Object.fromEntries(PERIOD_KEYS.map((k) => [k, factory()])) as Record<DashboardPeriodKey, T>;
+}
+
 function emptyCountryMaps(): Record<DashboardPeriodKey, CountryCountRow[]> {
-  return { today: [], yesterday: [], week: [], month: [], lastMonth: [], quarter: [], year: [] };
+  return emptyPeriodRecord(() => [] as CountryCountRow[]);
 }
 
 function emptyMethodMaps(): Record<DashboardPeriodKey, PaymentMethodRow[]> {
-  return { today: [], yesterday: [], week: [], month: [], lastMonth: [], quarter: [], year: [] };
+  return emptyPeriodRecord(() => [] as PaymentMethodRow[]);
 }
 
 function emptySourceMaps(): Record<DashboardPeriodKey, SalesBySourceRow[]> {
-  return { today: [], yesterday: [], week: [], month: [], lastMonth: [], quarter: [], year: [] };
+  return emptyPeriodRecord(() => [] as SalesBySourceRow[]);
 }
 
 function emptyChannelMaps(): Record<DashboardPeriodKey, SalesByChannelRow[]> {
-  return { today: [], yesterday: [], week: [], month: [], lastMonth: [], quarter: [], year: [] };
+  return emptyPeriodRecord(() => [] as SalesByChannelRow[]);
 }
 
 function emptySignupChannelMaps(): Record<DashboardPeriodKey, SignupsByChannelRow[]> {
-  return { today: [], yesterday: [], week: [], month: [], lastMonth: [], quarter: [], year: [] };
+  return emptyPeriodRecord(() => [] as SignupsByChannelRow[]);
 }
 
 function periodWindows(now = new Date()): Record<DashboardPeriodKey, { from: string; toExclusive?: string }> {
@@ -214,10 +243,15 @@ function periodWindows(now = new Date()): Record<DashboardPeriodKey, { from: str
   return {
     today: { from: today },
     yesterday: { from: yesterday, toExclusive: today },
+    d7: { from: utcDateIsoDaysAgo(6, now) },
+    d14: { from: utcDateIsoDaysAgo(13, now) },
+    d30: { from: utcDateIsoDaysAgo(29, now) },
+    d60: { from: utcDateIsoDaysAgo(59, now) },
     week: { from: weekFrom },
     month: { from: monthFrom },
     lastMonth: { from: lastMonthFrom, toExclusive: monthFrom },
     quarter: { from: quarterFrom },
+    d180: { from: utcDateIsoDaysAgo(179, now) },
     year: { from: yearFrom },
   };
 }
@@ -262,15 +296,7 @@ export function buildCountryCountPeriods(
   now = new Date(),
 ): Record<DashboardPeriodKey, CountryCountRow[]> {
   const windows = periodWindows(now);
-  const maps: Record<DashboardPeriodKey, Map<string, number>> = {
-    today: new Map(),
-    yesterday: new Map(),
-    week: new Map(),
-    month: new Map(),
-    lastMonth: new Map(),
-    quarter: new Map(),
-    year: new Map(),
-  };
+  const maps = emptyPeriodRecord(() => new Map<string, number>());
 
   for (const row of rows) {
     const date = normalizeDayKey(row.date);
@@ -298,15 +324,9 @@ export function buildPaymentsByMethodPeriods(
   now = new Date(),
 ): Record<DashboardPeriodKey, PaymentMethodRow[]> {
   const windows = periodWindows(now);
-  const maps: Record<DashboardPeriodKey, Map<PaymentMethodRow["method"], { count: number; revenue: number }>> = {
-    today: new Map(),
-    yesterday: new Map(),
-    week: new Map(),
-    month: new Map(),
-    lastMonth: new Map(),
-    quarter: new Map(),
-    year: new Map(),
-  };
+  const maps = emptyPeriodRecord(
+    () => new Map<PaymentMethodRow["method"], { count: number; revenue: number }>(),
+  );
 
   for (const row of rows) {
     const date = normalizeDayKey(row.date);
@@ -379,24 +399,12 @@ export function buildSalesAttributionPeriods(
   salesBySource: Record<DashboardPeriodKey, SalesBySourceRow[]>;
 } {
   const windows = periodWindows(now);
-  const channelMaps: Record<DashboardPeriodKey, Map<string, { count: number; revenue: number }>> = {
-    today: new Map(),
-    yesterday: new Map(),
-    week: new Map(),
-    month: new Map(),
-    lastMonth: new Map(),
-    quarter: new Map(),
-    year: new Map(),
-  };
-  const bucketMaps: Record<DashboardPeriodKey, Map<AcquisitionBucket, { count: number; revenue: number }>> = {
-    today: new Map(),
-    yesterday: new Map(),
-    week: new Map(),
-    month: new Map(),
-    lastMonth: new Map(),
-    quarter: new Map(),
-    year: new Map(),
-  };
+  const channelMaps = emptyPeriodRecord(
+    () => new Map<string, { count: number; revenue: number }>(),
+  );
+  const bucketMaps = emptyPeriodRecord(
+    () => new Map<AcquisitionBucket, { count: number; revenue: number }>(),
+  );
 
   for (const row of rows) {
     const date = normalizeDayKey(row.date);
@@ -454,15 +462,7 @@ export function buildSignupsByChannelPeriods(
   now = new Date(),
 ): Record<DashboardPeriodKey, SignupsByChannelRow[]> {
   const windows = periodWindows(now);
-  const maps: Record<DashboardPeriodKey, Map<string, number>> = {
-    today: new Map(),
-    yesterday: new Map(),
-    week: new Map(),
-    month: new Map(),
-    lastMonth: new Map(),
-    quarter: new Map(),
-    year: new Map(),
-  };
+  const maps = emptyPeriodRecord(() => new Map<string, number>());
 
   for (const row of rows) {
     const date = normalizeDayKey(row.date);

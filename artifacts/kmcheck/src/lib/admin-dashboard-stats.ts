@@ -3,7 +3,19 @@ import { estimateNetProfitEur, roundMoneyCents } from "./api-provider-fees";
 
 export type DaySeries = { date: string; count?: number; revenue?: number; apiFees?: number };
 
-export type DashboardPeriod = "today" | "yesterday" | "week" | "month" | "lastMonth" | "quarter" | "year";
+export type DashboardPeriod =
+  | "today"
+  | "yesterday"
+  | "d7"
+  | "d14"
+  | "d30"
+  | "d60"
+  | "week"
+  | "month"
+  | "lastMonth"
+  | "quarter"
+  | "d180"
+  | "year";
 
 export type ChartMetric = "revenue" | "checks" | "signups";
 
@@ -150,6 +162,12 @@ export function previousComparePeriod(period: DashboardPeriod): DashboardPeriod 
       return "yesterday";
     case "month":
       return "lastMonth";
+    case "d7":
+    case "d14":
+    case "d30":
+    case "d60":
+    case "d180":
+      return null;
     default:
       return null;
   }
@@ -585,6 +603,33 @@ function withRevenueNet(
   };
 }
 
+/** Inclusive custom UTC window — used when the timeline picker is not on a named preset. */
+export function deriveCustomWindowMetrics(
+  stats: ExtendedStats,
+  fromInclusive: string,
+  toInclusive: string,
+  methodRows?: PaymentMethodStat[] | null,
+): PeriodMetrics {
+  const checksSeries = stats.checksByDay90 ?? stats.checksByDay30 ?? [];
+  const revenueSeries = stats.revenueByDay90 ?? stats.revenueByDay30 ?? [];
+  const usersSeries = stats.usersByDay90 ?? stats.usersByDay ?? [];
+  const toExclusive = (() => {
+    const d = new Date(`${toInclusive}T12:00:00.000Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+  })();
+  const apiFees = sumApiFeesInWindow(stats.apiFeesByDay90, fromInclusive, toExclusive);
+  return withRevenueNet({
+    revenue: sumSeriesInUtcWindow(revenueSeries, "revenue", fromInclusive, toExclusive),
+    checks: sumSeriesInUtcWindow(checksSeries, "count", fromInclusive, toExclusive),
+    signups: sumSeriesInUtcWindow(usersSeries, "count", fromInclusive, toExclusive),
+    apiFees,
+    revenueTrend: null,
+    checksTrend: null,
+    signupsTrend: null,
+  }, methodRows);
+}
+
 export function derivePeriodMetrics(
   stats: ExtendedStats,
   period: DashboardPeriod,
@@ -612,12 +657,26 @@ export function derivePeriodMetrics(
   const methods = methodRows ?? stats.paymentsByMethod?.[period] ?? null;
   const apiSeries = stats.apiFeesByDay90;
 
+  const rollingFrom = (daysInclusive: number) => {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() - (daysInclusive - 1));
+    return d.toISOString().slice(0, 10);
+  };
+
   const apiFeesForPeriod = (() => {
     switch (period) {
       case "today":
         return sumApiFeesInWindow(apiSeries, todayIso);
       case "yesterday":
         return sumApiFeesInWindow(apiSeries, yesterdayIso, todayIso);
+      case "d7":
+        return sumApiFeesInWindow(apiSeries, rollingFrom(7));
+      case "d14":
+        return sumApiFeesInWindow(apiSeries, rollingFrom(14));
+      case "d30":
+        return sumApiFeesInWindow(apiSeries, rollingFrom(30));
+      case "d60":
+        return sumApiFeesInWindow(apiSeries, rollingFrom(60));
       case "week":
         return sumApiFeesInWindow(apiSeries, weekStartIso);
       case "month":
@@ -626,13 +685,27 @@ export function derivePeriodMetrics(
         return sumApiFeesInWindow(apiSeries, lastMonthStartIso, monthStartIso);
       case "quarter":
         return sumApiFeesInWindow(apiSeries, quarterStartIso);
+      case "d180":
+        return sumApiFeesInWindow(apiSeries, rollingFrom(180));
       case "year":
-        // Year can exceed 90d series — prefer all-time only when viewing full year with no better slice.
         return sumApiFeesInWindow(apiSeries, yearStartIso);
       default:
         return 0;
     }
   })();
+
+  const rollingMetrics = (daysInclusive: number) => {
+    const from = rollingFrom(daysInclusive);
+    return withRevenueNet({
+      revenue: sumSeriesInUtcWindow(revenueSeries, "revenue", from),
+      checks: sumSeriesInUtcWindow(checksSeries, "count", from),
+      signups: sumSeriesInUtcWindow(usersSeries, "count", from),
+      apiFees: apiFeesForPeriod,
+      revenueTrend: null,
+      checksTrend: null,
+      signupsTrend: null,
+    }, methods);
+  };
 
   switch (period) {
     case "today":
@@ -664,6 +737,14 @@ export function derivePeriodMetrics(
         checksTrend: null,
         signupsTrend: null,
       }, methods);
+    case "d7":
+      return rollingMetrics(7);
+    case "d14":
+      return rollingMetrics(14);
+    case "d30":
+      return rollingMetrics(30);
+    case "d60":
+      return rollingMetrics(60);
     case "week":
       return withRevenueNet({
         revenue: stats.revenueThisWeek ?? sumSeriesInUtcWindow(revenueSeries, "revenue", weekStartIso),
@@ -710,6 +791,8 @@ export function derivePeriodMetrics(
         checksTrend: null,
         signupsTrend: null,
       }, methods);
+    case "d180":
+      return rollingMetrics(180);
     case "year":
       return withRevenueNet({
         revenue: stats.revenueThisYear ?? sumSeriesInUtcWindow(revenueSeries, "revenue", yearStartIso),
@@ -726,10 +809,15 @@ export function derivePeriodMetrics(
 export const PERIOD_LABELS: Record<DashboardPeriod, string> = {
   today: "Today",
   yesterday: "Yesterday",
+  d7: "7 days",
+  d14: "14 days",
+  d30: "30 days",
+  d60: "60 days",
   week: "This week",
   month: "This month",
   lastMonth: "Last month",
-  quarter: "Last 90 days",
+  quarter: "90 days",
+  d180: "6 months",
   year: String(new Date().getUTCFullYear()),
 };
 

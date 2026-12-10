@@ -975,7 +975,14 @@ describe("carstatVhrNormalize", () => {
                     fuel: "gasoline",
                     odometer: { value: 93420, unit: "km" },
                   },
-                  media: [{ image: "https://v-h-r.b-cdn.net/vhr/media/demo.webp" }],
+                  media: [{ image: "https://v-h-r.b-cdn.net/vhr/media/demo.webp", type_key: "photo" }],
+                  files: [{
+                    id: "document-1",
+                    type_key: "inspection_report",
+                    original_name: "demonstration-report.pdf",
+                    extension: "pdf",
+                    url: "https://v-h-r.b-cdn.net/vhr/documents/demo-report.pdf",
+                  }],
                   source_claims: [{
                     type_key: "accident",
                     source_label: "Recorded body repair",
@@ -1012,7 +1019,11 @@ describe("carstatVhrNormalize", () => {
     expect(out.accidents?.some((a) => /Front Bumper|Cosmetic|body repair/i.test(`${a.description ?? ""} ${a.primaryDamage ?? ""}`))).toBe(false);
     expect(out.serviceHistory?.some((s) => s.title === "Vehicle inspection")).toBe(true);
     expect(out.serviceHistory?.find((s) => s.title === "Vehicle inspection")?.mileage).toBe(93420);
-    expect(out.photos?.[0]).toContain("v-h-r.b-cdn.net");
+    expect(out.otherMedia?.some((m) => m.url.includes("/vhr/media/demo.webp"))).toBe(true);
+    expect(out.otherMedia?.some((m) => m.url.includes("/vhr/documents/demo-report.pdf"))).toBe(true);
+    expect(out.otherMedia?.find((m) => m.url.includes(".pdf"))?.label).toBe("demonstration-report.pdf");
+    expect(out.otherMedia?.every((m) => m.source === "inspection")).toBe(true);
+    expect(out.photos?.some((p) => p.includes("v-h-r.b-cdn.net"))).toBeFalsy();
     // Body-panel issues land in kr_parts_* extras (label + value), not a flat "Front Bumper" row.
     expect(out.vehicleExtras?.some((x) => /Front Bumper/i.test(`${x.label ?? ""} ${x.value ?? ""}`))).toBe(true);
     expect(hasStructuredVhrReport({ ...out, dataSource: "carstat_vhr" })).toBe(true);

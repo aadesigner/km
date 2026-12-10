@@ -30,6 +30,103 @@ function str(v: unknown): string | null {
   return t || null;
 }
 
+type OtherMediaItem = NonNullable<NormalizedVinData["otherMedia"]>[number];
+
+function otherMediaKind(url: string, hint?: string | null): "image" | "document" {
+  const blob = `${hint ?? ""} ${url}`.toLowerCase();
+  if (/\.(pdf|docx?|xlsx?|pptx?|zip|rtf)(\?|#|$)/i.test(url)) return "document";
+  if (/\b(pdf|document|attachment|scan|file)\b/.test(blob)) return "document";
+  return "image";
+}
+
+function pushOtherMedia(
+  list: OtherMediaItem[],
+  url: string | null | undefined,
+  opts?: {
+    hdUrl?: string | null;
+    label?: string | null;
+    source?: string | null;
+    kindHint?: string | null;
+  },
+): void {
+  const u = str(url);
+  if (!u) return;
+  if (!/^https?:\/\//i.test(u) && !u.startsWith("/")) return;
+  if (list.some((x) => x.url === u || x.hdUrl === u)) return;
+  const hd = str(opts?.hdUrl);
+  list.push({
+    url: u,
+    hdUrl: hd && hd !== u ? hd : null,
+    kind: otherMediaKind(u, opts?.kindHint ?? opts?.label ?? opts?.source),
+    label: opts?.label ?? null,
+    source: opts?.source ?? null,
+  });
+}
+
+/** Collect media/documents/attachments/files arrays from one object (inspection / insurance). */
+function collectOtherMediaFromRecord(
+  list: OtherMediaItem[],
+  record: Record<string, unknown> | null | undefined,
+  source: string,
+): void {
+  if (!record) return;
+  const bags: Array<{ key: string; kindHint?: string }> = [
+    { key: "media" },
+    { key: "images" },
+    { key: "photos" },
+    { key: "documents", kindHint: "document" },
+    { key: "attachments", kindHint: "document" },
+    { key: "files", kindHint: "document" },
+  ];
+  for (const bag of bags) {
+    const raw = record[bag.key];
+    if (!Array.isArray(raw)) continue;
+    for (const entry of raw) {
+      if (typeof entry === "string") {
+        pushOtherMedia(list, entry, { source, kindHint: bag.kindHint });
+        continue;
+      }
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+      const row = entry as Record<string, unknown>;
+      const url =
+        str(row.image)
+        ?? str(row.url)
+        ?? str(row.src)
+        ?? str(row.href)
+        ?? str(row.thumbnail_url)
+        ?? str(row.original_url)
+        ?? str(row.hd_url)
+        ?? str(row.file_url)
+        ?? str(row.pdf_url);
+      const hd = str(row.hd_url) ?? str(row.original_url) ?? str(row.file_url);
+      const label =
+        str(row.label)
+        ?? str(row.title)
+        ?? str(row.original_name)
+        ?? str(row.name)
+        ?? str(row.filename)
+        ?? str(row.description)
+        ?? str(row.type_key)
+        ?? str(row.type)
+        ?? null;
+      const typeHint =
+        bag.kindHint
+        ?? str(row.kind)
+        ?? str(row.type_key)
+        ?? str(row.type)
+        ?? str(row.extension)
+        ?? str(row.mime_type)
+        ?? str(row.content_type);
+      pushOtherMedia(list, url, {
+        hdUrl: hd,
+        label,
+        source,
+        kindHint: typeHint,
+      });
+    }
+  }
+}
+
 function num(v: unknown): number | null {
   if (typeof v === "number" && Number.isFinite(v)) return v;
   if (typeof v === "string" && v.trim()) {
@@ -159,6 +256,18 @@ function parseKoreanPriceRange(raw: unknown): {
     avg: Math.round((scaledLow + scaledHigh) / 2),
     display: s,
   };
+}
+
+/** First registration year must sit within ±1 of model year (KR re-regs often mislabeled). */
+function isPlausibleFirstRegistrationDate(
+  date: string | null | undefined,
+  vehicleYear?: number | null,
+): boolean {
+  if (vehicleYear == null || vehicleYear < 1980 || vehicleYear > 2100) return true;
+  if (!date || date.length < 4) return false;
+  const y = Number(date.slice(0, 4));
+  if (!Number.isFinite(y)) return false;
+  return y >= vehicleYear - 1 && y <= vehicleYear + 1;
 }
 
 function dateOnly(raw: unknown): string | null {
@@ -1393,6 +1502,7 @@ export function normalizeCarstatVhrJsonPayloads(
   const ownerHistory: NonNullable<NormalizedVinData["ownerHistory"]> = [];
   const photos: string[] = [];
   const photosHd: string[] = [];
+  const otherMedia: OtherMediaItem[] = [];
   const estimateCandidates: Array<{ value: number; currency: string; rank: number }> = [];
   /** Sale prices grouped by currency — never mix KRW millions into EUR/USD averages. */
   const salePricesByCurrency = new Map<string, number[]>();
@@ -1964,6 +2074,12 @@ export function normalizeCarstatVhrJsonPayloads(
                 ? (kh.insurance as Record<string, unknown>)
                 : null;
 
+            if (allowFullKoreanListingDossier) {
+              collectOtherMediaFromRecord(otherMedia, inspect, "inspection");
+              collectOtherMediaFromRecord(otherMedia, inspectOuter, "inspection");
+              collectOtherMediaFromRecord(otherMedia, insurance, "korean_insurance");
+            }
+
             const inspDate =
               dateOnly(inspectOuter?.inspection_date)
               ?? dateOnly(inspect?.inspection_date)
@@ -2149,7 +2265,7 @@ export function normalizeCarstatVhrJsonPayloads(
               }
             }
             const firstReg = dateOnly(snap.first_registered_at);
-            if (firstReg) {
+            if (firstReg && isPlausibleFirstRegistrationDate(firstReg, year)) {
               pushExtra(vehicleExtras, "first_registration", "First registration", firstReg, firstReg);
               registryHistory.push({
                 date: firstReg,
@@ -2174,29 +2290,8 @@ export function normalizeCarstatVhrJsonPayloads(
             }
           }
 
-          const media = Array.isArray(item.media) ? item.media : [];
-          for (const m of media) {
-            if (typeof m === "string") {
-              const u = str(m);
-              if (u && !photos.includes(u)) photos.push(u);
-              if (u && !photosHd.includes(u)) photosHd.push(u);
-              continue;
-            }
-            if (!m || typeof m !== "object" || Array.isArray(m)) continue;
-            const row = m as Record<string, unknown>;
-            const u =
-              str(row.image)
-              ?? str(row.url)
-              ?? str(row.src)
-              ?? str(row.thumbnail_url)
-              ?? str(row.original_url)
-              ?? str(row.hd_url);
-            if (!u) continue;
-            if (!photos.includes(u)) photos.push(u);
-            if (!photosHd.includes(u)) photosHd.push(u);
-            const hd = str(row.hd_url) ?? str(row.original_url);
-            if (hd && !photosHd.includes(hd)) photosHd.push(hd);
-          }
+          // Inspection / dossier media belongs under “Other images & documents”, not the hero gallery.
+          collectOtherMediaFromRecord(otherMedia, item, "inspection");
 
           // Source claims: inspection findings stay in extras / registry — never invent
           // accident-history rows from panel/simple-repair notes (WMI country must not leak).
@@ -2374,6 +2469,14 @@ export function normalizeCarstatVhrJsonPayloads(
             item.data && typeof item.data === "object" && !Array.isArray(item.data)
               ? (item.data as Record<string, unknown>)
               : item;
+          collectOtherMediaFromRecord(otherMedia, item, "korean_insurance");
+          collectOtherMediaFromRecord(otherMedia, data, "korean_insurance");
+          if (Array.isArray(data.items)) {
+            for (const claim of data.items) {
+              if (!claim || typeof claim !== "object" || Array.isArray(claim)) continue;
+              collectOtherMediaFromRecord(otherMedia, claim as Record<string, unknown>, "korean_insurance");
+            }
+          }
 
           if (koreaSection === "car_info") {
             const krMake = str(data.brand) ?? str(data.make);
@@ -2929,7 +3032,7 @@ export function normalizeCarstatVhrJsonPayloads(
               }
             }
             const firstReg = dateOnly(exportData.first_registration_date);
-            if (firstReg) {
+            if (firstReg && isPlausibleFirstRegistrationDate(firstReg, year)) {
               year = year ?? Number(firstReg.slice(0, 4));
               pushExtra(vehicleExtras, "first_registration", "First registration", firstReg, firstReg);
               registryHistory.push({
@@ -3255,22 +3358,29 @@ export function normalizeCarstatVhrJsonPayloads(
                       ? "first_registration"
                       : typeKey || "event";
               const eventMileage = historyEventMileageKm(structuredDetails, subtitle, title);
-              registryHistory.push({
-                date: evDate,
-                type: registryType,
-                title,
-                subtitle,
-                mileage: eventMileage,
-                details: structuredDetails.length ? structuredDetails : undefined,
-                amount: (() => {
-                  if (!isAccidentEvent) return null;
-                  const { krw } = historyAccidentMoney(structuredDetails);
-                  return krw != null ? `${krw.toLocaleString()} KRW` : null;
-                })(),
-              });
+              const skipImplausibleFirstReg =
+                (registryType === "first_registration" || registryType === "delivery")
+                && !!evDate
+                && !isPlausibleFirstRegistrationDate(evDate, year);
+              if (!skipImplausibleFirstReg) {
+                registryHistory.push({
+                  date: evDate,
+                  type: registryType,
+                  title,
+                  subtitle,
+                  mileage: eventMileage,
+                  details: structuredDetails.length ? structuredDetails : undefined,
+                  amount: (() => {
+                    if (!isAccidentEvent) return null;
+                    const { krw } = historyAccidentMoney(structuredDetails);
+                    return krw != null ? `${krw.toLocaleString()} KRW` : null;
+                  })(),
+                });
+              }
               if (
                 eventMileage != null
                 && evDate
+                && !skipImplausibleFirstReg
                 && registryType !== "new_car_delivery"
                 && registryType !== "no_insurance"
                 && registryType !== "registration_change"
@@ -3563,8 +3673,40 @@ export function normalizeCarstatVhrJsonPayloads(
     if (plausibleOdometerKm(row.odometer) == null && (row.odometer ?? 0) > 0) {
       return false;
     }
+    // Drop late "first registration" 1 km points that are outside model-year ±1
+    // (KR re-registration mislabels → false mileage-manipulated).
+    if (
+      /(first|initial)\s*regist/i.test(src)
+      && Number(row.odometer) === 1
+      && !isPlausibleFirstRegistrationDate(row.date ?? null, year)
+    ) {
+      return false;
+    }
     return true;
   });
+
+  // Year may finalize after history ingest — scrub late first-reg registry/extras too.
+  for (let i = registryHistory.length - 1; i >= 0; i--) {
+    const ev = registryHistory[i]!;
+    const type = String(ev.type ?? "").toLowerCase();
+    const title = String(ev.title ?? "");
+    const isFirstReg =
+      type === "first_registration"
+      || type === "delivery"
+      || /first\s*regist|initial\s*regist/i.test(title);
+    if (isFirstReg && ev.date && !isPlausibleFirstRegistrationDate(ev.date, year)) {
+      registryHistory.splice(i, 1);
+    }
+  }
+  for (let i = cleanedExtras.length - 1; i >= 0; i--) {
+    const extra = cleanedExtras[i]!;
+    const blob = `${extra.key ?? ""} ${extra.label ?? ""}`.toLowerCase();
+    if (!/first_registration|first\s*regist|initial\s*regist/.test(blob)) continue;
+    const value = String(extra.value ?? "");
+    if (value && !isPlausibleFirstRegistrationDate(value.slice(0, 10), year)) {
+      cleanedExtras.splice(i, 1);
+    }
+  }
 
   // Hero odometer = latest dated plausible reading among remaining rows (not global max).
   {
@@ -3632,6 +3774,7 @@ export function normalizeCarstatVhrJsonPayloads(
     ownerCount,
     photos: resolvedPhotos.photos,
     photosHd: resolvedPhotos.photosHd,
+    ...(otherMedia.length > 0 ? { otherMedia: otherMedia.slice(0, 48) } : {}),
     mileageHistory: consolidateSameDayMileage(
       mergeUniqueByKey(cleanedMileage as Array<Record<string, unknown>>, (r) =>
         `${r.date}|${r.odometer}|${r.source ?? ""}`,

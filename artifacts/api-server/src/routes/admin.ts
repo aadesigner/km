@@ -56,7 +56,7 @@ import { fetchOnlinePresenceStats, fetchPresenceUsersPage, type PresencePeriod }
 import {
   getAdminAnalyticsCached,
   invalidateAdminAnalyticsCache,
-  parseAnalyticsPeriod,
+  parseAnalyticsWindow,
 } from "../lib/adminAnalytics.js";
 import {
   buildPaymentsByMethodPeriods,
@@ -416,7 +416,7 @@ async function fetchAcquisitionAttributionRows(): Promise<{
         WHERE ${sql.raw(SQL_COLLECTED_REVENUE_ROW_FILTER)}
           AND (p.created_at AT TIME ZONE 'UTC')::date >= LEAST(
           DATE_TRUNC('year', NOW() AT TIME ZONE 'UTC')::date,
-          (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '89 days'
+          (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '179 days'
         )
         GROUP BY 1, 2
         ORDER BY date ASC
@@ -433,7 +433,7 @@ async function fetchAcquisitionAttributionRows(): Promise<{
         FROM users
         WHERE (created_at AT TIME ZONE 'UTC')::date >= LEAST(
           DATE_TRUNC('year', NOW() AT TIME ZONE 'UTC')::date,
-          (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '89 days'
+          (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '179 days'
         )
         GROUP BY 1, 2
         ORDER BY date ASC
@@ -557,7 +557,7 @@ async function loadAdminStatsPayload() {
       FROM vin_lookups
       WHERE (created_at AT TIME ZONE 'UTC')::date >= LEAST(
         DATE_TRUNC('year', NOW() AT TIME ZONE 'UTC')::date,
-        (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '89 days'
+        (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '179 days'
       )
       GROUP BY (created_at AT TIME ZONE 'UTC')::date
       ORDER BY date ASC
@@ -569,7 +569,7 @@ async function loadAdminStatsPayload() {
       WHERE ${sql.raw(SQL_COLLECTED_REVENUE_ROW_FILTER)}
         AND (p.created_at AT TIME ZONE 'UTC')::date >= LEAST(
         DATE_TRUNC('year', NOW() AT TIME ZONE 'UTC')::date,
-        (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '89 days'
+        (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '179 days'
       )
       GROUP BY (p.created_at AT TIME ZONE 'UTC')::date
       ORDER BY date ASC
@@ -579,7 +579,7 @@ async function loadAdminStatsPayload() {
       FROM users
       WHERE (created_at AT TIME ZONE 'UTC')::date >= LEAST(
         DATE_TRUNC('year', NOW() AT TIME ZONE 'UTC')::date,
-        (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '89 days'
+        (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '179 days'
       )
       GROUP BY (created_at AT TIME ZONE 'UTC')::date
       ORDER BY date ASC
@@ -622,7 +622,7 @@ async function loadAdminStatsPayload() {
       FROM users
       WHERE (created_at AT TIME ZONE 'UTC')::date >= LEAST(
         DATE_TRUNC('year', NOW() AT TIME ZONE 'UTC')::date,
-        (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '89 days'
+        (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '179 days'
       )
       GROUP BY 1, 2
       ORDER BY date ASC
@@ -638,7 +638,7 @@ async function loadAdminStatsPayload() {
         AND p.amount > 0
         AND (p.created_at AT TIME ZONE 'UTC')::date >= LEAST(
         DATE_TRUNC('year', NOW() AT TIME ZONE 'UTC')::date,
-        (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '89 days'
+        (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '179 days'
       )
       GROUP BY 1, 2
       ORDER BY date ASC
@@ -659,7 +659,7 @@ async function loadAdminStatsPayload() {
       WHERE ${sql.raw(SQL_COLLECTED_REVENUE_ROW_FILTER)}
         AND (p.created_at AT TIME ZONE 'UTC')::date >= LEAST(
         DATE_TRUNC('year', NOW() AT TIME ZONE 'UTC')::date,
-        (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '89 days'
+        (NOW() AT TIME ZONE 'UTC')::date - INTERVAL '179 days'
       )
       GROUP BY 1, 2
       ORDER BY date ASC
@@ -852,10 +852,10 @@ router.get("/admin/stats", requireStaff, async (req, res) => {
 router.get("/admin/analytics", requireStaff, async (req, res) => {
   try {
     res.setHeader("Cache-Control", "private, no-store");
-    const period = parseAnalyticsPeriod(req.query.period);
+    const window = parseAnalyticsWindow(req.query);
     const refresh = req.query.refresh === "1";
     if (refresh) invalidateAdminAnalyticsCache();
-    const payload = await getAdminAnalyticsCached(period, { refresh });
+    const payload = await getAdminAnalyticsCached(window, { refresh });
     res.json(payload);
   } catch (err) {
     logger.error({ err }, "admin_analytics_failed");

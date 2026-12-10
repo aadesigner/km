@@ -19,10 +19,10 @@ import { RisingCompactEuro, RisingInteger } from "@/hooks/use-rising-number";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 import {
   type ExtendedStats,
-  type DashboardPeriod,
   type ChartMetric,
   type ChartRange,
   derivePeriodMetrics,
+  deriveCustomWindowMetrics,
   fillDays,
   fmtEuro,
   fmtCompact,
@@ -36,6 +36,11 @@ import {
   acquisitionChannelTintClass,
   acquisitionChannelTextClass,
 } from "@/lib/admin-dashboard-stats";
+import {
+  AdminTimelinePicker,
+  resolveTimelineWindow,
+  type TimelineSelection,
+} from "@/components/admin-timeline-picker";
 /** Recharts stays out of the admin layout / nav graph — load only when Overview paints the chart. */
 const AdminDashboardChart = lazyWithRetry(() => import("@/pages/admin/admin-dashboard-chart"));
 const AdminCountrySignupsChart = lazyWithRetry(() =>
@@ -64,7 +69,6 @@ const BRAND_LIGHT = "hsl(142, 76%, 36%)";
 const BRAND_MUTED = "hsl(142, 45%, 55%)";
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
-const PERIODS: DashboardPeriod[] = ["today", "yesterday", "week", "month", "lastMonth", "quarter", "year"];
 const CHART_RANGES: ChartRange[] = [7, 30, 90];
 const CHART_METRICS: { id: ChartMetric; label: string; color: string; grad: string }[] = [
   { id: "revenue", label: "Revenue", color: BRAND, grad: "gradRevenue" },
@@ -588,7 +592,7 @@ export default function AdminOverview() {
     query: adminStatsQuery(),
   });
   const stats = rawStats as unknown as ExtendedStats | undefined;
-  const [period, setPeriod] = useState<DashboardPeriod>("today");
+  const [timeline, setTimeline] = useState<TimelineSelection>({ mode: "preset", period: "today" });
   const [chartMetric, setChartMetric] = useState<ChartMetric>("revenue");
   const [chartRange, setChartRange] = useState<ChartRange>(30);
   const [presencePeriod, setPresencePeriod] = useState<PresencePeriod>("now");
@@ -625,6 +629,10 @@ export default function AdminOverview() {
     const checksSource = stats.checksByDay90 ?? stats.checksByDay30 ?? [];
     const revenueSource = stats.revenueByDay90 ?? stats.revenueByDay30 ?? [];
     const usersSource = stats.usersByDay90 ?? stats.usersByDay ?? [];
+    const window = resolveTimelineWindow(timeline);
+    const period = timeline.mode === "preset" ? timeline.period : null;
+    const timelineKey =
+      timeline.mode === "preset" ? timeline.period : `${timeline.from}:${timeline.to}`;
 
     const chartData = {
       revenue: fillDays(revenueSource, chartRange, "revenue"),
@@ -633,16 +641,18 @@ export default function AdminOverview() {
     }[chartMetric];
 
     const activeChart = CHART_METRICS.find((m) => m.id === chartMetric)!;
-    const compareLabel = PERIOD_COMPARE_LABEL[period];
+    const compareLabel = period ? PERIOD_COMPARE_LABEL[period] : undefined;
     const chartTotal = chartData.reduce((sum, row) => sum + row.value, 0);
-    const comparePeriod = previousComparePeriod(period);
-    const countrySignupRows = slicePeriodBreakdown(stats.signupsByCountry, period);
-    const countryPurchaseRows = slicePeriodBreakdown(stats.purchasesByCountry, period);
-    const methodRows = slicePeriodBreakdown(stats.paymentsByMethod, period);
-    const periodMetrics = derivePeriodMetrics(stats, period, methodRows);
-    const sourceRows = slicePeriodBreakdown(stats.salesBySource, period);
-    const channelRows = slicePeriodBreakdown(stats.salesByChannel, period);
-    const signupChannelRows = slicePeriodBreakdown(stats.signupsByChannel, period);
+    const comparePeriod = period ? previousComparePeriod(period) : null;
+    const countrySignupRows = period ? slicePeriodBreakdown(stats.signupsByCountry, period) : [];
+    const countryPurchaseRows = period ? slicePeriodBreakdown(stats.purchasesByCountry, period) : [];
+    const methodRows = period ? slicePeriodBreakdown(stats.paymentsByMethod, period) : [];
+    const periodMetrics = period
+      ? derivePeriodMetrics(stats, period, methodRows)
+      : deriveCustomWindowMetrics(stats, window.from, window.to, null);
+    const sourceRows = period ? slicePeriodBreakdown(stats.salesBySource, period) : [];
+    const channelRows = period ? slicePeriodBreakdown(stats.salesByChannel, period) : [];
+    const signupChannelRows = period ? slicePeriodBreakdown(stats.signupsByChannel, period) : [];
     const revenueSourceChips = revenueSourceParts(channelRows);
     const signupSourceChips = signupSourceParts(signupChannelRows);
     const countrySignupPrev = comparePeriod
@@ -680,6 +690,8 @@ export default function AdminOverview() {
       chartTotal,
       activeChart,
       compareLabel,
+      timelineLabel: window.label,
+      timelineKey,
       countrySignupRows,
       countryPurchaseRows,
       methodRows,
@@ -699,7 +711,7 @@ export default function AdminOverview() {
       totalProfitStr: fmtEuro(allTimeProfit),
       cacheStr: `${Number(stats.cacheHitRate || 0).toFixed(1)}%`,
     };
-  }, [stats, period, chartMetric, chartRange]);
+  }, [stats, timeline, chartMetric, chartRange]);
 
   const presenceCounts = useMemo(() => ({
     now: stats?.onlinePresence?.onlineNow ?? 0,
@@ -888,13 +900,13 @@ export default function AdminOverview() {
         <section>
           <SectionHead title="Performance" icon={BarChart3} />
           <div className="mb-2.5 md:mb-3">
-            <PillTabs<DashboardPeriod> value={period} options={PERIODS.map((p) => ({ id: p, label: PERIOD_LABELS[p] }))} onChange={(id) => setPeriod(id)} />
+            <AdminTimelinePicker value={timeline} onChange={setTimeline} />
           </div>
           <div className="grid grid-cols-2 items-stretch gap-2 sm:gap-3 md:gap-5">
             <StatCell
               size="main"
               label="Bruto"
-              value={<RisingCompactEuro value={derived?.periodMetrics.revenueGross ?? derived?.periodMetrics.revenue ?? 0} replayKey={period} />}
+              value={<RisingCompactEuro value={derived?.periodMetrics.revenueGross ?? derived?.periodMetrics.revenue ?? 0} replayKey={derived?.timelineKey ?? "today"} />}
               trend={derived?.periodMetrics.revenueTrend}
               compareLabel={derived?.compareLabel}
               profitBadge={
@@ -919,7 +931,7 @@ export default function AdminOverview() {
             <StatCell
               size="main"
               label="Signups"
-              value={<RisingInteger value={derived?.periodMetrics.signups ?? 0} replayKey={period} />}
+              value={<RisingInteger value={derived?.periodMetrics.signups ?? 0} replayKey={derived?.timelineKey ?? "today"} />}
               trend={derived?.periodMetrics.signupsTrend}
               compareLabel={derived?.compareLabel}
               subMetric={
@@ -997,7 +1009,9 @@ export default function AdminOverview() {
                   <Globe className="h-3.5 w-3.5 text-primary/70 shrink-0" />
                   <h3 className="text-xs md:text-sm font-semibold truncate">Purchases by country</h3>
                 </div>
-                <span className="text-[11px] text-muted-foreground shrink-0">{PERIOD_LABELS[period]}</span>
+                <span className="text-[11px] text-muted-foreground shrink-0 max-w-[9rem] truncate" title={derived?.timelineLabel}>
+                  {timeline.mode === "preset" ? PERIOD_LABELS[timeline.period] : "Custom"}
+                </span>
               </div>
               <div className="px-3.5 py-3 md:px-4 md:py-3.5">
                 <Suspense fallback={<Skeleton className="h-40 w-full rounded-lg" />}>
@@ -1015,7 +1029,9 @@ export default function AdminOverview() {
                   <UserPlus className="h-3.5 w-3.5 text-primary/70 shrink-0" />
                   <h3 className="text-xs md:text-sm font-semibold truncate">Signups by country</h3>
                 </div>
-                <span className="text-[11px] text-muted-foreground shrink-0">{PERIOD_LABELS[period]}</span>
+                <span className="text-[11px] text-muted-foreground shrink-0 max-w-[9rem] truncate" title={derived?.timelineLabel}>
+                  {timeline.mode === "preset" ? PERIOD_LABELS[timeline.period] : "Custom"}
+                </span>
               </div>
               <div className="px-3.5 py-3 md:px-4 md:py-3.5">
                 <Suspense fallback={<Skeleton className="h-40 w-full rounded-lg" />}>
@@ -1033,7 +1049,9 @@ export default function AdminOverview() {
                   <CreditCard className="h-3.5 w-3.5 text-primary/70 shrink-0" />
                   <h3 className="text-xs md:text-sm font-semibold truncate">Payment mix</h3>
                 </div>
-                <span className="text-[11px] text-muted-foreground shrink-0">{PERIOD_LABELS[period]}</span>
+                <span className="text-[11px] text-muted-foreground shrink-0 max-w-[9rem] truncate" title={derived?.timelineLabel}>
+                  {timeline.mode === "preset" ? PERIOD_LABELS[timeline.period] : "Custom"}
+                </span>
               </div>
               <div className="px-3.5 py-3 md:px-4 md:py-3.5">
                 <Suspense fallback={<Skeleton className="h-28 w-full rounded-lg" />}>
@@ -1051,7 +1069,9 @@ export default function AdminOverview() {
                   <Megaphone className="h-3.5 w-3.5 text-primary/70 shrink-0" />
                   <h3 className="text-xs md:text-sm font-semibold truncate">Sales by source</h3>
                 </div>
-                <span className="text-[11px] text-muted-foreground shrink-0">{PERIOD_LABELS[period]}</span>
+                <span className="text-[11px] text-muted-foreground shrink-0 max-w-[9rem] truncate" title={derived?.timelineLabel}>
+                  {timeline.mode === "preset" ? PERIOD_LABELS[timeline.period] : "Custom"}
+                </span>
               </div>
               <div className="px-3.5 py-3 md:px-4 md:py-3.5">
                 <Suspense fallback={<Skeleton className="h-28 w-full rounded-lg" />}>

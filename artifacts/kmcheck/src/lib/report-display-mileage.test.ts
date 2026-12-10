@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   ensureInitialRegistrationMileage,
   ensureRegistryMileageHistory,
+  isPlausibleFirstRegistrationDate,
   resolveFirstRegistrationDate,
   formatMileageHistorySource,
   sanitizeMileageHistory,
+  sanitizeRegistryHistoryEvent,
 } from "./report-display";
+import { hasMileageRollback } from "./vin-condition-score";
 
 describe("ensureInitialRegistrationMileage", () => {
   it("adds a 1 km first-registration start when history exists", () => {
@@ -30,6 +33,18 @@ describe("ensureInitialRegistrationMileage", () => {
     expect(out).toHaveLength(1);
     expect(out[0]?.source).toBe("First registration");
   });
+
+  it("neutralizes late KR first-registration 1 km that would fake a rollback (MY2016 → 2019)", () => {
+    const out = ensureInitialRegistrationMileage(
+      [
+        { date: "2017-06-01", odometer: 20_000, unit: "km", source: "Korean inspection" },
+        { date: "2019-04-01", odometer: 1, unit: "km", source: "First registration" },
+      ],
+      { firstRegistrationDate: "2019-04-01", vehicleYear: 2016 },
+    );
+    expect(out.some((e) => Number(e.odometer) === 1 && e.date?.startsWith("2019"))).toBe(false);
+    expect(hasMileageRollback(out)).toBe(false);
+  });
 });
 
 describe("resolveFirstRegistrationDate", () => {
@@ -37,6 +52,19 @@ describe("resolveFirstRegistrationDate", () => {
     expect(
       resolveFirstRegistrationDate([{ type: "first_registration", date: "2019-04-01" }]),
     ).toBe("2019-04-01");
+  });
+
+  it("rejects first registration outside model-year ±1", () => {
+    expect(isPlausibleFirstRegistrationDate("2019-04-01", 2016)).toBe(false);
+    expect(isPlausibleFirstRegistrationDate("2016-04-01", 2016)).toBe(true);
+    expect(isPlausibleFirstRegistrationDate("2017-01-01", 2016)).toBe(true);
+    expect(
+      resolveFirstRegistrationDate(
+        [{ type: "first_registration", date: "2019-04-01" }],
+        null,
+        2016,
+      ),
+    ).toBeNull();
   });
 });
 
@@ -81,6 +109,34 @@ describe("formatMileageHistorySource", () => {
 });
 
 describe("ensureRegistryMileageHistory", () => {
+  it("does not mirror implausible first-registration 1 km into mileage", () => {
+    const out = ensureRegistryMileageHistory(
+      [{ date: "2017-06-01", odometer: 20_000, unit: "km", source: "Korean inspection" }],
+      [
+        {
+          date: "2019-04-01",
+          type: "first_registration",
+          title: "First registration",
+          mileage: 1,
+        },
+      ],
+      2016,
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]?.odometer).toBe(20_000);
+    expect(
+      sanitizeRegistryHistoryEvent(
+        {
+          date: "2019-04-01",
+          type: "first_registration",
+          title: "First registration",
+          mileage: 1,
+        },
+        { vehicleYear: 2016 },
+      ),
+    ).toBeNull();
+  });
+
   it("adds dated Korean registry km into the mileage timeline", () => {
     const out = ensureRegistryMileageHistory(
       [{ date: "2025-12-20", odometer: 156_676, unit: "km", source: "listing" }],

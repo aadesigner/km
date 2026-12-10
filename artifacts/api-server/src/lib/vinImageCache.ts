@@ -178,6 +178,14 @@ export function extractVinPhotoUrls(data: unknown): string[] {
       if (typeof photo === "string" && photo) urls.add(photo);
     }
   }
+  if (Array.isArray(record.otherMedia)) {
+    for (const item of record.otherMedia) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const row = item as Record<string, unknown>;
+      if (typeof row.url === "string" && row.url) urls.add(row.url);
+      if (typeof row.hdUrl === "string" && row.hdUrl) urls.add(row.hdUrl);
+    }
+  }
   if (Array.isArray(record.photos360Exterior)) {
     for (const photo of record.photos360Exterior) {
       if (typeof photo === "string" && photo) urls.add(photo);

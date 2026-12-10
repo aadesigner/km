@@ -151,6 +151,17 @@ export interface NormalizedVinData {
    * Same length as `photos` when present; null entries mean no fallback for that slot.
    */
   photoAlternates?: Array<string | null>;
+  /**
+   * Inspection / insurance / dossier media that should not compete with the vehicle gallery.
+   * Shown under accidents as “Other images & documents”.
+   */
+  otherMedia?: Array<{
+    url: string;
+    hdUrl?: string | null;
+    kind?: "image" | "document";
+    label?: string | null;
+    source?: string | null;
+  }>;
   /** Copart/IAAI 360° exterior frames (ordered spin). */
   photos360Exterior?: string[];
   /** Copart/IAAI 360° interior frames (ordered spin). */
@@ -585,6 +596,7 @@ export function mergeVinReportBodies(
     ?? splitAuctionPanoramaUrls(photos360EmbedUrl).interior;
   const photos = excludeSpinUrlsFromGallery(photosRaw, photos360Exterior, photos360Interior);
   const photosHd = excludeSpinUrlsFromGallery(photosHdRaw, photos360Exterior, photos360Interior);
+  const otherMedia = concatUniqueArrays(...valid.map((b) => b.otherMedia));
 
   const frozenRate =
     valid.map((b) => readFrozenKrwPerUsd(b)).find((r) => r != null)
@@ -605,6 +617,7 @@ export function mergeVinReportBodies(
     ...(photosHd.length > 0 && photosHd.join("\0") !== photos.join("\0")
       ? { photosHd }
       : {}),
+    ...(otherMedia.length > 0 ? { otherMedia } : {}),
     ...(photos360Exterior.length > 0 ? { photos360Exterior } : {}),
     ...(photos360Interior.length > 0 ? { photos360Interior } : {}),
     ...(photos360EmbedUrl ? { photos360EmbedUrl } : {}),
@@ -672,6 +685,10 @@ export function pickRicherVinReportData(
     readFrozenKrwPerUsd(picked)
     ?? readFrozenKrwPerUsd(catalogData)
     ?? readFrozenKrwPerUsd(lookupData);
+  const mergedOtherMedia = concatUniqueArrays(
+    lookupData.otherMedia,
+    catalogData.otherMedia,
+  );
 
   const result: Record<string, unknown> = {
     ...picked,
@@ -679,6 +696,7 @@ export function pickRicherVinReportData(
     ...(mergedPhotosHd.length > 0 && mergedPhotosHd.join("\0") !== mergedPhotos.join("\0")
       ? { photosHd: mergedPhotosHd }
       : {}),
+    ...(mergedOtherMedia.length > 0 ? { otherMedia: mergedOtherMedia } : {}),
     ...(merged360Exterior.length > 0 ? { photos360Exterior: merged360Exterior } : {}),
     ...(merged360Interior.length > 0 ? { photos360Interior: merged360Interior } : {}),
     ...(merged360EmbedUrl ? { photos360EmbedUrl: merged360EmbedUrl } : {}),

@@ -99,12 +99,60 @@ export function proxyPhotos(
   });
 }
 
+/**
+ * Older Carstat normalizes dumped inspection media into `photos` only.
+ * When a report clearly has inspection history, recover dossier CDN URLs into `otherMedia`
+ * so the “Other images & documents” block can render without a provider refresh.
+ */
+export function ensureOtherMedia(data: Record<string, unknown>): Record<string, unknown> {
+  const existing = data.otherMedia;
+  if (Array.isArray(existing) && existing.length > 0) return data;
+
+  const serviceHistory = Array.isArray(data.serviceHistory) ? data.serviceHistory : [];
+  const extras = Array.isArray(data.vehicleExtras) ? data.vehicleExtras : [];
+  const hasInspection =
+    serviceHistory.some((s) => {
+      if (!s || typeof s !== "object" || Array.isArray(s)) return false;
+      return /inspect/i.test(String((s as { title?: unknown }).title ?? ""));
+    })
+    || extras.some((x) => {
+      if (!x || typeof x !== "object" || Array.isArray(x)) return false;
+      const row = x as { key?: unknown; label?: unknown };
+      return /inspect/i.test(`${row.key ?? ""} ${row.label ?? ""}`);
+    });
+  if (!hasInspection) return data;
+
+  const urls = new Set<string>();
+  for (const list of [data.photos, data.photosHd]) {
+    if (!Array.isArray(list)) continue;
+    for (const raw of list) {
+      if (typeof raw !== "string" || !raw) continue;
+      if (!/v-h-r\.b-cdn\.net\/vhr\/(?:media|documents)\//i.test(raw) && !/\/vhr\/documents\//i.test(raw)) {
+        continue;
+      }
+      urls.add(raw);
+    }
+  }
+  if (urls.size === 0) return data;
+
+  return {
+    ...data,
+    otherMedia: [...urls].slice(0, 48).map((url) => ({
+      url,
+      hdUrl: null,
+      kind: /\.pdf(\?|#|$)/i.test(url) || /\/documents\//i.test(url) ? "document" : "image",
+      label: null,
+      source: "inspection",
+    })),
+  };
+}
+
 export function transformVinPhotoData(
   data: unknown,
   mediaVersion?: number,
 ): unknown {
   if (!data || typeof data !== "object" || Array.isArray(data)) return data;
-  const record = data as Record<string, unknown>;
+  const record = ensureOtherMedia(data as Record<string, unknown>);
   const result: Record<string, unknown> = { ...record };
   if (Array.isArray(record.photos)) {
     result.photos = (record.photos as unknown[])
@@ -134,6 +182,23 @@ export function transformVinPhotoData(
       if (typeof p !== "string" || !p) return null;
       return resolveVinPhotoUrlForClient(p, { mediaVersion });
     });
+  }
+  if (Array.isArray(record.otherMedia)) {
+    result.otherMedia = (record.otherMedia as unknown[])
+      .filter((item): item is Record<string, unknown> => !!item && typeof item === "object" && !Array.isArray(item))
+      .map((item) => {
+        const url = typeof item.url === "string" ? item.url : "";
+        if (!url) return null;
+        const hdUrl = typeof item.hdUrl === "string" && item.hdUrl ? item.hdUrl : null;
+        return {
+          ...item,
+          url: resolveVinPhotoUrlForClient(url, { mediaVersion }),
+          ...(hdUrl
+            ? { hdUrl: resolveVinPhotoUrlForClient(hdUrl, { mediaVersion }) }
+            : {}),
+        };
+      })
+      .filter(Boolean);
   }
   return result;
 }

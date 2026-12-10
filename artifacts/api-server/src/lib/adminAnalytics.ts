@@ -106,8 +106,16 @@ export type AnalyticsSummary = {
   clickIdPct: number;
 };
 
+export type AnalyticsPeriodLabel = DashboardPeriodKey | "custom";
+
+export type AnalyticsWindow = {
+  period: AnalyticsPeriodLabel;
+  from: string;
+  toExclusive?: string;
+};
+
 export type AdminAnalyticsPayload = {
-  period: DashboardPeriodKey;
+  period: AnalyticsPeriodLabel;
   from: string;
   toExclusive: string | null;
   summary: AnalyticsSummary;
@@ -322,7 +330,11 @@ type PeriodCache = {
   data: AdminAnalyticsPayload;
 };
 
-const periodCaches = new Map<DashboardPeriodKey, PeriodCache>();
+const periodCaches = new Map<string, PeriodCache>();
+
+function analyticsCacheKey(window: AnalyticsWindow): string {
+  return `${window.period}:${window.from}:${window.toExclusive ?? ""}`;
+}
 
 export function invalidateAdminAnalyticsCache(): void {
   periodCaches.clear();
@@ -332,6 +344,37 @@ export function parseAnalyticsPeriod(raw: unknown): DashboardPeriodKey {
   const s = String(raw ?? "week").trim();
   if (isDashboardPeriodKey(s)) return s;
   return "week";
+}
+
+const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function addUtcDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Resolve preset period and/or explicit from/to (inclusive) into a SQL window. */
+export function parseAnalyticsWindow(query: {
+  period?: unknown;
+  from?: unknown;
+  to?: unknown;
+}, now = new Date()): AnalyticsWindow {
+  const fromRaw = String(query.from ?? "").trim();
+  const toRaw = String(query.to ?? "").trim();
+  if (ISO_DAY_RE.test(fromRaw) && ISO_DAY_RE.test(toRaw) && fromRaw <= toRaw) {
+    return {
+      period: "custom",
+      from: fromRaw,
+      toExclusive: addUtcDays(toRaw, 1),
+    };
+  }
+  if (ISO_DAY_RE.test(fromRaw) && !toRaw) {
+    return { period: "custom", from: fromRaw };
+  }
+  const period = parseAnalyticsPeriod(query.period);
+  const window = periodWindowFor(period, now);
+  return { period, from: window.from, toExclusive: window.toExclusive };
 }
 
 const EMPTY_SUMMARY: AnalyticsSummary = {
@@ -349,7 +392,7 @@ const EMPTY_SUMMARY: AnalyticsSummary = {
   clickIdPct: 0,
 };
 
-function emptyPayload(period: DashboardPeriodKey, from: string, toExclusive?: string): AdminAnalyticsPayload {
+function emptyPayload(period: AnalyticsPeriodLabel, from: string, toExclusive?: string): AdminAnalyticsPayload {
   return {
     period,
     from,
@@ -682,11 +725,17 @@ async function loadAcquisitionSlices(from: string, toExclusive: string | undefin
 }
 
 export async function loadAdminAnalyticsPayload(
-  period: DashboardPeriodKey,
+  periodOrWindow: DashboardPeriodKey | AnalyticsWindow,
   now = new Date(),
 ): Promise<AdminAnalyticsPayload> {
-  const window = periodWindowFor(period, now);
-  const { from, toExclusive } = window;
+  const window: AnalyticsWindow =
+    typeof periodOrWindow === "string"
+      ? (() => {
+          const w = periodWindowFor(periodOrWindow, now);
+          return { period: periodOrWindow, from: w.from, toExclusive: w.toExclusive };
+        })()
+      : periodOrWindow;
+  const { period, from, toExclusive } = window;
   const userDate = sqlDateFilter("u", from, toExclusive);
   const payDate = sqlDateFilter("p", from, toExclusive);
   const lookupDate = sqlDateFilter("vl", from, toExclusive);
@@ -856,14 +905,22 @@ export async function loadAdminAnalyticsPayload(
 }
 
 export async function getAdminAnalyticsCached(
-  period: DashboardPeriodKey,
+  periodOrWindow: DashboardPeriodKey | AnalyticsWindow,
   opts?: { refresh?: boolean },
 ): Promise<AdminAnalyticsPayload> {
-  if (opts?.refresh) periodCaches.delete(period);
-  const hit = periodCaches.get(period);
+  const window: AnalyticsWindow =
+    typeof periodOrWindow === "string"
+      ? (() => {
+          const w = periodWindowFor(periodOrWindow);
+          return { period: periodOrWindow, from: w.from, toExclusive: w.toExclusive };
+        })()
+      : periodOrWindow;
+  const key = analyticsCacheKey(window);
+  if (opts?.refresh) periodCaches.delete(key);
+  const hit = periodCaches.get(key);
   if (hit && Date.now() - hit.at < ANALYTICS_CACHE_MS) return hit.data;
 
-  const data = await loadAdminAnalyticsPayload(period);
-  periodCaches.set(period, { at: Date.now(), data });
+  const data = await loadAdminAnalyticsPayload(window);
+  periodCaches.set(key, { at: Date.now(), data });
   return data;
 }

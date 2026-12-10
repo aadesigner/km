@@ -238,11 +238,26 @@ export function isRegistryStatusCheckNoise(event: {
 
 export function sanitizeRegistryHistoryEvent<T extends RegistryHistoryLike>(
   event: T,
-  opts?: { listingOdometer?: number | null },
+  opts?: { listingOdometer?: number | null; vehicleYear?: number | null },
 ): T | null {
   if (isRegistryStatusCheckNoise(event)) return null;
 
   const title = sanitizeHistoryEventTitle(cleanDisplayText(event.title));
+  const typeLower = String(event.type ?? "").trim().toLowerCase();
+  const isFirstRegEvent =
+    typeLower === "first_registration"
+    || typeLower === "delivery"
+    || /first\s*regist|initial\s*regist/i.test(title ?? "");
+  if (
+    isFirstRegEvent
+    && event.date
+    && !isPlausibleFirstRegistrationDate(event.date, opts?.vehicleYear)
+  ) {
+    // Bad KR labels sometimes stamp a late re-registration as "first registration"
+    // (e.g. MY2016 → 2019 @ 1 km) and then trip false mileage-manipulated warnings.
+    return null;
+  }
+
   const details = sanitizeRegistryDetailRows(event.details, title)?.map((row) => {
     let value = row.value;
     if (isRegistryRepairCostLabel(row.label)) {
@@ -444,7 +459,10 @@ export function sanitizeRegistryHistory<T extends RegistryHistoryLike>(
   return dedupeRegistryHistory(
     (events ?? [])
       .filter((event) => !isRecallRegistryEvent(event))
-      .map((event) => sanitizeRegistryHistoryEvent(event, opts))
+      .map((event) => sanitizeRegistryHistoryEvent(event, {
+        ...opts,
+        vehicleYear,
+      }))
       .filter((event): event is T => event != null),
     vehicleYear,
   );
@@ -665,6 +683,11 @@ export function ensureRegistryMileageHistory<T extends MileageHistoryLike>(
   for (const event of registry) {
     const type = (event.type ?? "").trim().toLowerCase();
     if (REGISTRY_TYPES_WITHOUT_MILEAGE.has(type)) continue;
+    const title = cleanDisplayText(event.title);
+    const isFirstRegEvent =
+      type === "first_registration"
+      || type === "delivery"
+      || /first\s*regist|initial\s*regist/i.test(title ?? "");
     const km = registryEventMileageKm(event);
     if (km == null || km <= 0) continue;
     // Dates often live only on Hangul detail rows (검사일자) — promote before skipping.
@@ -672,6 +695,8 @@ export function ensureRegistryMileageHistory<T extends MileageHistoryLike>(
       cleanDisplayText(event.date)
       ?? dateFromRegistryDetails(event.details);
     if (!date) continue;
+    // Late KR "first registration" @ 1 km (re-reg mislabel) must not enter the odometer chart.
+    if (isFirstRegEvent && !isPlausibleFirstRegistrationDate(date, vehicleYear)) continue;
     const rounded = Math.round(km);
     const key = `${date}|${rounded}`;
     if (existingKeys.has(key)) continue;
@@ -693,10 +718,27 @@ function looksLikeDateText(value: string): boolean {
     || /^\d{4}-\d{2}-\d{2}T/.test(value.trim());
 }
 
+/**
+ * First registration may be at most 1 calendar year before/after model year.
+ * Later "first registration" rows (e.g. MY2016 → 2019) are usually re-regs / bad labels.
+ */
+export function isPlausibleFirstRegistrationDate(
+  date: string | null | undefined,
+  vehicleYear?: number | null,
+): boolean {
+  if (vehicleYear == null || vehicleYear < 1980 || vehicleYear > 2100) return true;
+  const iso = sanitizeReportIsoDate(date ?? null, vehicleYear);
+  if (!iso || iso.length < 4) return false;
+  const y = Number(iso.slice(0, 4));
+  if (!Number.isFinite(y)) return false;
+  return y >= vehicleYear - 1 && y <= vehicleYear + 1;
+}
+
 /** Prefer registry / extras first-registration date for the mileage timeline start. */
 export function resolveFirstRegistrationDate(
   registry?: Array<{ type?: string | null; date?: string | null; title?: string | null }> | null,
   extras?: Array<{ key?: string | null; label?: string | null; value?: string | null }> | null,
+  vehicleYear?: number | null,
 ): string | null {
   for (const row of registry ?? []) {
     const type = (row.type ?? "").trim().toLowerCase();
@@ -707,14 +749,16 @@ export function resolveFirstRegistrationDate(
       || /first\s*regist|initial\s*regist/.test(title)
     ) {
       const date = cleanDisplayText(row.date);
-      if (date) return date;
+      if (date && isPlausibleFirstRegistrationDate(date, vehicleYear)) return date;
     }
   }
   for (const extra of extras ?? []) {
     const blob = `${extra.key ?? ""} ${extra.label ?? ""}`.toLowerCase();
     if (!/first_registration|first\s*regist|initial\s*regist/.test(blob)) continue;
     const value = cleanDisplayText(extra.value);
-    if (value && looksLikeDateText(value)) return value;
+    if (value && looksLikeDateText(value) && isPlausibleFirstRegistrationDate(value, vehicleYear)) {
+      return value;
+    }
   }
   return null;
 }
@@ -836,9 +880,37 @@ export function ensureExportRegistryEvent<T extends RegistryHistoryLike>(
   ];
 }
 
+function mileageEntrySortKey(date: string | null | undefined, vehicleYear?: number | null): number {
+  const iso = sanitizeReportIsoDate(date ?? null, vehicleYear ?? null);
+  if (!iso) return Number.NEGATIVE_INFINITY;
+  const t = Date.parse(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
+  return Number.isFinite(t) ? t : Number.NEGATIVE_INFINITY;
+}
+
+/** A 1 km "first registration" point must sort before every higher reading. */
+function firstRegOneKmWouldRollback<T extends MileageHistoryLike>(
+  entries: T[],
+  firstRegDate: string | null,
+  vehicleYear?: number | null,
+  ignoreIndex?: number,
+): boolean {
+  const firstKey = mileageEntrySortKey(firstRegDate, vehicleYear);
+  if (!Number.isFinite(firstKey) || firstKey === Number.NEGATIVE_INFINITY) return true;
+  for (let i = 0; i < entries.length; i++) {
+    if (i === ignoreIndex) continue;
+    const e = entries[i]!;
+    const km = Number(e.odometer);
+    if (!Number.isFinite(km) || km <= 1) continue;
+    const key = mileageEntrySortKey(e.date, vehicleYear);
+    if (Number.isFinite(key) && key < firstKey) return true; // higher km before first-reg date
+  }
+  return false;
+}
+
 /**
- * Always keep a 1 km first/initial registration reading as the mileage timeline start
- * when other mileage history already exists.
+ * Keep a 1 km first/initial registration reading as the mileage timeline start
+ * when other mileage history already exists — never invent a late 1 km point that
+ * creates a false rollback (e.g. MY2016 car with "first registration" in 2019).
  */
 export function ensureInitialRegistrationMileage<T extends MileageHistoryLike>(
   entries: T[],
@@ -850,15 +922,27 @@ export function ensureInitialRegistrationMileage<T extends MileageHistoryLike>(
   if (!entries.length) return entries;
 
   const year = opts?.vehicleYear;
+  const rawFirst = cleanDisplayText(opts?.firstRegistrationDate);
   const date =
-    cleanDisplayText(opts?.firstRegistrationDate)
+    (rawFirst && isPlausibleFirstRegistrationDate(rawFirst, year) ? rawFirst : null)
     ?? (year != null && year >= 1980 && year <= 2100 ? `${year}-01-01` : null);
 
   const existingIdx = entries.findIndex((entry) => Number(entry.odometer) === 1);
   if (existingIdx >= 0) {
     const existing = entries[existingIdx]!;
     const next = { ...existing } as T;
-    if (!cleanDisplayText(next.date) && date) next.date = date;
+    const existingDate = cleanDisplayText(next.date);
+    const useDate =
+      (existingDate && isPlausibleFirstRegistrationDate(existingDate, year) ? existingDate : null)
+      ?? date;
+    if (useDate) next.date = useDate;
+    else {
+      // No plausible date — drop the bogus 1 km shell rather than paint "manipulated".
+      return entries.filter((_, i) => i !== existingIdx);
+    }
+    if (firstRegOneKmWouldRollback(entries, next.date ?? null, year, existingIdx)) {
+      return entries.filter((_, i) => i !== existingIdx);
+    }
     if (!/(first|initial)\s*regist/i.test(next.source ?? "")) {
       next.source = FIRST_REG_SOURCE;
     }
@@ -866,6 +950,10 @@ export function ensureInitialRegistrationMileage<T extends MileageHistoryLike>(
     const copy = entries.slice();
     copy[existingIdx] = next;
     return copy;
+  }
+
+  if (!date || firstRegOneKmWouldRollback(entries, date, year)) {
+    return entries;
   }
 
   return [

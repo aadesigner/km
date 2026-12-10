@@ -102,6 +102,8 @@ import {
 } from "@/lib/korean-currency";
 import { shouldShowMarketDataSection, VinMarketDataSection } from "@/components/vin-market-data-section";
 import { InsuranceClaimsSection } from "@/components/insurance-claims-section";
+import { OtherMediaSection } from "@/components/other-media-section";
+import { resolveReportOtherMedia } from "@/lib/report-other-media";
 import { FloodDamageSection } from "@/components/flood-damage-section";
 import { TaxiUseSection } from "@/components/taxi-use-section";
 import { hasTaxiOrRentalUse } from "@/lib/taxi-rental-use";
@@ -241,6 +243,13 @@ type VinPublicReport = {
   photos?: string[] | null;
   photosHd?: string[] | null;
   photoAlternates?: Array<string | null> | null;
+  otherMedia?: Array<{
+    url: string;
+    hdUrl?: string | null;
+    kind?: "image" | "document";
+    label?: string | null;
+    source?: string | null;
+  }> | null;
   photos360Exterior?: string[] | null;
   photos360Interior?: string[] | null;
   photos360EmbedUrl?: string | null;
@@ -861,6 +870,7 @@ export default function VinPublic({ params }: Props) {
         firstRegistrationDate: resolveFirstRegistrationDate(
           registryForMileage,
           data.vehicleExtras,
+          data.year,
         ),
         vehicleYear: data.year,
       },
@@ -1462,6 +1472,15 @@ export default function VinPublic({ params }: Props) {
                 </div>
               </VinReportSection>
             </ReportReveal>
+            )}
+
+            {data.isUnlocked && (
+              <OtherMediaSection
+                items={resolveReportOtherMedia(data)}
+                t={t}
+                variant="public"
+                delay={0.152}
+              />
             )}
 
             {/* Korea repair parts + damage map — directly under accidents */}

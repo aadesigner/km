@@ -547,7 +547,16 @@ function walkNormalized(value: unknown, keyHint = ""): unknown {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
       // Keep raw provider blobs / CDN URLs untouched structurally.
-      if (k === "vhrReports" || k === "vhrReport" || k === "photos" || k === "photosHd") {
+      if (
+        k === "vhrReports"
+        || k === "vhrReport"
+        || k === "photos"
+        || k === "photosHd"
+        || k === "otherMedia"
+        || k === "photoAlternates"
+        || k === "photos360Exterior"
+        || k === "photos360Interior"
+      ) {
         out[k] = v;
         continue;
       }
