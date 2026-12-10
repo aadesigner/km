@@ -694,7 +694,7 @@
   "checkout_pay_method_paypal": "PayPal",
   "checkout_pay_method_card": "Kartë",
   "checkout_payment_methods": "Metodat e pagesës:",
-  "checkout_pay_by_card": "Paguaj me kartë",
+  "checkout_pay_by_card": "Paguaj me Kartë",
   "checkout_pay_with_paypal": "Paguaj me PayPal",
   "checkout_pok_secure_note": "Të dhënat e kartës enkriptohen dhe dërgohen vetëm te partneri ynë (POK). Ne nuk ruajmë të dhënash kartash në sistemin tonë.",
   "checkout_processed_by_paypal": "Pagesat përpunohen në mënyrë të sigurt nga:",
