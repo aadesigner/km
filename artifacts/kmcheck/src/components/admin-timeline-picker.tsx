@@ -225,15 +225,15 @@ export function AdminTimelinePicker({
               variant="outline"
               size="sm"
               className={cn(
-                "gap-2 rounded-xl border-border/70 bg-card/80 font-semibold shadow-sm hover:bg-card",
-                navbar ? "h-8 px-2.5" : "h-9 px-3",
+                "gap-1.5 rounded-xl border-border/70 bg-card/80 font-semibold shadow-sm hover:bg-card",
+                navbar ? "h-8 px-2" : "h-9 px-3 gap-2",
               )}
             >
               <CalendarDays className="h-3.5 w-3.5 text-primary" />
               <span
                 className={cn(
                   "truncate text-[12px]",
-                  navbar ? "max-w-[7.5rem] sm:max-w-[11rem]" : "max-w-[12rem] sm:max-w-[16rem]",
+                  navbar ? "max-w-[5.75rem]" : "max-w-[12rem] sm:max-w-[16rem]",
                 )}
               >
                 {value.mode === "preset" ? PERIOD_LABELS[value.period] : "Custom range"}
@@ -335,33 +335,30 @@ export function AdminTimelinePicker({
           </PopoverContent>
         </Popover>
 
-        <div className={cn("flex flex-wrap gap-1", navbar && "justify-end")}>
-          {QUICK_CHIPS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => applyPreset(p)}
-              className={cn(
-                "rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors",
-                navbar && "hidden sm:inline-flex",
-                activeKey === `p:${p}`
-                  ? "bg-primary/15 text-primary"
-                  : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
-              )}
-            >
-              {PERIOD_LABELS[p]}
-            </button>
-          ))}
-        </div>
+        {!navbar ? (
+          <div className="flex flex-wrap gap-1">
+            {QUICK_CHIPS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => applyPreset(p)}
+                className={cn(
+                  "rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors",
+                  activeKey === `p:${p}`
+                    ? "bg-primary/15 text-primary"
+                    : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                )}
+              >
+                {PERIOD_LABELS[p]}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
 
-      {navbar ? (
-        <p className="hidden sm:block max-w-[22rem] text-right text-[10px] text-muted-foreground tabular-nums truncate">
-          {window.label}
-        </p>
-      ) : (
+      {!navbar ? (
         <p className="text-[11px] text-muted-foreground tabular-nums truncate">{window.label}</p>
-      )}
+      ) : null}
     </div>
   );
 }

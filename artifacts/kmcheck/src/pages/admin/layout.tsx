@@ -21,6 +21,10 @@ import { AdminPinGate } from "@/components/admin-pin-gate";
 import { AdminThemeProvider, useAdminTheme, useAdminThemeDocumentSync } from "@/components/admin/admin-theme-provider";
 import { AdminThemePicker } from "@/components/admin/admin-theme-picker";
 import { AdminRevenueMoodBadge, useAdminRevenueMood } from "@/components/admin/admin-revenue-mood";
+import {
+  AdminTimelineNavProvider,
+  AdminTimelineNavSlot,
+} from "@/components/admin/admin-timeline-nav";
 
 type NavItem = {
   href: string;
@@ -73,7 +77,9 @@ const mobileBottomNav = [
 export function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <AdminThemeProvider>
-      <AdminLayoutInner>{children}</AdminLayoutInner>
+      <AdminTimelineNavProvider>
+        <AdminLayoutInner>{children}</AdminLayoutInner>
+      </AdminTimelineNavProvider>
     </AdminThemeProvider>
   );
 }
@@ -280,17 +286,20 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <header className="md:hidden sticky top-0 z-30 bg-background/95 backdrop-blur border-b border-border/60 flex items-center gap-3 px-4 py-3">
+        <header className="md:hidden sticky top-0 z-30 bg-background/95 backdrop-blur border-b border-border/60 flex items-center gap-2 px-3 py-2.5">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
             aria-label="Open menu"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <div className="flex items-center gap-2 font-semibold text-sm min-w-0">
+          <div className="flex items-center gap-2 font-semibold text-sm min-w-0 flex-1">
             <KmcheckMark className="h-5 w-5 text-primary shrink-0" />
             <span>{fullAdmin ? "Admin" : "Editor"}</span>
+          </div>
+          <div className="shrink-0 ml-auto">
+            <AdminTimelineNavSlot />
           </div>
         </header>
 
