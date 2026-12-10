@@ -41,7 +41,11 @@ import {
   resolveTimelineWindow,
   type TimelineSelection,
 } from "@/components/admin-timeline-picker";
-import { useAdminTimelineNavSlot } from "@/components/admin/admin-timeline-nav";
+import {
+  AdminMobileTimelineHeaderSlot,
+  useAdminMobileRefreshSlot,
+  useAdminTimelineNavSlot,
+} from "@/components/admin/admin-timeline-nav";
 /** Recharts stays out of the admin layout / nav graph — load only when Overview paints the chart. */
 const AdminDashboardChart = lazyWithRetry(() => import("@/pages/admin/admin-dashboard-chart"));
 const AdminCountrySignupsChart = lazyWithRetry(() =>
@@ -766,6 +770,10 @@ export default function AdminOverview() {
       setDashboardRefreshing(false);
     }
   }, [queryClient]);
+  useAdminMobileRefreshSlot(
+    () => { void handleDashboardRefresh(); },
+    statsRefreshing,
+  );
 
   return (
     <AdminQueryFallback
@@ -872,15 +880,18 @@ export default function AdminOverview() {
                 </span>
               </div>
             )}
+            <div className="md:hidden">
+              <AdminMobileTimelineHeaderSlot />
+            </div>
             <Button
               variant="outline"
               size="sm"
               onClick={() => { void handleDashboardRefresh(); }}
               disabled={statsRefreshing}
-              className="h-9 md:h-10 gap-1.5 px-3 text-xs md:text-sm shrink-0"
+              className="hidden md:inline-flex h-9 md:h-10 gap-1.5 px-3 text-xs md:text-sm shrink-0"
             >
               <RefreshCw className={cn("h-4 w-4", statsRefreshing && "animate-spin")} />
-              <span className="hidden sm:inline">Refresh</span>
+              <span>Refresh</span>
             </Button>
           </div>
         </div>

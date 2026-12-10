@@ -34,7 +34,11 @@ import {
   AdminTimelinePicker,
   type TimelineSelection,
 } from "@/components/admin-timeline-picker";
-import { useAdminTimelineNavSlot } from "@/components/admin/admin-timeline-nav";
+import {
+  AdminMobileTimelineHeaderSlot,
+  useAdminMobileRefreshSlot,
+  useAdminTimelineNavSlot,
+} from "@/components/admin/admin-timeline-nav";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -544,6 +548,10 @@ export default function AdminAnalytics() {
     : null;
 
   const busy = isFetching || refreshing;
+  useAdminMobileRefreshSlot(
+    () => { void handleRefresh(); },
+    busy,
+  );
   const summary = data?.summary;
   const countryTotal = data?.countries.reduce((s, c) => s + c.count, 0) ?? 0;
   const payTotal = data?.paymentMethods.reduce((s, m) => s + m.revenue, 0) ?? 0;
@@ -675,16 +683,21 @@ export default function AdminAnalytics() {
                 </div>
               </div>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => { void handleRefresh(); }}
-              disabled={busy}
-              className="h-9 gap-1.5 px-3 text-xs shrink-0 bg-background/60 backdrop-blur-sm"
-            >
-              <RefreshCw className={cn("h-4 w-4", busy && "animate-spin")} />
-              <span className="hidden sm:inline">Refresh</span>
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="md:hidden">
+                <AdminMobileTimelineHeaderSlot />
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => { void handleRefresh(); }}
+                disabled={busy}
+                className="hidden md:inline-flex h-9 gap-1.5 px-3 text-xs shrink-0 bg-background/60 backdrop-blur-sm"
+              >
+                <RefreshCw className={cn("h-4 w-4", busy && "animate-spin")} />
+                <span>Refresh</span>
+              </Button>
+            </div>
           </div>
           <div className="relative mt-3.5 hidden md:block">
             <AdminTimelinePicker value={timeline} onChange={handleTimelineChange} />

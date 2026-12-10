@@ -23,7 +23,7 @@ import { AdminThemePicker } from "@/components/admin/admin-theme-picker";
 import { AdminRevenueMoodBadge, useAdminRevenueMood } from "@/components/admin/admin-revenue-mood";
 import {
   AdminTimelineNavProvider,
-  AdminTimelineNavSlot,
+  AdminMobileRefreshNavSlot,
 } from "@/components/admin/admin-timeline-nav";
 
 type NavItem = {
@@ -299,7 +299,7 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
             <span>{fullAdmin ? "Admin" : "Editor"}</span>
           </div>
           <div className="shrink-0 ml-auto">
-            <AdminTimelineNavSlot />
+            <AdminMobileRefreshNavSlot />
           </div>
         </header>
 
