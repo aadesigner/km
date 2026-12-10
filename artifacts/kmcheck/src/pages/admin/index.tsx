@@ -912,7 +912,7 @@ export default function AdminOverview() {
         {/* Period stats */}
         <section>
           <SectionHead title="Performance" icon={BarChart3} />
-          <div className="mb-2.5 md:mb-3 hidden md:block">
+          <div className="mb-2.5 md:mb-3">
             <AdminTimelinePicker value={timeline} onChange={setTimeline} />
           </div>
           <div className="grid grid-cols-2 items-stretch gap-2 sm:gap-3 md:gap-5">

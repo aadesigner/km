@@ -15,7 +15,8 @@ export type DashboardPeriod =
   | "lastMonth"
   | "quarter"
   | "d180"
-  | "year";
+  | "year"
+  | "lastYear";
 
 export type ChartMetric = "revenue" | "checks" | "signups";
 
@@ -483,6 +484,16 @@ export function utcYearStartIso(now = new Date()): string {
   return `${now.getUTCFullYear()}-01-01`;
 }
 
+/** First day of the month `monthsAgo` months before the current UTC month. */
+export function utcMonthsAgoMonthStartIso(monthsAgo: number, now = new Date()): string {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 1));
+  return d.toISOString().substring(0, 10);
+}
+
+export function utcLastYearStartIso(now = new Date()): string {
+  return `${now.getUTCFullYear() - 1}-01-01`;
+}
+
 export function fmtEuro(amount: number): string {
   return `€${amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -651,8 +662,10 @@ export function derivePeriodMetrics(
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
     return d.toISOString().substring(0, 10);
   })();
-  const quarterStartIso = utcDateKeyDaysAgo(89);
+  const threeMonthsStartIso = utcMonthsAgoMonthStartIso(2);
+  const sixMonthsStartIso = utcMonthsAgoMonthStartIso(5);
   const yearStartIso = utcYearStartIso();
+  const lastYearStartIso = utcLastYearStartIso();
 
   const methods = methodRows ?? stats.paymentsByMethod?.[period] ?? null;
   const apiSeries = stats.apiFeesByDay90;
@@ -684,11 +697,13 @@ export function derivePeriodMetrics(
       case "lastMonth":
         return sumApiFeesInWindow(apiSeries, lastMonthStartIso, monthStartIso);
       case "quarter":
-        return sumApiFeesInWindow(apiSeries, quarterStartIso);
+        return sumApiFeesInWindow(apiSeries, threeMonthsStartIso);
       case "d180":
-        return sumApiFeesInWindow(apiSeries, rollingFrom(180));
+        return sumApiFeesInWindow(apiSeries, sixMonthsStartIso);
       case "year":
         return sumApiFeesInWindow(apiSeries, yearStartIso);
+      case "lastYear":
+        return sumApiFeesInWindow(apiSeries, lastYearStartIso, yearStartIso);
       default:
         return 0;
     }
@@ -783,21 +798,39 @@ export function derivePeriodMetrics(
       }, methods);
     case "quarter":
       return withRevenueNet({
-        revenue: sumSeriesInUtcWindow(revenueSeries, "revenue", quarterStartIso),
-        checks: sumSeriesInUtcWindow(checksSeries, "count", quarterStartIso),
-        signups: sumSeriesInUtcWindow(usersSeries, "count", quarterStartIso),
+        revenue: sumSeriesInUtcWindow(revenueSeries, "revenue", threeMonthsStartIso),
+        checks: sumSeriesInUtcWindow(checksSeries, "count", threeMonthsStartIso),
+        signups: sumSeriesInUtcWindow(usersSeries, "count", threeMonthsStartIso),
         apiFees: apiFeesForPeriod,
         revenueTrend: null,
         checksTrend: null,
         signupsTrend: null,
       }, methods);
     case "d180":
-      return rollingMetrics(180);
+      return withRevenueNet({
+        revenue: sumSeriesInUtcWindow(revenueSeries, "revenue", sixMonthsStartIso),
+        checks: sumSeriesInUtcWindow(checksSeries, "count", sixMonthsStartIso),
+        signups: sumSeriesInUtcWindow(usersSeries, "count", sixMonthsStartIso),
+        apiFees: apiFeesForPeriod,
+        revenueTrend: null,
+        checksTrend: null,
+        signupsTrend: null,
+      }, methods);
     case "year":
       return withRevenueNet({
         revenue: stats.revenueThisYear ?? sumSeriesInUtcWindow(revenueSeries, "revenue", yearStartIso),
         checks: stats.checksThisYear ?? sumSeriesInUtcWindow(checksSeries, "count", yearStartIso),
         signups: stats.signupsThisYear ?? sumSeriesInUtcWindow(usersSeries, "count", yearStartIso),
+        apiFees: apiFeesForPeriod,
+        revenueTrend: null,
+        checksTrend: null,
+        signupsTrend: null,
+      }, methods);
+    case "lastYear":
+      return withRevenueNet({
+        revenue: sumSeriesInUtcWindow(revenueSeries, "revenue", lastYearStartIso, yearStartIso),
+        checks: sumSeriesInUtcWindow(checksSeries, "count", lastYearStartIso, yearStartIso),
+        signups: sumSeriesInUtcWindow(usersSeries, "count", lastYearStartIso, yearStartIso),
         apiFees: apiFeesForPeriod,
         revenueTrend: null,
         checksTrend: null,
@@ -816,9 +849,10 @@ export const PERIOD_LABELS: Record<DashboardPeriod, string> = {
   week: "This week",
   month: "This month",
   lastMonth: "Last month",
-  quarter: "90 days",
+  quarter: "3 months",
   d180: "6 months",
-  year: String(new Date().getUTCFullYear()),
+  year: "This year",
+  lastYear: "Last year",
 };
 
 export const PERIOD_COMPARE_LABEL: Partial<Record<DashboardPeriod, string>> = {

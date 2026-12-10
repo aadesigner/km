@@ -7,6 +7,9 @@ import { cn } from "@/lib/utils";
 import {
   type DashboardPeriod,
   PERIOD_LABELS,
+  utcLastYearStartIso,
+  utcMonthsAgoMonthStartIso,
+  utcYearStartIso,
 } from "@/lib/admin-dashboard-stats";
 
 export type TimelineSelection =
@@ -14,24 +17,24 @@ export type TimelineSelection =
   | { mode: "custom"; from: string; to: string };
 
 /** Always-visible quick chips beside the trigger. */
-const QUICK_CHIPS: DashboardPeriod[] = ["today", "d7", "d30", "d180", "year"];
-
-const ROLLING_PRESETS: DashboardPeriod[] = [
+const QUICK_CHIPS: DashboardPeriod[] = [
   "today",
+  "week",
+  "month",
+  "quarter",
+  "d180",
+  "year",
+  "lastYear",
+];
+
+/** Extra presets only inside the popover. */
+const MORE_PRESETS: DashboardPeriod[] = [
   "yesterday",
   "d7",
   "d14",
   "d30",
   "d60",
-  "quarter",
-  "d180",
-];
-
-const CALENDAR_PRESETS: DashboardPeriod[] = [
-  "week",
-  "month",
   "lastMonth",
-  "year",
 ];
 
 function utcTodayIso(): string {
@@ -85,7 +88,10 @@ export function resolveTimelineWindow(
     d.setUTCDate(d.getUTCDate() - diff);
     return d.toISOString().slice(0, 10);
   })();
-  const yearStart = `${now.getUTCFullYear()}-01-01`;
+  const yearStart = utcYearStartIso(now);
+  const lastYearStart = utcLastYearStartIso(now);
+  const threeMonthsStart = utcMonthsAgoMonthStartIso(2, now);
+  const sixMonthsStart = utcMonthsAgoMonthStartIso(5, now);
 
   const map: Record<DashboardPeriod, { from: string; to: string }> = {
     today: { from: today, to: today },
@@ -97,9 +103,10 @@ export function resolveTimelineWindow(
     week: { from: weekStart, to: today },
     month: { from: monthStart, to: today },
     lastMonth: { from: lastMonthStart, to: addUtcDays(monthStart, -1) },
-    quarter: { from: rolling(90), to: today },
-    d180: { from: rolling(180), to: today },
+    quarter: { from: threeMonthsStart, to: today },
+    d180: { from: sixMonthsStart, to: today },
     year: { from: yearStart, to: today },
+    lastYear: { from: lastYearStart, to: addUtcDays(yearStart, -1) },
   };
 
   const w = map[selection.period];
@@ -252,10 +259,10 @@ export function AdminTimelinePicker({
             <div className="space-y-3 px-3.5 py-3">
               <div>
                 <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-                  Rolling
+                  Presets
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {ROLLING_PRESETS.map((p) => (
+                  {QUICK_CHIPS.map((p) => (
                     <PresetChip key={p} period={p} />
                   ))}
                 </div>
@@ -263,10 +270,10 @@ export function AdminTimelinePicker({
 
               <div>
                 <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-                  Calendar
+                  More
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {CALENDAR_PRESETS.map((p) => (
+                  {MORE_PRESETS.map((p) => (
                     <PresetChip key={p} period={p} />
                   ))}
                 </div>

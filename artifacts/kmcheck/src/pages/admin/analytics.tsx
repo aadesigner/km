@@ -699,7 +699,7 @@ export default function AdminAnalytics() {
               </Button>
             </div>
           </div>
-          <div className="relative mt-3.5 hidden md:block">
+          <div className="relative mt-3.5">
             <AdminTimelinePicker value={timeline} onChange={handleTimelineChange} />
           </div>
         </div>

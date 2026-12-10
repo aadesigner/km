@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -34,6 +35,10 @@ type TimelineNavContextValue = {
 
 const AdminTimelineNavContext = createContext<TimelineNavContextValue | null>(null);
 
+function timelineSelectionKey(value: TimelineSelection): string {
+  return value.mode === "preset" ? `p:${value.period}` : `c:${value.from}:${value.to}`;
+}
+
 export function AdminTimelineNavProvider({ children }: { children: ReactNode }) {
   const [timeline, setTimelineState] = useState<TimelineNavConfig | null>(null);
   const [refresh, setRefreshState] = useState<RefreshNavConfig | null>(null);
@@ -41,7 +46,18 @@ export function AdminTimelineNavProvider({ children }: { children: ReactNode }) 
     setTimelineState(next);
   }, []);
   const setRefresh = useCallback((next: RefreshNavConfig | null) => {
-    setRefreshState(next);
+    setRefreshState((prev) => {
+      if (prev == null && next == null) return prev;
+      if (
+        prev
+        && next
+        && prev.refreshing === next.refreshing
+        && prev.onRefresh === next.onRefresh
+      ) {
+        return prev;
+      }
+      return next;
+    });
   }, []);
   const value = useMemo(
     () => ({ timeline, refresh, setTimeline, setRefresh }),
@@ -68,11 +84,18 @@ export function useAdminTimelineNavSlot(
   onChange: (next: TimelineSelection) => void,
 ): void {
   const { setTimeline } = useTimelineNavContext();
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const stableOnChange = useRef((next: TimelineSelection) => {
+    onChangeRef.current(next);
+  }).current;
+  const selectionKey = timelineSelectionKey(value);
 
   useEffect(() => {
-    setTimeline({ value, onChange });
-    return () => setTimeline(null);
-  }, [value, onChange, setTimeline]);
+    setTimeline({ value, onChange: stableOnChange });
+  }, [selectionKey, value, setTimeline, stableOnChange]);
+
+  useEffect(() => () => setTimeline(null), [setTimeline]);
 }
 
 /** Publish refresh into the sticky mobile admin navbar (right end). */
@@ -81,11 +104,20 @@ export function useAdminMobileRefreshSlot(
   refreshing = false,
 ): void {
   const { setRefresh } = useTimelineNavContext();
+  const onRefreshRef = useRef(onRefresh);
+  onRefreshRef.current = onRefresh;
+  const stableOnRefresh = useRef(() => {
+    onRefreshRef.current();
+  }).current;
 
   useEffect(() => {
-    setRefresh({ onRefresh, refreshing });
-    return () => setRefresh(null);
-  }, [onRefresh, refreshing, setRefresh]);
+    setRefresh({
+      onRefresh: stableOnRefresh,
+      refreshing,
+    });
+  }, [refreshing, setRefresh, stableOnRefresh]);
+
+  useEffect(() => () => setRefresh(null), [setRefresh]);
 }
 
 /** Compact timeline for the page header on mobile (md:hidden at call site). */

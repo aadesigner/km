@@ -10,7 +10,10 @@ import {
   trendPct,
   utcDateIsoDaysAgo,
   utcMonthStartIso,
+  utcMonthsAgoMonthStartIso,
+  utcLastYearStartIso,
   utcPrevMonthStartIso,
+  periodWindowFor,
 } from "./adminStats.js";
 
 describe("normalizeDayKey", () => {
@@ -79,6 +82,19 @@ describe("utc helpers", () => {
     expect(utcMonthStartIso(now)).toBe("2026-07-01");
     expect(utcPrevMonthStartIso(now)).toBe("2026-06-01");
     expect(utcDateIsoDaysAgo(6, now)).toBe("2026-07-04");
+    expect(utcMonthsAgoMonthStartIso(2, now)).toBe("2026-05-01");
+    expect(utcMonthsAgoMonthStartIso(5, now)).toBe("2026-02-01");
+    expect(utcLastYearStartIso(now)).toBe("2025-01-01");
+  });
+
+  it("builds calendar 3m / 6m / lastYear windows", () => {
+    const now = new Date("2026-07-10T12:00:00.000Z");
+    expect(periodWindowFor("quarter", now)).toEqual({ from: "2026-05-01" });
+    expect(periodWindowFor("d180", now)).toEqual({ from: "2026-02-01" });
+    expect(periodWindowFor("lastYear", now)).toEqual({
+      from: "2025-01-01",
+      toExclusive: "2026-01-01",
+    });
   });
 });
 

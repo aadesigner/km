@@ -22,7 +22,9 @@ export const ANALYTICS_PERIODS: DashboardPeriodKey[] = [
   "month",
   "lastMonth",
   "quarter",
+  "d180",
   "year",
+  "lastYear",
 ];
 
 export const ANALYTICS_BUCKET_ORDER = [

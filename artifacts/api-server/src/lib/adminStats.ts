@@ -40,6 +40,17 @@ export function utcYearStartIso(now = new Date()): string {
   return `${now.getUTCFullYear()}-01-01`;
 }
 
+/** First day of the month `monthsAgo` months before the current UTC month. */
+export function utcMonthsAgoMonthStartIso(monthsAgo: number, now = new Date()): string {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 1));
+  return d.toISOString().substring(0, 10);
+}
+
+/** Previous calendar year start YYYY-01-01 (UTC). */
+export function utcLastYearStartIso(now = new Date()): string {
+  return `${now.getUTCFullYear() - 1}-01-01`;
+}
+
 /** Normalize PG date / timestamp to YYYY-MM-DD (UTC). */
 export function normalizeDayKey(value: unknown): string {
   if (value == null) return "";
@@ -141,7 +152,8 @@ export type DashboardPeriodKey =
   | "lastMonth"
   | "quarter"
   | "d180"
-  | "year";
+  | "year"
+  | "lastYear";
 
 export type CountryCountRow = { countryCode: string; count: number };
 export type PaymentMethodRow = {
@@ -197,6 +209,7 @@ export const PERIOD_KEYS: DashboardPeriodKey[] = [
   "quarter",
   "d180",
   "year",
+  "lastYear",
 ];
 const METHOD_ORDER: Array<PaymentMethodRow["method"]> = ["paypal", "pok", "credit", "free"];
 const SOURCE_ORDER: AcquisitionBucket[] = [
@@ -238,8 +251,12 @@ function periodWindows(now = new Date()): Record<DashboardPeriodKey, { from: str
   const weekFrom = utcMondayWeekStartIso(now);
   const monthFrom = utcMonthStartIso(now);
   const lastMonthFrom = utcPrevMonthStartIso(now);
-  const quarterFrom = utcDateIsoDaysAgo(89, now);
+  /** Calendar “this 3 months”: day 1 of (current month − 2) → today. */
+  const quarterFrom = utcMonthsAgoMonthStartIso(2, now);
+  /** Calendar “this 6 months”: day 1 of (current month − 5) → today. */
+  const sixMonthsFrom = utcMonthsAgoMonthStartIso(5, now);
   const yearFrom = utcYearStartIso(now);
+  const lastYearFrom = utcLastYearStartIso(now);
   return {
     today: { from: today },
     yesterday: { from: yesterday, toExclusive: today },
@@ -251,8 +268,9 @@ function periodWindows(now = new Date()): Record<DashboardPeriodKey, { from: str
     month: { from: monthFrom },
     lastMonth: { from: lastMonthFrom, toExclusive: monthFrom },
     quarter: { from: quarterFrom },
-    d180: { from: utcDateIsoDaysAgo(179, now) },
+    d180: { from: sixMonthsFrom },
     year: { from: yearFrom },
+    lastYear: { from: lastYearFrom, toExclusive: yearFrom },
   };
 }
 
