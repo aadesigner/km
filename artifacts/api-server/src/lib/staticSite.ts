@@ -313,13 +313,13 @@ function mountApplePayDomainAssociation(app: Express, publicDir: string): void {
 
   const sendAssociation = (_req: Request, res: Response) => {
     res.status(200);
-    // text/plain is what Apple/POK expect; nosniff blocks MIME sniffing to HTML.
-    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    // Apple/POK expect raw text/plain (no charset), uncompressed, no redirect.
+    res.setHeader("Content-Type", "text/plain");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
-    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.setHeader("Cache-Control", "no-store");
     res.setHeader("Content-Length", String(body.byteLength));
-    res.send(body);
+    res.end(body);
   };
 
   app.get(`/.well-known/${APPLE_PAY_DOMAIN_ASSOCIATION}`, sendAssociation);

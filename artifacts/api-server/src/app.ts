@@ -24,7 +24,11 @@ app.use(
   compression({
     threshold: 1024,
     filter(req, res) {
-      const path = req.path ?? "";
+      const path = (req.path ?? "").replace(/\/+$/, "") || "/";
+      // Apple/POK domain verify can fail on compressed association payloads.
+      if (path === "/.well-known/apple-developer-merchantid-domain-association") {
+        return false;
+      }
       if (path.startsWith("/api/vin/image")) return false;
       if (STATIC_EXT_RE.test(path)) return false;
       const type = res.getHeader("Content-Type");
