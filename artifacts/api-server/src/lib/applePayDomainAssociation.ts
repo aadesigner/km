@@ -4,10 +4,11 @@ import path from "node:path";
 export const APPLE_PAY_DOMAIN_ASSOCIATION =
   "apple-developer-merchantid-domain-association";
 
-/** POK/Apple association payloads are small signed JSON — reject oversized substitutes. */
+/** POK/Apple association payloads are small — reject oversized substitutes. */
 export const APPLE_PAY_ASSOC_MAX_BYTES = 64 * 1024;
 
 const APPLE_PAY_PSP_ID_RE = /^[A-F0-9]{32,128}$/i;
+const HEX_ONLY_RE = /^[0-9a-fA-F]+$/;
 
 function isPathInsideDir(filePath: string, dirPath: string): boolean {
   let root: string;
@@ -27,8 +28,52 @@ export type ApplePayAssociationLoadResult =
   | { ok: false; reason: string; filePath?: string };
 
 /**
- * Load + validate the Apple Pay domain association file (POK JSON).
- * Fail closed on missing, path escape, oversized, or malformed payloads.
+ * Decode association text for shape checks only.
+ * POK may ship either raw JSON or the same JSON as a hex string — original bytes are always served.
+ */
+function associationJsonText(rawUtf8: string): string | null {
+  const text = rawUtf8.replace(/^\uFEFF/, "").trim();
+  if (!text) return null;
+  // Block HTML / script uploads that would be served under .well-known.
+  if (text.startsWith("<") || /<script/i.test(text)) return null;
+
+  if (HEX_ONLY_RE.test(text) && text.length % 2 === 0) {
+    try {
+      const decoded = Buffer.from(text, "hex").toString("utf8").trim();
+      if (!decoded.startsWith("{")) return null;
+      return decoded;
+    } catch {
+      return null;
+    }
+  }
+
+  if (text.startsWith("{")) return text;
+  return null;
+}
+
+function associationPayloadLooksValid(jsonText: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return false;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+
+  const rec = parsed as Record<string, unknown>;
+  const pspId = typeof rec.pspId === "string" ? rec.pspId.trim() : "";
+  const signature = typeof rec.signature === "string" ? rec.signature.trim() : "";
+  const version = rec.version;
+  if (!APPLE_PAY_PSP_ID_RE.test(pspId) || signature.length < 32) return false;
+  if (typeof version !== "number" || !Number.isFinite(version)) return false;
+  if (/[<>]/.test(pspId) || /[<>]/.test(signature)) return false;
+  return true;
+}
+
+/**
+ * Load the Apple Pay domain association file.
+ * Accepts POK hex or JSON; always returns the file bytes unchanged.
+ * Fail closed on missing, path escape, oversized, HTML, or invalid payload shape.
  */
 export function loadApplePayDomainAssociationBody(
   publicDir: string,
@@ -55,31 +100,14 @@ export function loadApplePayDomainAssociationBody(
     return { ok: false, reason: "read_mismatch", filePath: candidate };
   }
 
-  let parsed: unknown;
-  try {
-    const text = body.toString("utf8").replace(/^\uFEFF/, "");
-    parsed = JSON.parse(text);
-  } catch {
-    return { ok: false, reason: "invalid_json", filePath: candidate };
+  const jsonText = associationJsonText(body.toString("utf8"));
+  if (!jsonText) {
+    return { ok: false, reason: "invalid_payload", filePath: candidate };
   }
-
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return { ok: false, reason: "not_object", filePath: candidate };
-  }
-
-  const rec = parsed as Record<string, unknown>;
-  const pspId = typeof rec.pspId === "string" ? rec.pspId.trim() : "";
-  const signature = typeof rec.signature === "string" ? rec.signature.trim() : "";
-  const version = rec.version;
-  if (!APPLE_PAY_PSP_ID_RE.test(pspId) || signature.length < 32) {
+  if (!associationPayloadLooksValid(jsonText)) {
     return { ok: false, reason: "psp_or_signature", filePath: candidate };
   }
-  if (typeof version !== "number" || !Number.isFinite(version)) {
-    return { ok: false, reason: "version", filePath: candidate };
-  }
-  if (/[<>]/.test(pspId) || /[<>]/.test(signature)) {
-    return { ok: false, reason: "unsafe_chars", filePath: candidate };
-  }
 
+  // Serve exact on-disk bytes (hex or JSON) — never rewrite for Apple/POK verify.
   return { ok: true, body, filePath: candidate };
 }

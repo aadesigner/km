@@ -72,27 +72,26 @@ describe("Apple Pay domain association asset", () => {
     expect(existsSync(file)).toBe(true);
     const body = readFileSync(file);
     expect(body.byteLength).toBeGreaterThan(100);
-    expect(body.subarray(0, 1).toString("utf8")).toBe("{");
+    // POK ships hex-encoded JSON; leading byte is '7' from hex("{" => 7B...)
+    const head = body.subarray(0, 2).toString("utf8");
+    expect(head === "7B" || head.startsWith("{")).toBe(true);
   });
 
-  it("validates POK JSON shape and path lock via loadApplePayDomainAssociationBody", async () => {
+  it("loads live POK file bytes unchanged (hex or JSON)", async () => {
     const { loadApplePayDomainAssociationBody } = await import(
       "./applePayDomainAssociation.js"
     );
     const publicDir = join(apiRoot, "../../kmcheck/public");
+    const file = join(
+      publicDir,
+      ".well-known/apple-developer-merchantid-domain-association",
+    );
+    const onDisk = readFileSync(file);
     const loaded = loadApplePayDomainAssociationBody(publicDir);
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
+    expect(Buffer.compare(loaded.body, onDisk)).toBe(0);
     expect(loaded.body.byteLength).toBeGreaterThan(100);
-    const json = JSON.parse(loaded.body.toString("utf8")) as {
-      pspId: string;
-      version: number;
-      signature: string;
-    };
-    expect(json.pspId).toMatch(/^[A-F0-9]{32,128}$/i);
-    expect(typeof json.version).toBe("number");
-    expect(json.signature.length).toBeGreaterThanOrEqual(32);
-    expect(json.pspId).not.toMatch(/[<>]/);
   });
 
   it("refuses malformed association payloads", async () => {
@@ -117,27 +116,39 @@ describe("Apple Pay domain association asset", () => {
     expect(loadApplePayDomainAssociationBody(dir).ok).toBe(false);
   });
 
-  it("accepts valid association and mount uses nosniff + no redirect", async () => {
+  it("accepts JSON and hex encodings without rewriting bytes", async () => {
     const { loadApplePayDomainAssociationBody } = await import(
       "./applePayDomainAssociation.js"
     );
-    const publicDir = mkdtempSync(join(tmpdir(), "apple-pay-ok-"));
-    const wellKnown = join(publicDir, ".well-known");
-    mkdirSync(wellKnown, { recursive: true });
     const payload = JSON.stringify({
       pspId: "4FD928BEA6F198AECDF0158FD196856B1CE35E388003C791EB1A2B63ECFEB827",
       version: 1,
       createdOn: 1712684008938,
       signature: "a".repeat(64),
     });
+
+    const jsonDir = mkdtempSync(join(tmpdir(), "apple-pay-json-"));
+    mkdirSync(join(jsonDir, ".well-known"), { recursive: true });
     writeFileSync(
-      join(wellKnown, "apple-developer-merchantid-domain-association"),
+      join(jsonDir, ".well-known/apple-developer-merchantid-domain-association"),
       payload,
       "utf8",
     );
-    const loaded = loadApplePayDomainAssociationBody(publicDir);
-    expect(loaded.ok).toBe(true);
-    if (loaded.ok) expect(loaded.body.toString("utf8")).toBe(payload);
+    const jsonLoaded = loadApplePayDomainAssociationBody(jsonDir);
+    expect(jsonLoaded.ok).toBe(true);
+    if (jsonLoaded.ok) expect(jsonLoaded.body.toString("utf8")).toBe(payload);
+
+    const hexPayload = Buffer.from(payload, "utf8").toString("hex");
+    const hexDir = mkdtempSync(join(tmpdir(), "apple-pay-hex-"));
+    mkdirSync(join(hexDir, ".well-known"), { recursive: true });
+    writeFileSync(
+      join(hexDir, ".well-known/apple-developer-merchantid-domain-association"),
+      hexPayload,
+      "utf8",
+    );
+    const hexLoaded = loadApplePayDomainAssociationBody(hexDir);
+    expect(hexLoaded.ok).toBe(true);
+    if (hexLoaded.ok) expect(hexLoaded.body.toString("utf8")).toBe(hexPayload);
 
     const src = readFileSync(join(apiRoot, "lib/staticSite.ts"), "utf8");
     expect(src).toContain('X-Content-Type-Options", "nosniff"');

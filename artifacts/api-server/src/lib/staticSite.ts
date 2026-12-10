@@ -293,7 +293,7 @@ function mountSitemapRoutes(app: Express, publicDir: string): void {
 
 /**
  * Apple Pay domain verification (POK / Apple). Must be exact path, no redirect, no SPA HTML.
- * Serves a startup-validated copy only (path-locked under publicDir).
+ * Serves startup-validated on-disk bytes unchanged (JSON or POK hex; path-locked under publicDir).
  */
 function mountApplePayDomainAssociation(app: Express, publicDir: string): void {
   const loaded = loadApplePayDomainAssociationBody(publicDir);
