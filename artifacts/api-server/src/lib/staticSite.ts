@@ -11,6 +11,10 @@ import { buildVinOnlyFallbackSeo, injectVinPageSeoIntoHtml } from "./vinSeoHtmlI
 import { injectMarketingPageSeoFromPath } from "./marketingSeoHtmlInject.js";
 import { isKnownSpaPath } from "./spaKnownPaths.js";
 import { isCrawlerUserAgent } from "./crawlerDetection.js";
+import {
+  APPLE_PAY_DOMAIN_ASSOCIATION,
+  loadApplePayDomainAssociationBody,
+} from "./applePayDomainAssociation.js";
 
 /** BCP 47 tags for Content-Language — keep in sync with kmcheck scripts/languages.mjs */
 const CONTENT_LANGUAGE_MAP: Record<string, string> = {
@@ -287,6 +291,42 @@ function mountSitemapRoutes(app: Express, publicDir: string): void {
   });
 }
 
+/**
+ * Apple Pay domain verification (POK / Apple). Must be exact path, no redirect, no SPA HTML.
+ * Serves a startup-validated copy only (path-locked under publicDir).
+ */
+function mountApplePayDomainAssociation(app: Express, publicDir: string): void {
+  const loaded = loadApplePayDomainAssociationBody(publicDir);
+  if (!loaded.ok) {
+    logger.warn(
+      { publicDir, reason: loaded.reason, filePath: loaded.filePath },
+      "Apple Pay domain association file missing or invalid — Apple Pay domain verify will fail",
+    );
+    return;
+  }
+
+  const { body, filePath } = loaded;
+  logger.info(
+    { filePath, bytes: body.byteLength },
+    "Apple Pay domain association mounted",
+  );
+
+  const sendAssociation = (_req: Request, res: Response) => {
+    res.status(200);
+    // text/plain is what Apple/POK expect; nosniff blocks MIME sniffing to HTML.
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.setHeader("Content-Length", String(body.byteLength));
+    res.send(body);
+  };
+
+  app.get(`/.well-known/${APPLE_PAY_DOMAIN_ASSOCIATION}`, sendAssociation);
+  // Some crawlers append a trailing slash — serve the same file without 301 (Apple forbids redirects).
+  app.get(`/.well-known/${APPLE_PAY_DOMAIN_ASSOCIATION}/`, sendAssociation);
+}
+
 /** Serve built kmcheck frontend (production / Railway single-service deploy). */
 export function mountStaticSite(app: Express): string | null {
   if (process.env.SERVE_STATIC === "false") return null;
@@ -301,6 +341,7 @@ export function mountStaticSite(app: Express): string | null {
 
   // Before express.static + SPA fallback so sitemap always returns XML.
   mountSitemapRoutes(app, publicDir);
+  mountApplePayDomainAssociation(app, publicDir);
 
   app.use(
     express.static(publicDir, {

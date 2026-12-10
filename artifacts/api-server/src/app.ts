@@ -183,6 +183,12 @@ app.use((req, res, next) => {
     if (req.method === "OPTIONS") return res.sendStatus(204);
     return next();
   }
+  // Public Apple Pay domain association must stay fetchable for Apple/POK verifiers
+  // even if a browser Origin is present. No ACAO is set → foreign JS still cannot read it.
+  const p = (req.path.split("?")[0] ?? "").replace(/\/+$/, "") || "/";
+  if (p === "/.well-known/apple-developer-merchantid-domain-association") {
+    return next();
+  }
   res.status(403).json({ error: "CORS: origin not allowed" });
 });
 

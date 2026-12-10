@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CalendarDays, ChevronDown } from "lucide-react";
+import { CalendarDays, Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -13,13 +13,21 @@ export type TimelineSelection =
   | { mode: "preset"; period: DashboardPeriod }
   | { mode: "custom"; from: string; to: string };
 
-const PRESETS: DashboardPeriod[] = [
+/** Always-visible quick chips beside the trigger. */
+const QUICK_CHIPS: DashboardPeriod[] = ["today", "d7", "d30", "d180", "year"];
+
+const ROLLING_PRESETS: DashboardPeriod[] = [
   "today",
   "yesterday",
   "d7",
+  "d14",
   "d30",
+  "d60",
   "quarter",
   "d180",
+];
+
+const CALENDAR_PRESETS: DashboardPeriod[] = [
   "week",
   "month",
   "lastMonth",
@@ -102,9 +110,8 @@ export function resolveTimelineWindow(
   };
 }
 
-function triggerLabel(selection: TimelineSelection, windowLabel: string): string {
-  if (selection.mode === "preset") return PERIOD_LABELS[selection.period];
-  return windowLabel;
+function selectionKey(s: TimelineSelection): string {
+  return s.mode === "preset" ? `p:${s.period}` : `c:${s.from}:${s.to}`;
 }
 
 type Props = {
@@ -138,6 +145,7 @@ export function AdminTimelinePicker({
   }, [value]);
 
   const window = useMemo(() => resolveTimelineWindow(value), [value]);
+  const activeKey = selectionKey(value);
 
   const applyPreset = (period: DashboardPeriod) => {
     onChange({ mode: "preset", period });
@@ -173,98 +181,157 @@ export function AdminTimelinePicker({
     setOpen(false);
   };
 
-  return (
-    <div className={cn("min-w-0", className)}>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 max-w-full gap-1.5 rounded-lg px-2.5 text-xs font-medium"
-          >
-            <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            <span className="truncate">{triggerLabel(value, window.label)}</span>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-[min(100vw-1.5rem,18.5rem)] p-3">
-          <div className="grid grid-cols-2 gap-1">
-            {PRESETS.map((period) => {
-              const active = value.mode === "preset" && value.period === period;
-              return (
-                <button
-                  key={period}
-                  type="button"
-                  onClick={() => applyPreset(period)}
-                  className={cn(
-                    "rounded-md px-2 py-1.5 text-left text-xs transition-colors",
-                    active
-                      ? "bg-primary text-primary-foreground"
-                      : "text-foreground hover:bg-muted",
-                  )}
-                >
-                  {PERIOD_LABELS[period]}
-                </button>
-              );
-            })}
-          </div>
+  const PresetChip = ({ period }: { period: DashboardPeriod }) => {
+    const active = activeKey === `p:${period}`;
+    return (
+      <button
+        type="button"
+        onClick={() => applyPreset(period)}
+        className={cn(
+          "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors",
+          active
+            ? "bg-primary text-primary-foreground shadow-sm"
+            : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground",
+        )}
+      >
+        {active ? <Check className="h-3 w-3" /> : null}
+        {PERIOD_LABELS[period]}
+      </button>
+    );
+  };
 
-          {allowCustom ? (
-            <div className="mt-3 space-y-2.5 border-t border-border/60 pt-3">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs text-muted-foreground shrink-0">Last</span>
-                <Input
-                  type="number"
-                  min={1}
-                  max={3650}
-                  value={relativeAmount}
-                  onChange={(e) => setRelativeAmount(e.target.value)}
-                  className="h-8 w-14 text-xs tabular-nums"
-                />
-                <select
-                  value={relativeUnit}
-                  onChange={(e) => setRelativeUnit(e.target.value as typeof relativeUnit)}
-                  className="h-8 flex-1 rounded-md border border-input bg-background px-2 text-xs"
-                >
-                  <option value="days">days</option>
-                  <option value="months">months</option>
-                  <option value="years">years</option>
-                </select>
-                <Button type="button" size="sm" variant="secondary" className="h-8 px-2.5 text-xs" onClick={applyRelative}>
-                  Go
-                </Button>
+  return (
+    <div className={cn("flex flex-col gap-1.5 min-w-0", className)}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 gap-2 rounded-xl border-border/70 bg-card/80 px-3 font-semibold shadow-sm hover:bg-card"
+            >
+              <CalendarDays className="h-3.5 w-3.5 text-primary" />
+              <span className="max-w-[12rem] truncate text-[12px] sm:max-w-[16rem]">
+                {value.mode === "preset" ? PERIOD_LABELS[value.period] : "Custom range"}
+              </span>
+              <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            className="w-[min(100vw-1.5rem,21rem)] rounded-2xl border-border/60 p-0 shadow-xl"
+          >
+            <div className="border-b border-border/50 px-3.5 py-2.5">
+              <p className="text-[11px] text-muted-foreground leading-snug tabular-nums">{window.label}</p>
+            </div>
+
+            <div className="space-y-3 px-3.5 py-3">
+              <div>
+                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                  Rolling
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {ROLLING_PRESETS.map((p) => (
+                    <PresetChip key={p} period={p} />
+                  ))}
+                </div>
               </div>
 
-              <form onSubmit={applyCustomRange} className="flex items-end gap-1.5">
-                <label className="min-w-0 flex-1 space-y-1">
-                  <span className="text-[11px] text-muted-foreground">From</span>
-                  <Input
-                    type="date"
-                    value={customFrom}
-                    max={utcTodayIso()}
-                    onChange={(e) => setCustomFrom(e.target.value)}
-                    className="h-8 text-xs"
-                  />
-                </label>
-                <label className="min-w-0 flex-1 space-y-1">
-                  <span className="text-[11px] text-muted-foreground">To</span>
-                  <Input
-                    type="date"
-                    value={customTo}
-                    max={utcTodayIso()}
-                    onChange={(e) => setCustomTo(e.target.value)}
-                    className="h-8 text-xs"
-                  />
-                </label>
-                <Button type="submit" size="sm" className="h-8 px-2.5 text-xs shrink-0">
-                  Apply
-                </Button>
-              </form>
+              <div>
+                <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                  Calendar
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {CALENDAR_PRESETS.map((p) => (
+                    <PresetChip key={p} period={p} />
+                  ))}
+                </div>
+              </div>
+
+              {allowCustom ? (
+                <div className="space-y-2.5 border-t border-border/50 pt-3">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-muted-foreground shrink-0">Last</span>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={3650}
+                      value={relativeAmount}
+                      onChange={(e) => setRelativeAmount(e.target.value)}
+                      className="h-8 w-14 text-xs tabular-nums"
+                    />
+                    <select
+                      value={relativeUnit}
+                      onChange={(e) => setRelativeUnit(e.target.value as typeof relativeUnit)}
+                      className="h-8 flex-1 rounded-md border border-input bg-background px-2 text-xs"
+                    >
+                      <option value="days">days</option>
+                      <option value="months">months</option>
+                      <option value="years">years</option>
+                    </select>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="h-8 rounded-lg px-2.5 text-xs"
+                      onClick={applyRelative}
+                    >
+                      Apply
+                    </Button>
+                  </div>
+
+                  <form onSubmit={applyCustomRange} className="grid grid-cols-[1fr_1fr_auto] gap-1.5 items-end">
+                    <label className="space-y-1 min-w-0">
+                      <span className="text-[10px] text-muted-foreground">From</span>
+                      <Input
+                        type="date"
+                        value={customFrom}
+                        max={utcTodayIso()}
+                        onChange={(e) => setCustomFrom(e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                    </label>
+                    <label className="space-y-1 min-w-0">
+                      <span className="text-[10px] text-muted-foreground">To</span>
+                      <Input
+                        type="date"
+                        value={customTo}
+                        max={utcTodayIso()}
+                        onChange={(e) => setCustomTo(e.target.value)}
+                        className="h-8 text-xs"
+                      />
+                    </label>
+                    <Button type="submit" size="sm" className="h-8 rounded-lg px-2.5 text-xs">
+                      Apply
+                    </Button>
+                  </form>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-        </PopoverContent>
-      </Popover>
+          </PopoverContent>
+        </Popover>
+
+        <div className="flex flex-wrap gap-1">
+          {QUICK_CHIPS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => applyPreset(p)}
+              className={cn(
+                "rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors",
+                activeKey === `p:${p}`
+                  ? "bg-primary/15 text-primary"
+                  : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+              )}
+            >
+              {PERIOD_LABELS[p]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <p className="text-[11px] text-muted-foreground tabular-nums truncate">{window.label}</p>
     </div>
   );
 }
