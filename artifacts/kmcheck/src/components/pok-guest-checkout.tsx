@@ -6,7 +6,11 @@ import { useTranslation } from "@/i18n/context";
 import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 import { Lock } from "lucide-react";
-import { decidePokCardError, type PokCardErrorDecision } from "@/lib/pok-card-error";
+import {
+  isPokGenericSdkErrorMessage,
+  resolvePokCardError,
+  type PokCardErrorDecision,
+} from "@/lib/pok-card-error";
 import {
   buildPokPaymentInitialState,
   pokPrefillCountryCode,
@@ -84,12 +88,29 @@ export function PokGuestCheckout({ orderId, pokEnv, onSuccess, onError, classNam
   }, []);
   const stableOnError = useMemo(
     () => (error: PaymentErrorResponse) => {
-      const decision = decidePokCardError(error);
-      // Safe canned copy only — never surface raw POK/partner messages.
-      onErrorRef.current({
-        ...decision,
-        message: decision.i18nKey ? t(decision.i18nKey) : null,
-      });
+      const emit = (decision: PokCardErrorDecision) => {
+        // Safe canned copy only — never surface raw POK/partner messages.
+        onErrorRef.current({
+          ...decision,
+          message: decision.i18nKey ? t(decision.i18nKey) : null,
+        });
+      };
+
+      // POK 2.1.x wires WalletPayment onError to this same callback with a generic
+      // "Something went wrong!" while card fields stay mounted. Real charge failures
+      // replace the form with .pok-payment-info-container — wait a tick to tell them apart.
+      const maybeWalletGeneric =
+        error.type === "GENERAL_ERROR"
+        && isPokGenericSdkErrorMessage(error.message);
+
+      if (maybeWalletGeneric) {
+        window.setTimeout(() => {
+          emit(resolvePokCardError(error, hostRef.current));
+        }, 50);
+        return;
+      }
+
+      emit(resolvePokCardError(error, hostRef.current));
     },
     [t],
   );
