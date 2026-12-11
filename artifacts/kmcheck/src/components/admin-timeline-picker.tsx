@@ -19,6 +19,7 @@ export type TimelineSelection =
 /** Always-visible quick chips beside the trigger. */
 const QUICK_CHIPS: DashboardPeriod[] = [
   "today",
+  "yesterday",
   "week",
   "month",
   "quarter",
@@ -27,15 +28,21 @@ const QUICK_CHIPS: DashboardPeriod[] = [
   "lastYear",
 ];
 
-/** Extra presets only inside the popover. */
-const MORE_PRESETS: DashboardPeriod[] = [
+/** Calendar-aligned presets inside the popover (includes quick set). */
+const CALENDAR_PRESETS: DashboardPeriod[] = [
+  "today",
   "yesterday",
-  "d7",
-  "d14",
-  "d30",
-  "d60",
+  "week",
+  "month",
   "lastMonth",
+  "quarter",
+  "d180",
+  "year",
+  "lastYear",
 ];
+
+/** Rolling lookbacks inside the popover. */
+const ROLLING_PRESETS: DashboardPeriod[] = ["d7", "d14", "d30", "d60"];
 
 function utcTodayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -56,6 +63,34 @@ function daysInclusive(from: string, to: string): number {
 function formatDay(iso: string): string {
   const d = new Date(`${iso}T12:00:00.000Z`);
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function formatDayShort(iso: string): string {
+  const d = new Date(`${iso}T12:00:00.000Z`);
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+function normalizeRange(from: string, to: string): { from: string; to: string } {
+  return from <= to ? { from, to } : { from: to, to: from };
+}
+
+function relativeRange(
+  amount: number,
+  unit: "days" | "months" | "years",
+  today = utcTodayIso(),
+): { from: string; to: string } {
+  const n = Math.max(1, Math.min(3650, Math.floor(amount) || 1));
+  if (unit === "days") return { from: addUtcDays(today, -(n - 1)), to: today };
+  if (unit === "months") {
+    const d = new Date(`${today}T12:00:00.000Z`);
+    d.setUTCMonth(d.getUTCMonth() - n);
+    d.setUTCDate(d.getUTCDate() + 1);
+    return { from: d.toISOString().slice(0, 10), to: today };
+  }
+  const d = new Date(`${today}T12:00:00.000Z`);
+  d.setUTCFullYear(d.getUTCFullYear() - n);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return { from: d.toISOString().slice(0, 10), to: today };
 }
 
 /** Resolve selection into an inclusive from/to window for labels + API. */
@@ -121,6 +156,12 @@ function selectionKey(s: TimelineSelection): string {
   return s.mode === "preset" ? `p:${s.period}` : `c:${s.from}:${s.to}`;
 }
 
+function presetRangeHint(period: DashboardPeriod): string {
+  const w = resolveTimelineWindow({ mode: "preset", period });
+  if (w.from === w.to) return formatDayShort(w.from);
+  return `${formatDayShort(w.from)} – ${formatDayShort(w.to)}`;
+}
+
 type Props = {
   value: TimelineSelection;
   onChange: (next: TimelineSelection) => void;
@@ -139,24 +180,33 @@ export function AdminTimelinePicker({
 }: Props) {
   const navbar = variant === "navbar";
   const [open, setOpen] = useState(false);
-  const [customFrom, setCustomFrom] = useState(
-    value.mode === "custom" ? value.from : addUtcDays(utcTodayIso(), -29),
-  );
-  const [customTo, setCustomTo] = useState(
-    value.mode === "custom" ? value.to : utcTodayIso(),
-  );
+  const currentWindow = useMemo(() => resolveTimelineWindow(value), [value]);
+  const [customFrom, setCustomFrom] = useState(currentWindow.from);
+  const [customTo, setCustomTo] = useState(currentWindow.to);
   const [relativeAmount, setRelativeAmount] = useState("5");
   const [relativeUnit, setRelativeUnit] = useState<"days" | "months" | "years">("months");
 
+  // Seed editors from the active window whenever the popover opens.
   useEffect(() => {
-    if (value.mode === "custom") {
-      setCustomFrom(value.from);
-      setCustomTo(value.to);
-    }
-  }, [value]);
+    if (!open) return;
+    setCustomFrom(currentWindow.from);
+    setCustomTo(currentWindow.to);
+  }, [open, currentWindow.from, currentWindow.to]);
 
-  const window = useMemo(() => resolveTimelineWindow(value), [value]);
   const activeKey = selectionKey(value);
+
+  const draftCustom = useMemo(() => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(customFrom) || !/^\d{4}-\d{2}-\d{2}$/.test(customTo)) {
+      return null;
+    }
+    return normalizeRange(customFrom, customTo);
+  }, [customFrom, customTo]);
+
+  const draftRelative = useMemo(() => {
+    const n = Number(relativeAmount);
+    if (!Number.isFinite(n) || n < 1) return null;
+    return relativeRange(n, relativeUnit);
+  }, [relativeAmount, relativeUnit]);
 
   const applyPreset = (period: DashboardPeriod) => {
     onChange({ mode: "preset", period });
@@ -165,48 +215,42 @@ export function AdminTimelinePicker({
 
   const applyCustomRange = (e?: FormEvent) => {
     e?.preventDefault();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(customFrom) || !/^\d{4}-\d{2}-\d{2}$/.test(customTo)) return;
-    const from = customFrom <= customTo ? customFrom : customTo;
-    const to = customFrom <= customTo ? customTo : customFrom;
-    onChange({ mode: "custom", from, to });
+    if (!draftCustom) return;
+    onChange({ mode: "custom", from: draftCustom.from, to: draftCustom.to });
     setOpen(false);
   };
 
   const applyRelative = () => {
-    const n = Math.max(1, Math.min(3650, Math.floor(Number(relativeAmount)) || 1));
-    const to = utcTodayIso();
-    let from = to;
-    if (relativeUnit === "days") from = addUtcDays(to, -(n - 1));
-    else if (relativeUnit === "months") {
-      const d = new Date(`${to}T12:00:00.000Z`);
-      d.setUTCMonth(d.getUTCMonth() - n);
-      d.setUTCDate(d.getUTCDate() + 1);
-      from = d.toISOString().slice(0, 10);
-    } else {
-      const d = new Date(`${to}T12:00:00.000Z`);
-      d.setUTCFullYear(d.getUTCFullYear() - n);
-      d.setUTCDate(d.getUTCDate() + 1);
-      from = d.toISOString().slice(0, 10);
-    }
-    onChange({ mode: "custom", from, to });
+    if (!draftRelative) return;
+    onChange({ mode: "custom", from: draftRelative.from, to: draftRelative.to });
     setOpen(false);
   };
 
-  const PresetChip = ({ period }: { period: DashboardPeriod }) => {
+  const PresetTile = ({ period }: { period: DashboardPeriod }) => {
     const active = activeKey === `p:${period}`;
     return (
       <button
         type="button"
         onClick={() => applyPreset(period)}
         className={cn(
-          "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors",
+          "group flex min-w-0 flex-col items-start gap-0.5 rounded-xl border px-2.5 py-2 text-left transition-colors",
           active
-            ? "bg-primary text-primary-foreground shadow-sm"
-            : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground",
+            ? "border-primary/40 bg-primary text-primary-foreground shadow-sm"
+            : "border-border/60 bg-card/70 text-foreground hover:border-primary/30 hover:bg-muted/70",
         )}
       >
-        {active ? <Check className="h-3 w-3" /> : null}
-        {PERIOD_LABELS[period]}
+        <span className="inline-flex items-center gap-1 text-[11px] font-semibold leading-none">
+          {active ? <Check className="h-3 w-3 shrink-0" /> : null}
+          <span className="truncate">{PERIOD_LABELS[period]}</span>
+        </span>
+        <span
+          className={cn(
+            "w-full truncate text-[10px] tabular-nums leading-tight",
+            active ? "text-primary-foreground/80" : "text-muted-foreground",
+          )}
+        >
+          {presetRangeHint(period)}
+        </span>
       </button>
     );
   };
@@ -237,91 +281,139 @@ export function AdminTimelinePicker({
       </PopoverTrigger>
       <PopoverContent
         align={navbar ? "end" : "start"}
-        className="w-[min(100vw-1.5rem,21rem)] rounded-2xl border-border/60 p-0 shadow-xl"
+        className="w-[min(100vw-1.5rem,22.5rem)] rounded-2xl border-border/60 p-0 shadow-xl"
       >
-        <div className="border-b border-border/50 px-3.5 py-2.5">
-          <p className="text-[11px] text-muted-foreground leading-snug tabular-nums">{window.label}</p>
+        <div className="border-b border-border/50 px-3.5 py-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+            Selected
+          </p>
+          <p className="mt-1 text-[13px] font-semibold leading-snug">
+            {value.mode === "preset" ? PERIOD_LABELS[value.period] : "Custom range"}
+          </p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums leading-snug">
+            {formatDay(currentWindow.from)} – {formatDay(currentWindow.to)}
+            <span className="text-muted-foreground/70">
+              {" "}· {daysInclusive(currentWindow.from, currentWindow.to)}d
+            </span>
+          </p>
         </div>
 
-        <div className="space-y-3 px-3.5 py-3">
+        <div className="max-h-[min(70vh,28rem)] space-y-3.5 overflow-y-auto overscroll-contain px-3.5 py-3">
           <div>
             <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-              Presets
+              Calendar
             </p>
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_CHIPS.map((p) => (
-                <PresetChip key={p} period={p} />
+            <div className="grid grid-cols-3 gap-1.5">
+              {CALENDAR_PRESETS.map((p) => (
+                <PresetTile key={p} period={p} />
               ))}
             </div>
           </div>
 
           <div>
             <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-              More
+              Rolling
             </p>
-            <div className="flex flex-wrap gap-1.5">
-              {MORE_PRESETS.map((p) => (
-                <PresetChip key={p} period={p} />
+            <div className="grid grid-cols-4 gap-1.5">
+              {ROLLING_PRESETS.map((p) => (
+                <PresetTile key={p} period={p} />
               ))}
             </div>
           </div>
 
           {allowCustom ? (
             <div className="space-y-2.5 border-t border-border/50 pt-3">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs text-muted-foreground shrink-0">Last</span>
-                <Input
-                  type="number"
-                  min={1}
-                  max={3650}
-                  value={relativeAmount}
-                  onChange={(e) => setRelativeAmount(e.target.value)}
-                  className="h-8 w-14 text-xs tabular-nums"
-                />
-                <select
-                  value={relativeUnit}
-                  onChange={(e) => setRelativeUnit(e.target.value as typeof relativeUnit)}
-                  className="h-8 flex-1 rounded-md border border-input bg-background px-2 text-xs"
-                >
-                  <option value="days">days</option>
-                  <option value="months">months</option>
-                  <option value="years">years</option>
-                </select>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  className="h-8 rounded-lg px-2.5 text-xs"
-                  onClick={applyRelative}
-                >
-                  Apply
-                </Button>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                Custom
+              </p>
+
+              <div className="rounded-xl border border-border/60 bg-muted/20 p-2.5 space-y-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground shrink-0">Last</span>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={3650}
+                    value={relativeAmount}
+                    onChange={(e) => setCustomAmountSafe(e.target.value, setRelativeAmount)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        applyRelative();
+                      }
+                    }}
+                    className="h-8 w-14 text-xs tabular-nums"
+                  />
+                  <select
+                    value={relativeUnit}
+                    onChange={(e) => setRelativeUnit(e.target.value as typeof relativeUnit)}
+                    className="h-8 flex-1 rounded-md border border-input bg-background px-2 text-xs"
+                  >
+                    <option value="days">days</option>
+                    <option value="months">months</option>
+                    <option value="years">years</option>
+                  </select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="h-8 rounded-lg px-2.5 text-xs"
+                    disabled={!draftRelative}
+                    onClick={applyRelative}
+                  >
+                    Go
+                  </Button>
+                </div>
+                {draftRelative ? (
+                  <p className="text-[10px] text-muted-foreground tabular-nums">
+                    {formatDay(draftRelative.from)} – {formatDay(draftRelative.to)}
+                    {" "}· {daysInclusive(draftRelative.from, draftRelative.to)}d
+                  </p>
+                ) : null}
               </div>
 
-              <form onSubmit={applyCustomRange} className="grid grid-cols-[1fr_1fr_auto] gap-1.5 items-end">
-                <label className="space-y-1 min-w-0">
-                  <span className="text-[10px] text-muted-foreground">From</span>
-                  <Input
-                    type="date"
-                    value={customFrom}
-                    max={utcTodayIso()}
-                    onChange={(e) => setCustomFrom(e.target.value)}
-                    className="h-8 text-xs"
-                  />
-                </label>
-                <label className="space-y-1 min-w-0">
-                  <span className="text-[10px] text-muted-foreground">To</span>
-                  <Input
-                    type="date"
-                    value={customTo}
-                    max={utcTodayIso()}
-                    onChange={(e) => setCustomTo(e.target.value)}
-                    className="h-8 text-xs"
-                  />
-                </label>
-                <Button type="submit" size="sm" className="h-8 rounded-lg px-2.5 text-xs">
-                  Apply
-                </Button>
+              <form
+                onSubmit={applyCustomRange}
+                className="rounded-xl border border-border/60 bg-muted/20 p-2.5 space-y-2"
+              >
+                <div className="grid grid-cols-[1fr_1fr_auto] gap-1.5 items-end">
+                  <label className="space-y-1 min-w-0">
+                    <span className="text-[10px] text-muted-foreground">From</span>
+                    <Input
+                      type="date"
+                      value={customFrom}
+                      max={utcTodayIso()}
+                      onChange={(e) => setCustomFrom(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                  </label>
+                  <label className="space-y-1 min-w-0">
+                    <span className="text-[10px] text-muted-foreground">To</span>
+                    <Input
+                      type="date"
+                      value={customTo}
+                      max={utcTodayIso()}
+                      onChange={(e) => setCustomTo(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                  </label>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    className="h-8 rounded-lg px-2.5 text-xs"
+                    disabled={!draftCustom}
+                  >
+                    Go
+                  </Button>
+                </div>
+                {draftCustom ? (
+                  <p className="text-[10px] text-muted-foreground tabular-nums">
+                    {formatDay(draftCustom.from)} – {formatDay(draftCustom.to)}
+                    {" "}· {daysInclusive(draftCustom.from, draftCustom.to)}d
+                  </p>
+                ) : (
+                  <p className="text-[10px] text-amber-700 dark:text-amber-400">Pick valid dates</p>
+                )}
               </form>
             </div>
           ) : null}
@@ -373,8 +465,17 @@ export function AdminTimelinePicker({
       </div>
 
       {!navbar ? (
-        <p className="text-[11px] text-muted-foreground tabular-nums truncate">{window.label}</p>
+        <p className="text-[11px] text-muted-foreground tabular-nums truncate">{currentWindow.label}</p>
       ) : null}
     </div>
   );
+}
+
+function setCustomAmountSafe(raw: string, setValue: (next: string) => void) {
+  if (raw === "") {
+    setValue("");
+    return;
+  }
+  if (!/^\d{1,4}$/.test(raw)) return;
+  setValue(raw);
 }
