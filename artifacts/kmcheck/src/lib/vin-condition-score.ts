@@ -179,15 +179,15 @@ export function floodPenalty(isFlooded: boolean | null | undefined, scoreBefore:
 function singleAccidentPenalty(severity?: string | null): number {
   const s = (severity ?? "").toLowerCase();
   // Heavy hits lower the score, but not so hard that one major tanks the rating.
-  if (s.includes("total")) return 1.7;
-  // Major was 0.7 — still too steep vs moderate (0.3); soften while staying above moderate.
-  if (s.includes("major") || s.includes("severe") || s.includes("heavy")) return 0.45;
-  if (s.includes("moderate")) return 0.3;
-  if (s.includes("minor") || s.includes("light")) return 0.1;
-  return 0.2;
+  if (s.includes("total")) return 1.4;
+  // Softened vs moderate so one major claim does not dominate used-import scores.
+  if (s.includes("major") || s.includes("severe") || s.includes("heavy")) return 0.35;
+  if (s.includes("moderate")) return 0.22;
+  if (s.includes("minor") || s.includes("light")) return 0.08;
+  return 0.15;
 }
 
-const ACCIDENT_DIMINISH = [1, 0.75, 0.55, 0.4, 0.3, 0.25];
+const ACCIDENT_DIMINISH = [1, 0.7, 0.5, 0.35, 0.25, 0.2];
 
 function accidentsPenalty(input: VinScoreInput): number {
   const list = resolvedAccidents(input);
@@ -201,7 +201,7 @@ function accidentsPenalty(input: VinScoreInput): number {
   for (let i = 0; i < penalties.length; i++) {
     sum += penalties[i]! * (ACCIDENT_DIMINISH[i] ?? 0.2);
   }
-  return Math.min(sum, 2.8);
+  return Math.min(sum, 2.2);
 }
 
 /** Higher km under 130k shaves points; very low km for age may indicate rollback risk. */
@@ -243,11 +243,11 @@ function mileagePenalty(km: number | null | undefined, year: number | null | und
 
 /** Mild penalty — multiple owners are common on used imports and should not dominate the score. */
 function ownersPenalty(ownerCount: number | null | undefined): number {
-  if (ownerCount == null) return 0.15;
+  if (ownerCount == null) return 0.1;
   if (ownerCount <= 3) return 0;
-  if (ownerCount === 4) return 0.3;
-  if (ownerCount === 5) return 0.45;
-  return Math.min(0.45 + (ownerCount - 5) * 0.12, 0.85);
+  if (ownerCount === 4) return 0.2;
+  if (ownerCount === 5) return 0.38;
+  return Math.min(0.38 + (ownerCount - 5) * 0.1, 0.75);
 }
 
 function labelForScore(final: number, t: (key: string) => string): Pick<VinScoreResult, "label" | "textColor" | "bgColor" | "borderColor" | "trackColor" | "accentBar" | "accentGlow" | "cornerWash"> {
