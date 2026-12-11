@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, type ComponentType } from "react";
+import { useLocation, useSearch } from "wouter";
 import { useAdminGetSettings, useAdminUpdateSettings } from "@workspace/api-client-react";
 import { adminSettingsQuery } from "@/lib/admin-query-options";
 import { AdminQueryFallback } from "@/components/admin-query-fallback";
@@ -12,13 +13,14 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
   Save, Mail, Info, CreditCard, Send, CheckCircle2, XCircle,
   Search, Eye, Globe, Trash2, Database, Loader2, Wrench, Download, Upload,
+  Palette, Shield, Bot, SlidersHorizontal, Activity, Settings2,
 } from "lucide-react";
 import {
   MAINTENANCE_PARTIAL_RESTRICTIONS,
@@ -27,8 +29,27 @@ import {
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AdminTrackingSettings } from "@/components/admin/admin-tracking-settings";
+import { AdminAppearanceSettings } from "@/components/admin/admin-appearance-settings";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+const SETTINGS_SECTIONS = [
+  { id: "appearance", label: "Appearance", hint: "Admin themes", icon: Palette },
+  { id: "general", label: "General", hint: "Maintenance & VIN", icon: Settings2 },
+  { id: "payments", label: "Payments", hint: "PayPal & POK", icon: CreditCard },
+  { id: "social", label: "Social Login", hint: "OAuth providers", icon: Globe },
+  { id: "auth", label: "Auth & Access", hint: "SMTP & sessions", icon: Shield },
+  { id: "bot", label: "Bot Protection", hint: "reCAPTCHA", icon: Bot },
+  { id: "tracking", label: "Tracking", hint: "Analytics pixels", icon: Activity },
+  { id: "system", label: "System Limits", hint: "Rate limits & cleanup", icon: SlidersHorizontal },
+  { id: "backup", label: "Backup", hint: "Export & restore", icon: Database },
+] as const;
+
+type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
+
+function isSettingsSectionId(value: string | null | undefined): value is SettingsSectionId {
+  return !!value && SETTINGS_SECTIONS.some((s) => s.id === value);
+}
 
 type PaymentsForm = {
   paypalClientId: string;
@@ -127,20 +148,108 @@ function TabSaveButton({
   isPending, saved, label, onClick,
 }: { isPending: boolean; saved: boolean; label: string; onClick: () => void }) {
   return (
-    <div className="flex justify-end pt-2">
-      <Button disabled={isPending} className="h-10 px-6 font-semibold gap-2" onClick={onClick}>
-        {isPending ? <Loader2 className="h-4 w-4 animate-spin" />
-          : saved ? <CheckCircle2 className="h-4 w-4" />
-          : <Save className="h-4 w-4" />}
-        {saved ? "Saved!" : isPending ? "Saving…" : label}
-      </Button>
+    <div className="sticky bottom-0 z-10 -mx-1 mt-6 border-t border-border/60 bg-background/95 px-1 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/85 md:bottom-4">
+      <div className="flex justify-end">
+        <Button disabled={isPending} className="h-10 px-6 font-semibold gap-2 shadow-sm" onClick={onClick}>
+          {isPending ? <Loader2 className="h-4 w-4 animate-spin" />
+            : saved ? <CheckCircle2 className="h-4 w-4" />
+            : <Save className="h-4 w-4" />}
+          {saved ? "Saved!" : isPending ? "Saving…" : label}
+        </Button>
+      </div>
     </div>
+  );
+}
+
+function SettingsSectionNav({
+  active,
+  onSelect,
+}: {
+  active: SettingsSectionId;
+  onSelect: (id: SettingsSectionId) => void;
+}) {
+  return (
+    <>
+      <nav
+        className="hidden lg:flex flex-col gap-1 sticky top-4 self-start w-52 shrink-0"
+        aria-label="Settings sections"
+      >
+        {SETTINGS_SECTIONS.map(({ id, label, hint, icon: Icon }) => {
+          const isActive = active === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onSelect(id)}
+              className={cn(
+                "flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors",
+                isActive
+                  ? "bg-primary/10 text-primary shadow-sm ring-1 ring-primary/20"
+                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+              )}
+            >
+              <Icon className={cn("h-4 w-4 mt-0.5 shrink-0", isActive && "text-primary")} />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold leading-tight">{label}</span>
+                <span className={cn("block text-[11px] mt-0.5", isActive ? "text-primary/70" : "text-muted-foreground")}>
+                  {hint}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="lg:hidden -mx-1 px-1">
+        <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+          {SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => {
+            const isActive = active === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onSelect(id)}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+                  isActive
+                    ? "border-primary/40 bg-primary/10 text-primary"
+                    : "border-border/70 bg-background text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </>
   );
 }
 
 export default function AdminSettings() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const [location, setLocation] = useLocation();
+  const searchString = useSearch();
+  const activeSection = useMemo<SettingsSectionId>(() => {
+    const tab = new URLSearchParams(searchString).get("tab");
+    return isSettingsSectionId(tab) ? tab : "appearance";
+  }, [searchString]);
+
+  const setActiveSection = (id: SettingsSectionId) => {
+    const path = location.split("?")[0] || "/adminx/settings";
+    setLocation(`${path}?tab=${id}`, { replace: true });
+  };
+
+  useEffect(() => {
+    const tab = new URLSearchParams(searchString).get("tab");
+    if (!isSettingsSectionId(tab)) {
+      setActiveSection("appearance");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- normalize invalid/missing tab once per search change
+  }, [searchString]);
+
   const { data: settings, isLoading, isError, error, refetch, isFetching } = useAdminGetSettings({
     query: adminSettingsQuery(),
   });
@@ -631,17 +740,25 @@ export default function AdminSettings() {
   };
 
   const settingsSkeleton = (
-    <div className="space-y-6 max-w-2xl min-w-0 w-full">
+    <div className="space-y-6 min-w-0 w-full max-w-5xl">
       <div>
-        <h1 className="text-2xl font-extrabold">Settings</h1>
-        <p className="text-muted-foreground mt-1">System configuration</p>
+        <h1 className="text-2xl font-extrabold tracking-tight">Settings</h1>
+        <p className="text-muted-foreground mt-1">Configure payments, access, limits, and the admin look.</p>
       </div>
-      <Skeleton className="h-10 w-full rounded-lg" />
-      <Card><CardContent className="pt-6 space-y-4">
-        {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16" />)}
-      </CardContent></Card>
+      <div className="flex gap-6">
+        <Skeleton className="hidden lg:block h-72 w-52 rounded-xl shrink-0" />
+        <div className="flex-1 space-y-4 min-w-0">
+          <Skeleton className="h-10 w-full rounded-lg lg:hidden" />
+          <Card><CardContent className="pt-6 space-y-4">
+            {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16" />)}
+          </CardContent></Card>
+        </div>
+      </div>
     </div>
   );
+
+  const activeMeta = SETTINGS_SECTIONS.find((s) => s.id === activeSection) ?? SETTINGS_SECTIONS[0]!;
+  const ActiveIcon = activeMeta.icon as ComponentType<{ className?: string }>;
 
   return (
     <AdminQueryFallback
@@ -654,48 +771,35 @@ export default function AdminSettings() {
       message="Failed to load settings"
       skeleton={settingsSkeleton}
     >
-    <div className="space-y-6 max-w-2xl min-w-0 w-full min-w-0 w-full">
-      <div>
-        <h1 className="text-2xl font-extrabold">Settings</h1>
-        <p className="text-muted-foreground mt-1">System configuration</p>
+    <div className="space-y-6 min-w-0 w-full max-w-5xl">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight">Settings</h1>
+          <p className="text-muted-foreground mt-1 text-sm sm:text-base">
+            Configure payments, access, limits, and the admin look.
+          </p>
+        </div>
+        <div className="hidden sm:flex items-center gap-2 rounded-full border border-border/60 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
+          <ActiveIcon className="h-3.5 w-3.5 text-primary" />
+          <span className="font-medium text-foreground">{activeMeta.label}</span>
+          <span>·</span>
+          <span>{activeMeta.hint}</span>
+        </div>
       </div>
 
-      <Tabs defaultValue="payments">
-        <TabsList className="w-full h-auto gap-1.5 p-1.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-8 lg:gap-1">
-          <TabsTrigger value="payments" className="text-[11px] sm:text-xs lg:text-sm py-2.5 px-2 whitespace-normal leading-tight min-h-11">
-            Payments
-          </TabsTrigger>
-          <TabsTrigger value="tracking" className="text-[11px] sm:text-xs lg:text-sm py-2.5 px-2 whitespace-normal leading-tight min-h-11">
-            Tracking
-          </TabsTrigger>
-          <TabsTrigger value="social" className="text-[11px] sm:text-xs lg:text-sm py-2.5 px-2 whitespace-normal leading-tight min-h-11">
-            <span className="lg:hidden">Social</span>
-            <span className="hidden lg:inline">Social Login</span>
-          </TabsTrigger>
-          <TabsTrigger value="auth" className="text-[11px] sm:text-xs lg:text-sm py-2.5 px-2 whitespace-normal leading-tight min-h-11">
-            <span className="lg:hidden">Auth</span>
-            <span className="hidden lg:inline">Auth &amp; Access</span>
-          </TabsTrigger>
-          <TabsTrigger value="bot" className="text-[11px] sm:text-xs lg:text-sm py-2.5 px-2 whitespace-normal leading-tight min-h-11">
-            <span className="lg:hidden">Bots</span>
-            <span className="hidden lg:inline">Bot Protection</span>
-          </TabsTrigger>
-          <TabsTrigger value="general" className="text-[11px] sm:text-xs lg:text-sm py-2.5 px-2 whitespace-normal leading-tight min-h-11">
-            General
-          </TabsTrigger>
-          <TabsTrigger value="system" className="text-[11px] sm:text-xs lg:text-sm py-2.5 px-2 whitespace-normal leading-tight min-h-11">
-            <span className="lg:hidden">Limits</span>
-            <span className="hidden lg:inline">System Limits</span>
-          </TabsTrigger>
-          <TabsTrigger value="backup" className="text-[11px] sm:text-xs lg:text-sm py-2.5 px-2 whitespace-normal leading-tight min-h-11">
-            Backup
-          </TabsTrigger>
-        </TabsList>
+      <div className="flex flex-col lg:flex-row gap-5 lg:gap-8">
+        <SettingsSectionNav active={activeSection} onSelect={setActiveSection} />
+
+        <div className="min-w-0 flex-1">
+      <Tabs value={activeSection} onValueChange={(v) => { if (isSettingsSectionId(v)) setActiveSection(v); }}>
+        <TabsContent value="appearance" className="space-y-4 mt-0 focus-visible:outline-none">
+          <AdminAppearanceSettings />
+        </TabsContent>
 
         {/* ── PAYMENTS ─────────────────────────────────────────────────────── */}
-        <TabsContent value="payments" className="space-y-4 mt-4">
-          <Card>
-            <CardHeader>
+        <TabsContent value="payments" className="space-y-4 mt-0 focus-visible:outline-none">
+          <Card className="border-border/60 shadow-sm overflow-hidden">
+            <CardHeader className="bg-gradient-to-br from-primary/6 via-transparent to-transparent">
               <CardTitle className="flex items-center gap-2 text-base">
                 <CreditCard className="h-4 w-4 text-[#003087]" />
                 PayPal Payments
@@ -852,7 +956,7 @@ export default function AdminSettings() {
         </TabsContent>
 
         {/* ── TRACKING (GTM / GA / Clarity / Meta) ───────────────────────────── */}
-        <TabsContent value="tracking" className="space-y-4 mt-4">
+        <TabsContent value="tracking" className="space-y-4 mt-0 focus-visible:outline-none">
           <AdminTrackingSettings
             onSaved={() => notifySaved("Tracking settings")}
             onSaveError={(err) => notifySaveError("Tracking settings", err)}
@@ -860,7 +964,7 @@ export default function AdminSettings() {
         </TabsContent>
 
         {/* ── SOCIAL LOGIN ──────────────────────────────────────────────────── */}
-        <TabsContent value="social" className="space-y-4 mt-4">
+        <TabsContent value="social" className="space-y-4 mt-0 focus-visible:outline-none">
 
           <Card className="border-primary/20 bg-primary/[0.03]">
             <CardHeader className="pb-3">
@@ -1139,7 +1243,7 @@ export default function AdminSettings() {
         </TabsContent>
 
         {/* ── AUTH & ACCESS ────────────────────────────────────────────────── */}
-        <TabsContent value="auth" className="space-y-4 mt-4">
+        <TabsContent value="auth" className="space-y-4 mt-0 focus-visible:outline-none">
           <Card className="border-blue-200 dark:border-blue-800 bg-blue-50/60 dark:bg-blue-950/20">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-blue-700 dark:text-blue-400 text-base">
@@ -1317,7 +1421,7 @@ export default function AdminSettings() {
         </TabsContent>
 
         {/* ── BOT PROTECTION ───────────────────────────────────────────────── */}
-        <TabsContent value="bot" className="space-y-4 mt-4">
+        <TabsContent value="bot" className="space-y-4 mt-0 focus-visible:outline-none">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">reCAPTCHA v3</CardTitle>
@@ -1381,7 +1485,7 @@ export default function AdminSettings() {
         </TabsContent>
 
         {/* ── GENERAL ──────────────────────────────────────────────────────── */}
-        <TabsContent value="general" className="space-y-4 mt-4">
+        <TabsContent value="general" className="space-y-4 mt-0 focus-visible:outline-none">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -1488,7 +1592,7 @@ export default function AdminSettings() {
         </TabsContent>
 
         {/* ── SYSTEM LIMITS ────────────────────────────────────────────────── */}
-        <TabsContent value="system" className="space-y-4 mt-4">
+        <TabsContent value="system" className="space-y-4 mt-0 focus-visible:outline-none">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -1640,7 +1744,7 @@ export default function AdminSettings() {
         </TabsContent>
 
         {/* ── BACKUP ───────────────────────────────────────────────────────── */}
-        <TabsContent value="backup" className="space-y-4 mt-4">
+        <TabsContent value="backup" className="space-y-4 mt-0 focus-visible:outline-none">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -1729,6 +1833,8 @@ export default function AdminSettings() {
           </Card>
         </TabsContent>
       </Tabs>
+        </div>
+      </div>
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 gap-0">

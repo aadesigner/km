@@ -19,7 +19,6 @@ import { SEOHead } from "@/components/seo";
 import { useTheme } from "@/components/theme-provider";
 import { AdminPinGate } from "@/components/admin-pin-gate";
 import { AdminThemeProvider, useAdminTheme, useAdminThemeDocumentSync } from "@/components/admin/admin-theme-provider";
-import { AdminThemePicker } from "@/components/admin/admin-theme-picker";
 import { AdminRevenueMoodBadge, useAdminRevenueMood } from "@/components/admin/admin-revenue-mood";
 import {
   AdminTimelineNavProvider,
@@ -163,7 +162,11 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
         <Link href="/en" className="flex items-center">
           <KmcheckLogo
             className="h-8"
-            variant={themeId === "orbit" ? "dark" : undefined}
+            variant={
+              themeId === "orbit" || (themeId === "bloom" && resolvedTheme === "dark")
+                ? "dark"
+                : undefined
+            }
             syncDecode
           />
         </Link>
@@ -212,18 +215,15 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
 
       <div className="p-3 border-t border-border/60 space-y-0.5">
         {mobile ? (
-          <>
-            <AdminThemePicker />
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-              aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-            >
-              {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              {resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="flex w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            {resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
+          </button>
         ) : null}
         <Link
           href="/en"
@@ -267,23 +267,20 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
-        {/* Desktop: mood + theme + dark — bottom-right */}
+        {/* Desktop: mood + night mode only — bottom-right */}
         <div className="fixed bottom-4 right-4 z-40 hidden md:flex flex-col items-end gap-2.5">
           {moodReady && mood && !isPendingVinPage ? (
             <AdminRevenueMoodBadge mood={mood} revenueToday={revenueToday} />
           ) : null}
-          <div className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/90 p-1 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/80">
-            <AdminThemePicker toolbar />
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              title={resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
-            >
-              {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-border/60 bg-background/90 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-muted hover:text-foreground supports-[backdrop-filter]:bg-background/80"
+            aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            title={resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
+          >
+            {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
         </div>
 
         <header className="md:hidden sticky top-0 z-30 bg-background/95 backdrop-blur border-b border-border/60 flex items-center gap-2 px-3 py-2.5">

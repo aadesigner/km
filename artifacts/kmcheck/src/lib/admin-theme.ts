@@ -1,8 +1,13 @@
+import type { StaffRole } from "@/lib/admin-staff";
+
 export const ADMIN_THEME_STORAGE_KEY = "kmcheck-admin-theme";
 
-export const ADMIN_THEME_IDS = ["studio", "orbit"] as const;
+export const ADMIN_THEME_IDS = ["studio", "orbit", "bloom"] as const;
 
 export type AdminThemeId = (typeof ADMIN_THEME_IDS)[number];
+
+/** Editors are locked to Bloom (girly purple). */
+export const EDITOR_ADMIN_THEME_ID: AdminThemeId = "bloom";
 
 export type AdminThemeMeta = {
   id: AdminThemeId;
@@ -27,6 +32,13 @@ export const ADMIN_THEMES: AdminThemeMeta[] = [
     vibe: "Glass ink · green aurora",
     swatches: ["#22c55e", "#0a1210", "#eef8f1"],
     googleFonts: ["Outfit:wght@400;500;600;700"],
+  },
+  {
+    id: "bloom",
+    name: "Bloom",
+    vibe: "Peony pink · candy orchid",
+    swatches: ["#ec4899", "#fdf2f8", "#f5d0fe"],
+    googleFonts: ["Quicksand:wght@500;600;700"],
   },
 ];
 
@@ -69,6 +81,21 @@ export function writeStoredAdminTheme(id: AdminThemeId): void {
   } catch {
     /* ignore */
   }
+}
+
+export function themesForRole(role: StaffRole | null | undefined): AdminThemeMeta[] {
+  if (role === "editor") {
+    return ADMIN_THEMES.filter((t) => t.id === EDITOR_ADMIN_THEME_ID);
+  }
+  return ADMIN_THEMES;
+}
+
+export function resolveAdminThemeForRole(
+  role: StaffRole | null | undefined,
+  stored: AdminThemeId,
+): AdminThemeId {
+  if (role === "editor") return EDITOR_ADMIN_THEME_ID;
+  return isAdminThemeId(stored) ? stored : "studio";
 }
 
 const FONT_LINK_ID = "kmcheck-admin-theme-fonts";

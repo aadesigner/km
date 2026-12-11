@@ -1181,6 +1181,166 @@ html.dark.admin-theme-active[data-admin-theme="orbit"] .admin-shell {
     radial-gradient(ellipse 40% 30% at 90% 5%, hsl(var(--primary) / 0.1), transparent 55%);
 }
 
+/* ========== BLOOM — peony pink · candy orchid (editor default) ========== */
+html.admin-theme-active[data-admin-theme="bloom"] .admin-shell {
+  --admin-font-sans: "Quicksand", "Inter Variable", system-ui, sans-serif;
+  --admin-font-display: "Quicksand", "Inter Variable", system-ui, sans-serif;
+  --admin-tracking: -0.012em;
+  --admin-card-radius: 1.2rem;
+  --admin-nav-radius: 999px;
+  --background: 330 55% 98%;
+  --foreground: 320 32% 22%;
+  --border: 320 32% 90%;
+  --card: 0 0% 100%;
+  --card-foreground: 320 32% 22%;
+  --card-border: 320 36% 92%;
+  --muted: 325 45% 96%;
+  --muted-foreground: 310 16% 46%;
+  --secondary: 325 45% 96%;
+  --secondary-foreground: 320 28% 28%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 320 32% 22%;
+  --popover-border: 320 32% 90%;
+  --input: 320 28% 86%;
+  --primary: 330 82% 58%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 300 70% 95%;
+  --accent-foreground: 300 45% 38%;
+  --ring: 330 82% 58%;
+  --destructive: 350 78% 55%;
+  --destructive-foreground: 0 0% 100%;
+  --sidebar: 330 50% 98%;
+  --sidebar-foreground: 320 28% 30%;
+  --sidebar-border: 320 30% 88%;
+  --sidebar-primary: 330 82% 58%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 330 70% 95%;
+  --sidebar-accent-foreground: 330 55% 40%;
+  --sidebar-ring: 330 82% 58%;
+  --chart-1: 330 82% 58%;
+  --chart-2: 300 70% 62%;
+  --chart-3: 350 75% 68%;
+  /* Chrome — keep gradients light (no blur filters) */
+  --admin-card-bg: hsl(0 0% 100%);
+  --admin-card-border: hsl(320 40% 90%);
+  --admin-card-shadow:
+    0 1px 0 hsl(0 0% 100% / 0.9) inset,
+    0 1px 2px hsl(330 50% 50% / 0.05),
+    0 12px 28px hsl(320 55% 60% / 0.08);
+  --admin-sidebar-bg:
+    linear-gradient(175deg, hsl(330 70% 97%) 0%, hsl(300 45% 97%) 48%, hsl(330 55% 98%) 100%);
+  --admin-sidebar-border: hsl(320 35% 88%);
+  --admin-sidebar-shadow: 10px 0 32px hsl(330 45% 55% / 0.07);
+  --admin-sidebar-blur: none;
+  --admin-sidebar-header-bg:
+    linear-gradient(180deg, hsl(330 85% 92% / 0.65), transparent 78%);
+  --admin-sidebar-accent-line:
+    linear-gradient(180deg, hsl(330 90% 72%), hsl(300 75% 70%), hsl(350 80% 74%));
+  --admin-nav-active-bg:
+    linear-gradient(135deg, hsl(330 85% 62%), hsl(310 75% 60%));
+  --admin-nav-active-fg: hsl(0 0% 100%);
+  --admin-nav-active-shadow:
+    0 6px 16px hsl(330 80% 55% / 0.28),
+    0 1px 0 hsl(0 0% 100% / 0.35) inset;
+  --admin-nav-hover-bg: hsl(330 70% 95%);
+  --admin-shell-bg:
+    radial-gradient(ellipse 55% 40% at 100% -5%, hsl(330 90% 92% / 0.7), transparent 58%),
+    linear-gradient(180deg, hsl(330 55% 98%) 0%, hsl(300 40% 97%) 100%);
+  --admin-main-glow:
+    radial-gradient(ellipse 42% 32% at 88% 6%, hsl(300 80% 88% / 0.35), transparent 62%);
+}
+
+html.dark.admin-theme-active[data-admin-theme="bloom"] .admin-shell {
+  --background: 300 28% 7%;
+  --foreground: 320 35% 95%;
+  --border: 300 20% 18%;
+  --card: 300 26% 10%;
+  --card-foreground: 320 35% 95%;
+  --card-border: 300 20% 18%;
+  --muted: 300 20% 13%;
+  --muted-foreground: 310 14% 64%;
+  --secondary: 300 20% 13%;
+  --secondary-foreground: 320 28% 90%;
+  --popover: 300 26% 10%;
+  --popover-foreground: 320 35% 95%;
+  --popover-border: 300 20% 18%;
+  --input: 300 18% 24%;
+  --primary: 330 85% 68%;
+  --primary-foreground: 300 40% 10%;
+  --accent: 300 32% 16%;
+  --accent-foreground: 320 70% 84%;
+  --ring: 330 85% 68%;
+  --destructive: 350 72% 62%;
+  --destructive-foreground: 0 0% 100%;
+  --sidebar: 300 30% 6%;
+  --sidebar-foreground: 320 30% 94%;
+  --sidebar-border: 300 20% 16%;
+  --sidebar-primary: 330 85% 68%;
+  --sidebar-primary-foreground: 300 40% 10%;
+  --sidebar-accent: 310 28% 14%;
+  --sidebar-accent-foreground: 330 70% 82%;
+  --sidebar-ring: 330 85% 68%;
+  --chart-1: 330 85% 68%;
+  --chart-2: 300 70% 70%;
+  --chart-3: 350 72% 70%;
+  --admin-card-bg: hsl(var(--card));
+  --admin-card-border: hsl(330 50% 55% / 0.18);
+  --admin-card-shadow:
+    0 0 0 1px hsl(330 70% 60% / 0.06),
+    0 14px 36px hsl(300 40% 4% / 0.45);
+  --admin-sidebar-bg:
+    linear-gradient(175deg, hsl(310 35% 11%) 0%, hsl(300 32% 7%) 55%, hsl(320 30% 8%) 100%);
+  --admin-sidebar-border: hsl(330 60% 55% / 0.28);
+  --admin-sidebar-shadow: 12px 0 36px hsl(300 40% 2% / 0.45);
+  --admin-sidebar-header-bg:
+    linear-gradient(180deg, hsl(330 70% 45% / 0.22), transparent 75%);
+  --admin-sidebar-accent-line:
+    linear-gradient(180deg, hsl(330 90% 65%), hsl(300 70% 62%), hsl(350 75% 66%));
+  --admin-nav-active-bg:
+    linear-gradient(135deg, hsl(330 80% 58%), hsl(300 70% 55%));
+  --admin-nav-active-fg: hsl(0 0% 100%);
+  --admin-nav-active-shadow: 0 8px 20px hsl(330 80% 40% / 0.35);
+  --admin-nav-hover-bg: hsl(300 22% 14%);
+  --admin-shell-bg:
+    radial-gradient(ellipse 50% 36% at 100% 0%, hsl(330 70% 40% / 0.18), transparent 55%),
+    hsl(var(--background));
+  --admin-main-glow:
+    radial-gradient(ellipse 38% 28% at 90% 4%, hsl(300 70% 50% / 0.12), transparent 58%);
+}
+
+/* Bloom: candy rail edge + pill active nav (tokens drive the rest) */
+html.admin-theme-active[data-admin-theme="bloom"] .admin-sidebar::after {
+  width: 3px;
+  opacity: 1;
+}
+
+html.admin-theme-active[data-admin-theme="bloom"] .admin-nav-link--active {
+  font-weight: 700;
+}
+
+html.admin-theme-active[data-admin-theme="bloom"] .admin-sidebar .admin-nav-group-label {
+  letter-spacing: 0.14em;
+  color: hsl(320 25% 55% / 0.85);
+}
+
+html.dark.admin-theme-active[data-admin-theme="bloom"] .admin-sidebar .admin-nav-group-label {
+  color: hsl(320 30% 72% / 0.65);
+}
+
+html.dark.admin-theme-active[data-admin-theme="bloom"] .admin-sidebar .border-b,
+html.dark.admin-theme-active[data-admin-theme="bloom"] .admin-sidebar .border-t {
+  border-color: hsl(0 0% 100% / 0.1);
+}
+
+/* Soft peony tint on primary buttons / badges inside Bloom */
+html.admin-theme-active[data-admin-theme="bloom"] .admin-main .bg-primary {
+  background-image: linear-gradient(135deg, hsl(330 85% 60%), hsl(310 75% 58%));
+}
+
+html.dark.admin-theme-active[data-admin-theme="bloom"] .admin-main .bg-primary {
+  background-image: linear-gradient(135deg, hsl(330 85% 64%), hsl(300 70% 58%));
+}
+
 /* ========== Revenue mood gauge (desktop floating cluster) ========== */
 .admin-mood-gauge {
   position: relative;
