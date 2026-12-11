@@ -115,7 +115,7 @@ export default function AdminUsers() {
   const listParams = {
     page,
     limit,
-    search: search || undefined,
+    search: search.replace(/\s+/g, "") || undefined,
     status: statusFilter || undefined,
     checks: checksFilter || undefined,
     country: countryFilter || undefined,
@@ -194,7 +194,7 @@ export default function AdminUsers() {
     setExportError(null);
     try {
       const csv = await adminExportUsers({
-        search: search || undefined,
+        search: search.replace(/\s+/g, "") || undefined,
         status: statusFilter || undefined,
         checks: checksFilter || undefined,
         country: countryFilter || undefined,

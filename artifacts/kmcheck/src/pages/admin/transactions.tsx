@@ -623,7 +623,7 @@ export default function AdminTransactions() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setSearch(searchInput.trim());
+    setSearch(searchInput.replace(/\s+/g, ""));
     setPage(1);
   };
 

@@ -936,6 +936,16 @@ function userLoyaltyProgressSql() {
   ), 0)`;
 }
 
+/** Admin list search: ignore case and whitespace (paste-friendly for email / VIN / name). */
+function adminSearchCompact(raw: string): string {
+  return String(raw ?? "").replace(/\s+/g, "").toLowerCase();
+}
+
+function adminSearchFieldMatch(column: Parameters<typeof ilike>[0], compact: string) {
+  const pattern = `%${compact}%`;
+  return sql`regexp_replace(lower(coalesce(${column}::text, '')), '\\s+', '', 'g') like ${pattern}`;
+}
+
 function buildAdminUserWhere(
   searchRaw: string,
   status: string,
@@ -947,9 +957,12 @@ function buildAdminUserWhere(
   loyaltyLevelRaw = "",
 ) {
   const conditions = [];
-  const search = searchRaw.trim();
+  const search = adminSearchCompact(searchRaw);
   if (search) {
-    conditions.push(or(ilike(usersTable.email, `%${search}%`), ilike(usersTable.name, `%${search}%`))!);
+    conditions.push(or(
+      adminSearchFieldMatch(usersTable.email, search),
+      adminSearchFieldMatch(usersTable.name, search),
+    )!);
   }
   if (status === "banned") conditions.push(eq(usersTable.isBanned, true));
   if (status === "active") conditions.push(eq(usersTable.isBanned, false));
@@ -3501,7 +3514,7 @@ router.get("/admin/transactions", requireStaff, async (req, res) => {
   const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? "50"), 10)));
   const offset = (page - 1) * limit;
   const status = req.query.status ? String(req.query.status) : undefined;
-  const search = req.query.search ? String(req.query.search).trim() : undefined;
+  const search = req.query.search ? adminSearchCompact(String(req.query.search)) : "";
   const methodRaw = req.query.method ? String(req.query.method).trim().toLowerCase() : "";
   const method = ["pok", "paypal", "credit", "free"].includes(methodRaw)
     ? (methodRaw as "pok" | "paypal" | "credit" | "free")
@@ -3524,13 +3537,12 @@ router.get("/admin/transactions", requireStaff, async (req, res) => {
     conditions.push(recordedTransactionWhere());
   }
   if (search) {
-    const q = `%${search}%`;
     conditions.push(or(
-      like(paymentsTable.vin, `%${search.toUpperCase()}%`),
-      ilike(paymentsTable.paypalOrderId, q),
-      ilike(paymentsTable.pokOrderId, q),
-      ilike(usersTable.email, q),
-      ilike(usersTable.name, q),
+      adminSearchFieldMatch(paymentsTable.vin, search),
+      adminSearchFieldMatch(paymentsTable.paypalOrderId, search),
+      adminSearchFieldMatch(paymentsTable.pokOrderId, search),
+      adminSearchFieldMatch(usersTable.email, search),
+      adminSearchFieldMatch(usersTable.name, search),
     )!);
   }
   // Match client resolvePaymentMethod priority: pok → paypal → credit → free → legacy paypal.
