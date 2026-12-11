@@ -613,13 +613,85 @@ export function translateVhrJsonKoToEn<T>(payload: T): T {
   return walkKo(payload) as T;
 }
 
+/** Taxonomy / body-map keys like `fender_rear_passenger` (not free-text). */
+export function isInspectionTaxonomyKey(raw: string): boolean {
+  return /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/i.test(raw.trim());
+}
+
+/**
+ * Expand snake_case inspection part keys to readable names.
+ * Korea LHD: driver → left, passenger → right.
+ * `fender_rear_passenger` → `Rear Right Fender`
+ */
+export function humanizeInspectionPartKey(raw: string): string {
+  let s = raw
+    .replace(/_/g, " ")
+    .replace(/[./|·-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  if (!s) return "";
+
+  s = s
+    .replace(/\bdriver(?:\s*side)?\b/g, "left")
+    .replace(/\bpassenger(?:\s*side)?\b/g, "right");
+
+  s = s.replace(
+    /\b(fender|door|bumper|sill|quarter|wing)\s+(front|rear)\s+(left|right|l|r)\b/g,
+    (_, panel: string, long: string, side: string) => {
+      const sideWord = side === "l" ? "left" : side === "r" ? "right" : side;
+      return `${long} ${sideWord} ${panel}`;
+    },
+  );
+  s = s.replace(
+    /\b(fender|door|bumper|sill|quarter|wing)\s+(front|rear)\b/g,
+    "$2 $1",
+  );
+  s = s
+    .replace(/\b(front|rear)\s+(fender|door|bumper|sill|quarter|wing)\s+r\b/g, "$1 $2 right")
+    .replace(/\b(front|rear)\s+(fender|door|bumper|sill|quarter|wing)\s+l\b/g, "$1 $2 left")
+    .replace(/\b(fender|door|bumper|sill|quarter|wing)\s+r\b/g, "$1 right")
+    .replace(/\b(fender|door|bumper|sill|quarter|wing)\s+l\b/g, "$1 left");
+  return s.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/**
+ * Drop cached `marker_*` extras that only echo taxonomy keys, and humanize
+ * any remaining snake_case part keys in vehicleExtras values.
+ * Runs even when the report has no Hangul/Cyrillic left.
+ */
+export function scrubInspectionVehicleExtras<T extends Record<string, unknown>>(data: T): T {
+  const extras = data.vehicleExtras;
+  if (!Array.isArray(extras)) return data;
+  const next: unknown[] = [];
+  for (const entry of extras) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const row = entry as Record<string, unknown>;
+    const key = typeof row.key === "string" ? row.key : "";
+    const label = typeof row.label === "string" ? row.label : "";
+    const value = typeof row.value === "string" ? row.value.trim() : row.value;
+    if (typeof value === "string" && isInspectionTaxonomyKey(value)) {
+      // Redundant with kr_parts_* — never show "Rear Right Fender Marker → fender_rear_passenger".
+      if (/^marker_/i.test(key) || /\bmarker\b/i.test(label)) continue;
+      next.push({ ...row, value: humanizeInspectionPartKey(value) });
+      continue;
+    }
+    next.push(row);
+  }
+  return { ...data, vehicleExtras: next };
+}
+
 /**
  * Last-mile pass for already-normalized reports (DB cache / local Carstat).
  * Translates human-facing string leaves; skips URLs and pure codes.
+ * Always scrubs taxonomy marker extras (ASCII snake_case survives Hangul-only passes).
  */
 export function translateNormalizedReportRuToEn<T extends Record<string, unknown>>(data: T): T {
-  if (!payloadContainsCyrillic(data) && !payloadContainsHangul(data)) return data;
-  return walkNormalized(data) as T;
+  let out: Record<string, unknown> = data;
+  if (payloadContainsCyrillic(data) || payloadContainsHangul(data)) {
+    out = walkNormalized(data) as Record<string, unknown>;
+  }
+  return scrubInspectionVehicleExtras(out) as T;
 }
 
 function walk(value: unknown): unknown {

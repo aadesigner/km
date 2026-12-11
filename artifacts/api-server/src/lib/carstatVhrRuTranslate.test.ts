@@ -3,6 +3,8 @@ import {
   containsCyrillic,
   containsHangul,
   formatInspectionConclusionNotes,
+  humanizeInspectionPartKey,
+  scrubInspectionVehicleExtras,
   translateKoToEn,
   translateNormalizedReportRuToEn,
   translateRuToEn,
@@ -156,5 +158,49 @@ describe("carstatVhrRuTranslate", () => {
     expect(out.vehicleExtras?.[0]?.value ?? "").not.toMatch(/[가-힣]/);
     expect(out.vehicleExtras?.[0]?.value ?? "").toMatch(/Cylinder Block/i);
     expect(out.vehicleExtras?.[0]?.value ?? "").toMatch(/Oil Pan/i);
+  });
+
+  it("humanizes fender_rear_passenger and drops cached taxonomy marker extras", () => {
+    expect(humanizeInspectionPartKey("fender_rear_passenger")).toBe("Rear Right Fender");
+    const out = scrubInspectionVehicleExtras({
+      vehicleExtras: [
+        {
+          key: "marker_item-rr-fender",
+          label: "Rear Right Fender Marker",
+          value: "fender_rear_passenger",
+        },
+        {
+          key: "kr_parts_repair",
+          label: "Repair parts · Repair",
+          value: "Rear Right Fender",
+        },
+        {
+          key: "some_other",
+          label: "Other part",
+          value: "door_front_passenger",
+        },
+      ],
+    });
+    expect(out.vehicleExtras).toHaveLength(2);
+    expect(out.vehicleExtras?.some((x: { key?: string }) => /^marker_/i.test(x.key ?? ""))).toBe(
+      false,
+    );
+    expect(
+      (out.vehicleExtras as Array<{ key?: string; value?: string }>).find(
+        (x) => x.key === "some_other",
+      )?.value,
+    ).toBe("Front Right Door");
+
+    // Last-mile also scrubs when the report has no Hangul left.
+    const cached = translateNormalizedReportRuToEn({
+      vehicleExtras: [
+        {
+          key: "marker_x",
+          label: "Rear Right Fender · marker",
+          value: "fender_rear_passenger",
+        },
+      ],
+    });
+    expect(cached.vehicleExtras).toHaveLength(0);
   });
 });

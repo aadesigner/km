@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  humanizeInspectionPartKey,
+  isInspectionTaxonomyKey,
   looksLikeHistoryFieldDump,
   reformatHistoryFieldDump,
   sanitizeHistoryEventDescription,
@@ -7,6 +9,7 @@ import {
   sanitizeHistoryEventTitle,
   sanitizeRegistryDetailLabel,
   sanitizeVehicleExtraLabel,
+  sanitizeVehicleExtraValue,
 } from "./sanitize-history-dump";
 
 describe("sanitize-history-dump", () => {
@@ -64,6 +67,13 @@ describe("sanitize-history-dump", () => {
     expect(sanitizeVehicleExtraLabel("accident_count")).toBe("Accident records");
     expect(sanitizeVehicleExtraLabel("has_rent_use_record")).toBe("Rental use record");
     expect(sanitizeVehicleExtraLabel("has_leakage")).toBe("Leakage recorded");
+  });
+
+  it("humanizes inspection taxonomy part keys in extra values", () => {
+    expect(isInspectionTaxonomyKey("fender_rear_passenger")).toBe(true);
+    expect(humanizeInspectionPartKey("fender_rear_passenger")).toBe("Rear Right Fender");
+    expect(sanitizeVehicleExtraValue("fender_rear_passenger")).toBe("Rear Right Fender");
+    expect(sanitizeVehicleExtraValue("Scratch")).toBe("Scratch");
   });
 
   it("drops Detail N and bids-count detail labels", () => {

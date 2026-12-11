@@ -292,6 +292,47 @@ export function sanitizeHistoryEventDescription(description: string | null | und
   return cleaned;
 }
 
+/** Taxonomy / body-map keys like `fender_rear_passenger` (not free-text). */
+export function isInspectionTaxonomyKey(raw: string): boolean {
+  return /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/i.test(raw.trim());
+}
+
+/**
+ * Expand snake_case inspection part keys for display.
+ * `fender_rear_passenger` → `Rear Right Fender` (Korea LHD: passenger → right).
+ */
+export function humanizeInspectionPartKey(raw: string): string {
+  let s = raw
+    .replace(/_/g, " ")
+    .replace(/[./|·-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  if (!s) return "";
+
+  s = s
+    .replace(/\bdriver(?:\s*side)?\b/g, "left")
+    .replace(/\bpassenger(?:\s*side)?\b/g, "right");
+
+  s = s.replace(
+    /\b(fender|door|bumper|sill|quarter|wing)\s+(front|rear)\s+(left|right|l|r)\b/g,
+    (_m, panel: string, long: string, side: string) => {
+      const sideWord = side === "l" ? "left" : side === "r" ? "right" : side;
+      return `${long} ${sideWord} ${panel}`;
+    },
+  );
+  s = s.replace(
+    /\b(fender|door|bumper|sill|quarter|wing)\s+(front|rear)\b/g,
+    "$2 $1",
+  );
+  s = s
+    .replace(/\b(front|rear)\s+(fender|door|bumper|sill|quarter|wing)\s+r\b/g, "$1 $2 right")
+    .replace(/\b(front|rear)\s+(fender|door|bumper|sill|quarter|wing)\s+l\b/g, "$1 $2 left")
+    .replace(/\b(fender|door|bumper|sill|quarter|wing)\s+r\b/g, "$1 right")
+    .replace(/\b(fender|door|bumper|sill|quarter|wing)\s+l\b/g, "$1 left");
+  return s.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 /** Extra row labels like has_rent_use_record / accident_count on cached reports. */
 export function sanitizeVehicleExtraLabel(label: string | null | undefined): string | null {
   if (!label?.trim()) return null;
@@ -301,6 +342,17 @@ export function sanitizeVehicleExtraLabel(label: string | null | undefined): str
     return humanizeSnakeTitle(key);
   }
   return label.trim();
+}
+
+/**
+ * Extra values: drop-through for normal text; expand taxonomy part keys.
+ * Returns null when the row should be hidden (caller may also drop marker rows).
+ */
+export function sanitizeVehicleExtraValue(value: string | null | undefined): string | null {
+  if (!value?.trim()) return null;
+  const trimmed = value.trim();
+  if (isInspectionTaxonomyKey(trimmed)) return humanizeInspectionPartKey(trimmed);
+  return trimmed;
 }
 
 /** True when a registry detail row is useless noise (Detail 1, Bids count, …). */

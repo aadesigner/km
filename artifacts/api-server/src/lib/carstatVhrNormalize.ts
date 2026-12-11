@@ -14,6 +14,8 @@ import {
   payloadContainsHangul,
   translateKoToEn,
   formatInspectionConclusionNotes,
+  humanizeInspectionPartKey,
+  isInspectionTaxonomyKey,
   translateNormalizedReportRuToEn,
   translateRuToEn,
   translateVhrJsonKoToEn,
@@ -773,49 +775,9 @@ function repairPartCategoryFromIssueTypes(
   return "repair";
 }
 
-/** Taxonomy / marker keys like `fender_rear_passenger` (not free-text). */
-function isInspectionTaxonomyKey(raw: string): boolean {
-  return /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/i.test(raw.trim());
-}
-
-/**
- * Humanize inspection/insurance part labels for the body diagram.
- * Expands snake_case keys (`rear_fender_r`, `fender_rear_passenger`) to readable names.
- * Korea LHD: driver → left, passenger → right.
- */
+/** Humanize inspection/insurance part labels for the body diagram. */
 function normalizeRepairPartName(raw: string): string {
-  let s = raw
-    .replace(/_/g, " ")
-    .replace(/[./|·-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-  if (!s) return "";
-
-  s = s
-    .replace(/\bdriver(?:\s*side)?\b/g, "left")
-    .replace(/\bpassenger(?:\s*side)?\b/g, "right");
-
-  // "fender rear right" / "door front left" → longitudinal + side + panel
-  s = s.replace(
-    /\b(fender|door|bumper|sill|quarter|wing)\s+(front|rear)\s+(left|right|l|r)\b/g,
-    (_, panel: string, long: string, side: string) => {
-      const sideWord = side === "l" ? "left" : side === "r" ? "right" : side;
-      return `${long} ${sideWord} ${panel}`;
-    },
-  );
-  s = s.replace(
-    /\b(fender|door|bumper|sill|quarter|wing)\s+(front|rear)\b/g,
-    "$2 $1",
-  );
-
-  // Trailing side letters from part_keys: "rear fender r" → "rear fender right"
-  s = s
-    .replace(/\b(front|rear)\s+(fender|door|bumper|sill|quarter|wing)\s+r\b/g, "$1 $2 right")
-    .replace(/\b(front|rear)\s+(fender|door|bumper|sill|quarter|wing)\s+l\b/g, "$1 $2 left")
-    .replace(/\b(fender|door|bumper|sill|quarter|wing)\s+r\b/g, "$1 right")
-    .replace(/\b(fender|door|bumper|sill|quarter|wing)\s+l\b/g, "$1 left");
-  return s.replace(/\b\w/g, (c) => c.toUpperCase());
+  return humanizeInspectionPartKey(raw);
 }
 
 /** Skip pure numeric part codes (UI would mis-read them as dates). */

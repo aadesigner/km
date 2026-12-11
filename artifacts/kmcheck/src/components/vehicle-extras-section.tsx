@@ -22,7 +22,11 @@ import {
   translateKoreanProviderText,
   translateProviderYesNo,
 } from "@/lib/korean-provider-text";
-import { sanitizeVehicleExtraLabel } from "@/lib/sanitize-history-dump";
+import {
+  isInspectionTaxonomyKey,
+  sanitizeVehicleExtraLabel,
+  sanitizeVehicleExtraValue,
+} from "@/lib/sanitize-history-dump";
 import {
   partitionVehicleExtras,
   VEHICLE_EXTRA_SECTION_META,
@@ -113,14 +117,24 @@ function sanitizeCategoryRows(
     if (!rawLabel || !rawValue) continue;
     // Provider placeholders like "-" are noise in attribute tables.
     if (rawValue === "-" || rawValue === "—") continue;
+    // Cached "Rear Right Fender Marker → fender_rear_passenger" — redundant with repair parts.
+    const key = typeof row.key === "string" ? row.key : "";
+    if (
+      isInspectionTaxonomyKey(rawValue)
+      && (/^marker_/i.test(key) || /\bmarker\b/i.test(rawLabel))
+    ) {
+      continue;
+    }
     const translatedLabel = translateKoreanProviderText(t, rawLabel);
     const label =
       translatedLabel && translatedLabel !== rawLabel ? translatedLabel : rawLabel;
+    // Humanize taxonomy part keys (fender_rear_passenger → Rear Right Fender) before i18n.
+    const displayValue = sanitizeVehicleExtraValue(rawValue) ?? rawValue;
     // Yes/No usage flags (Rent / Business / Government) — always localize explicitly.
-    const yesNoValue = translateProviderYesNo(t, rawValue);
-    const translatedValue = yesNoValue ?? translateKoreanProviderText(t, rawValue);
+    const yesNoValue = translateProviderYesNo(t, displayValue);
+    const translatedValue = yesNoValue ?? translateKoreanProviderText(t, displayValue);
     let value =
-      translatedValue && translatedValue !== rawValue ? translatedValue : rawValue;
+      translatedValue && translatedValue !== displayValue ? translatedValue : displayValue;
     if (yesNoValue) value = yesNoValue;
     const localizedDate = localizeProviderDate(rawValue, language, vehicleYear, vehicleCountry);
     // Never let date heuristics overwrite a yes/no flag.
