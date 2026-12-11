@@ -267,10 +267,10 @@ type LookupData = {
   isFlooded?: boolean | null;
   floodCount?: number | null;
   floodLossAmount?: number | null;
-  /** Opaque: `"getcarapi"` → Events; `"carstat_usa"` → USA HTML; `"carstat_vhr"` → VHR HTML. */
-  dataSource?: "getcarapi" | "carstat_usa" | "carstat_vhr" | null;
+  /** Opaque layout hint from API — never vendor/API product names. */
+  reportLayout?: "events" | "usa_document" | "html_bundle" | null;
   pdfReport?: {
-    type: "carfax" | "autocheck";
+    type?: string | null;
     pdfUrl?: string | null;
     htmlUrl?: string | null;
     hasPdf?: boolean;
@@ -762,9 +762,9 @@ export default function VinResult({ params }: Props) {
   }
 
   const data = lookup.data as LookupData | null | undefined;
-  const isGetCarApi = data?.dataSource === "getcarapi";
+  const isEventsLayout = data?.reportLayout === "events";
 
-  if (data?.dataSource === "carstat_usa" && data.pdfReport) {
+  if (data?.reportLayout === "usa_document" && data.pdfReport) {
     const pdfTitle = data.pdfReport.vehicle?.trim()
       || [data.year ? String(data.year) : null, data.make, data.model].filter(Boolean).join(" ")
       || `${t("report_for")} ${lookup.vin}`;
@@ -789,9 +789,9 @@ export default function VinResult({ params }: Props) {
     );
   }
 
-  // VHR reports are mapped into the normal structured report UI (mileage / auctions / etc.).
+  // HTML-bundle reports are mapped into the normal structured report UI when possible.
   // Only fall back to the HTML iframe when JSON normalization produced no usable fields.
-  if (data?.dataSource === "carstat_vhr") {
+  if (data?.reportLayout === "html_bundle") {
     const hasStructured =
       !!(data.make && String(data.make).trim())
       || typeof data.year === "number"
@@ -982,7 +982,7 @@ export default function VinResult({ params }: Props) {
     !isPendingManual
     && accidentSignals === 0
     && accidents.length === 0
-    && (isGetCarApi || data?.accidentCount === 0);
+    && (isEventsLayout || data?.accidentCount === 0);
   const showMileageSection = hasMileageData(odometer, mileageHistory);
   const showOwnershipSection = hasOwnershipData(ownerHistory, data?.ownerCount);
   const showAuctionSection = auctionHistory.length > 0;
@@ -1162,7 +1162,7 @@ export default function VinResult({ params }: Props) {
               isSalvage: data?.isSalvage === true,
               isStolen: data?.isStolen === true,
               isFlooded: data?.isFlooded,
-              showFlood: data?.isFlooded != null || isKoreanCountry(data?.country) || isGetCarApi,
+              showFlood: data?.isFlooded != null || isKoreanCountry(data?.country) || isEventsLayout,
               accidentCount: accidentSignals,
               accidentFailLabel: formatAccidentCount(t, accidentSignals),
               onAccidentClick: () => {
@@ -1811,7 +1811,7 @@ export default function VinResult({ params }: Props) {
             t={t}
             language={language}
             variant="report"
-            kind={isGetCarApi ? "events" : "registry"}
+            kind={isEventsLayout ? "events" : "registry"}
             delay={0.09}
           />
           </>

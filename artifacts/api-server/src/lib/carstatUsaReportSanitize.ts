@@ -60,7 +60,8 @@ export function redactCarstatUsaDataForClient(
   const htmlUrl = typeof p.htmlUrl === "string" ? p.htmlUrl.trim() : "";
   // Preserve flags if a prior redact already nulled URLs (never wipe hasHtml on double-redact).
   const redacted: ClientUsaPdfReport = {
-    type: typeof p.type === "string" ? p.type : "carfax",
+    // Opaque — never leak carfax/autocheck product names to the browser.
+    type: "document",
     vehicle: typeof p.vehicle === "string" ? p.vehicle : null,
     fetchedAt: typeof p.fetchedAt === "string" ? p.fetchedAt : null,
     hasPdf: !!pdfUrl || p.hasPdf === true,
@@ -76,32 +77,57 @@ const BRAND_HIDE_CSS = `
   img[alt*="CARFAX" i],
   img[alt*="Carfax" i],
   img[alt*="AutoCheck" i],
+  img[alt*="Experian" i],
   img[src*="CarfaxLogo" i],
   img[src*="carfax" i],
   img[src*="Carfox" i],
   img[src*="carfox" i],
   img[src*="car-fox" i],
+  img[src*="car_fox" i],
+  img[src*="fox-logo" i],
+  img[src*="foxlogo" i],
   img[src*="autocheck" i],
+  img[src*="experian" i],
   img[src*="carstat" i],
+  img[src*="logo" i][src*="fax" i],
+  svg[aria-label*="carfax" i],
+  svg[aria-label*="autocheck" i],
+  picture:has(img[src*="carfax" i]),
+  picture:has(img[src*="autocheck" i]),
   img.section-header-logo,
   img.advantage-dealer-logo,
   img.headerRowIcon,
+  img.header-logo,
+  img.brand-logo,
+  img.report-logo,
   #summary-section-title-logo,
   .about-carfax,
+  .carfax-logo,
+  .autocheck-logo,
   .facebook-link,
   .twitter-link,
   .desktop-damage-detail-full-fox,
   .mobile-damage-detail-fox,
   .detail-record-xperts-fox,
+  [class*="carfax" i],
+  [class*="Carfax" i],
+  [class*="autocheck" i],
+  [id*="carfax" i],
+  [id*="autocheck" i],
   a[href*="carfax" i],
   a[href*="carstat" i],
   a[href*="autocheck" i],
-  a[href*="carfaxonline" i] {
+  a[href*="carfaxonline" i],
+  a[href*="experian" i] {
     display: none !important;
     visibility: hidden !important;
     width: 0 !important;
     height: 0 !important;
+    max-width: 0 !important;
+    max-height: 0 !important;
     overflow: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
   }
 </style>
 `;
@@ -109,15 +135,91 @@ const BRAND_HIDE_CSS = `
 const BRAND_GUARD_JS = `
 <script id="km-usa-brand-guard">
 (function () {
+  var BRAND_RE = /carfax|carfox|car-fox|car_fox|autocheck|carstat|experian|fox-logo|foxlogo/i;
   function isProviderUrl(href) {
     if (!href) return false;
     try {
       var u = new URL(href, window.location.href);
       if (u.protocol !== "http:" && u.protocol !== "https:") return false;
-      return /carfax|carstat|autocheck|import-motor|report-cars|b-cdn\\.net|reportdelivery/i.test(u.hostname + u.pathname);
+      return /carfax|carstat|autocheck|experian|import-motor|report-cars|b-cdn\\.net|reportdelivery/i.test(u.hostname + u.pathname);
     } catch (e) {
-      return /carfax|carstat|autocheck/i.test(String(href));
+      return BRAND_RE.test(String(href));
     }
+  }
+  function matchesBrand(s) {
+    return !!s && BRAND_RE.test(String(s));
+  }
+  function hideEl(el) {
+    el.style.setProperty("display", "none", "important");
+    el.style.setProperty("visibility", "hidden", "important");
+    el.style.setProperty("opacity", "0", "important");
+    el.style.setProperty("width", "0", "important");
+    el.style.setProperty("height", "0", "important");
+    el.setAttribute("aria-hidden", "true");
+  }
+  function hideBrandNode(node) {
+    if (!node || node.nodeType !== 1) return;
+    var el = node;
+    var tag = (el.tagName || "").toLowerCase();
+    var src = el.getAttribute && (el.getAttribute("src") || el.getAttribute("data-src") || el.getAttribute("srcset") || "");
+    var alt = el.getAttribute && (el.getAttribute("alt") || el.getAttribute("aria-label") || el.getAttribute("title") || "");
+    var cls = (typeof el.className === "string" ? el.className : (el.className && el.className.baseVal) || "") || "";
+    var id = el.id || "";
+    var styleAttr = el.getAttribute && (el.getAttribute("style") || "");
+    var bg = "";
+    try { bg = (el.style && el.style.backgroundImage) || ""; } catch (e) { bg = ""; }
+    var hit = matchesBrand(src) || matchesBrand(alt) || matchesBrand(cls) || matchesBrand(id)
+      || matchesBrand(styleAttr) || matchesBrand(bg);
+    if (tag === "img" || tag === "svg" || tag === "picture" || tag === "source") {
+      if (hit || (/logo/i.test(cls) && /header|brand|section|report|advantage|title/i.test(cls + " " + id))) {
+        hideEl(el);
+        if (tag === "img") {
+          try { el.removeAttribute("src"); el.removeAttribute("srcset"); el.removeAttribute("data-src"); } catch (e) { /* ignore */ }
+        }
+      }
+    } else if (hit && (tag === "a" || tag === "div" || tag === "span" || tag === "header" || tag === "section" || tag === "figure")) {
+      hideEl(el);
+    } else if (matchesBrand(bg) || matchesBrand(styleAttr)) {
+      hideEl(el);
+    }
+  }
+  function scrub(root) {
+    if (!root || !root.querySelectorAll) return;
+    var nodes = root.querySelectorAll("img,svg,picture,source,a,figure,header,section,[class],[id],[style]");
+    for (var i = 0; i < nodes.length; i++) hideBrandNode(nodes[i]);
+  }
+  function boot() {
+    scrub(document);
+    try {
+      var obs = new MutationObserver(function (mutations) {
+        for (var i = 0; i < mutations.length; i++) {
+          var m = mutations[i];
+          if (m.type === "childList") {
+            for (var j = 0; j < m.addedNodes.length; j++) {
+              var n = m.addedNodes[j];
+              hideBrandNode(n);
+              if (n && n.querySelectorAll) scrub(n);
+            }
+          } else if (m.type === "attributes") {
+            hideBrandNode(m.target);
+          }
+        }
+      });
+      obs.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["src", "srcset", "data-src", "alt", "class", "id", "href", "style", "title", "aria-label"],
+      });
+    } catch (e) { /* ignore */ }
+    // Late-painted logos / CSS backgrounds after first paint.
+    setTimeout(function () { scrub(document); }, 250);
+    setTimeout(function () { scrub(document); }, 1500);
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
   }
   document.addEventListener("click", function (e) {
     var a = e.target && e.target.closest ? e.target.closest("a") : null;
@@ -147,6 +249,21 @@ export function sanitizeUsaReportHtml(html: string): string {
   // Provider HTML often ships CSP / XFO metas → Chrome "This content is blocked" inside our iframe.
   out = out.replace(
     /<meta\b[^>]*\bhttp-equiv\s*=\s*["']?(?:Content-Security-Policy|X-Frame-Options)["']?[^>]*>/gi,
+    "",
+  );
+
+  // Hard-remove brand images before the iframe paints (CSS alone was intermittent).
+  out = out.replace(
+    /<img\b[^>]*(?:src|data-src|alt|aria-label|class|id)\s*=\s*["'][^"']*(?:carfax|carfox|car-fox|car_fox|autocheck|experian|fox-logo|foxlogo|carstat)[^"']*["'][^>]*>/gi,
+    "",
+  );
+  out = out.replace(
+    /<img\b[^>]*(?:class|id)\s*=\s*["'][^"']*(?:section-header-logo|advantage-dealer-logo|headerRowIcon|header-logo|brand-logo|report-logo|summary-section-title-logo)[^"']*["'][^>]*>/gi,
+    "",
+  );
+  // Inline SVG logos that embed brand paths / titles.
+  out = out.replace(
+    /<svg\b[^>]*(?:aria-label|title)\s*=\s*["'][^"']*(?:carfax|autocheck|experian)[^"']*["'][^>]*>[\s\S]*?<\/svg>/gi,
     "",
   );
 

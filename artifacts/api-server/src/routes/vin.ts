@@ -31,12 +31,14 @@ import {
 } from "../lib/imageProxy.js";
 import {
   assertAllowedUsaReportUrl,
-  redactCarstatUsaDataForClient,
 } from "../lib/carstatUsaReportSanitize.js";
 import {
   assertAllowedVhrReportUrl,
-  redactCarstatVhrDataForClient,
 } from "../lib/carstatVhrReportSanitize.js";
+import {
+  sanitizeVinReportDataForClient,
+  toClientReportLayout,
+} from "../lib/clientVinReportSanitize.js";
 import { getOrFetchVinImage, getMemoryCachedVinImage, resolveVinImageDiskHit, getVinImageDiskHit, mediaVersionFromUpdatedAt, withVinImageUpstreamSlot } from "../lib/vinImageCache.js";
 import { signVinShareToken, verifyVinShareToken } from "../lib/vinShareToken.js";
 import { getSettings } from "../lib/settingsCache.js";
@@ -264,7 +266,7 @@ function transformVinPhotos(data: unknown, mediaVersion?: number): unknown {
   if (Array.isArray(transformed.photos360Interior)) {
     transformed.photos360Interior = (transformed.photos360Interior as string[]).slice(0, MAX_VIN_SPIN_PHOTOS);
   }
-  return redactCarstatVhrDataForClient(redactCarstatUsaDataForClient(transformed));
+  return sanitizeVinReportDataForClient(transformed) ?? transformed;
 }
 
 function proxyPhotoUrls(
@@ -995,10 +997,18 @@ router.get("/vin/public/:vin", publicVinLimiter, optionalAuth, async (req, res) 
     response.previewSignals = sanitizeLockedPreviewSignalsForClient(
       extractLockedPreviewSignals(floodReady as Record<string, unknown>),
     );
+    // Opaque layout only — lets locked SEO copy use events wording without vendor names.
+    const lockedLayout = toClientReportLayout(d.dataSource);
+    if (lockedLayout) response.reportLayout = lockedLayout;
   }
 
   if (isUnlocked) {
     d = ensureOtherMedia(d);
+    // Opaque layout + scrubbed history/URLs — never leak vendor/API names.
+    const sanitized = sanitizeVinReportDataForClient(d) ?? d;
+    const layout =
+      (typeof sanitized.reportLayout === "string" ? sanitized.reportLayout : null)
+      ?? toClientReportLayout(d.dataSource);
     const catalogPhotosHd = Array.isArray(d.photosHd)
       ? (d.photosHd as string[]).filter(Boolean)
       : [];
@@ -1014,14 +1024,15 @@ router.get("/vin/public/:vin", publicVinLimiter, optionalAuth, async (req, res) 
       sanitizeAuctionPanoramaUrl(d.photos360EmbedExteriorUrl) ?? splitEmbed.exterior;
     const photos360EmbedInteriorUrl =
       sanitizeAuctionPanoramaUrl(d.photos360EmbedInteriorUrl) ?? splitEmbed.interior;
+    const accidents = Array.isArray(sanitized.accidents) ? sanitized.accidents : [];
     Object.assign(response, {
       trim: (d.trim as string | null) ?? null,
       odometer: (d.odometer as number | null) ?? (d.mileage as number | null) ?? null,
       odometerLocked: d.odometerLocked === true,
-      accidents: Array.isArray(d.accidents) ? d.accidents : [],
+      accidents,
       accidentCount:
         (d.accidentCount as number | null) ??
-        (Array.isArray(d.accidents) ? (d.accidents as unknown[]).length : 0),
+        accidents.length,
       ownerCount: (d.owners as number | null) ?? (d.ownerCount as number | null) ?? null,
       salvage: (d.isSalvage as boolean | null) ?? (d.salvage as boolean | null) ?? null,
       stolen: (d.isStolen as boolean | null) ?? (d.stolen as boolean | null) ?? null,
@@ -1066,42 +1077,21 @@ router.get("/vin/public/:vin", publicVinLimiter, optionalAuth, async (req, res) 
       cylinders: (d.cylinders as number | null) ?? null,
       bodyType: (d.bodyType as string | null) ?? null,
       fuelType: (d.fuelType as string | null) ?? null,
-      mileageHistory: Array.isArray(d.mileageHistory) ? d.mileageHistory : [],
-      ownerHistory: Array.isArray(d.ownerHistory) ? d.ownerHistory : [],
+      mileageHistory: Array.isArray(sanitized.mileageHistory) ? sanitized.mileageHistory : [],
+      ownerHistory: Array.isArray(sanitized.ownerHistory) ? sanitized.ownerHistory : [],
       insuranceClaims: Array.isArray(d.insuranceClaims) ? d.insuranceClaims : [],
       registryHistory: Array.isArray(d.registryHistory) ? d.registryHistory : [],
       recallHistory: Array.isArray(d.recallHistory) ? d.recallHistory : [],
-      serviceHistory: Array.isArray(d.serviceHistory) ? d.serviceHistory : [],
-      auctionHistory: Array.isArray(d.auctionHistory) ? d.auctionHistory : [],
+      serviceHistory: Array.isArray(sanitized.serviceHistory) ? sanitized.serviceHistory : [],
+      auctionHistory: Array.isArray(sanitized.auctionHistory) ? sanitized.auctionHistory : [],
       marketData: (d.marketData as Record<string, unknown> | null) ?? null,
       krwPerUsd: readFrozenKrwPerUsd(d),
-      ...(d.dataSource === "getcarapi" || d.dataSource === "carstat_usa" || d.dataSource === "carstat_vhr"
-        ? { dataSource: d.dataSource }
-        : {}),
-      ...(d.dataSource === "carstat_usa" && d.pdfReport && typeof d.pdfReport === "object"
-        ? {
-            pdfReport: redactCarstatUsaDataForClient({
-              dataSource: "carstat_usa",
-              pdfReport: d.pdfReport,
-            }).pdfReport,
-            lookupId: ownedLookupId ?? null,
-          }
-        : {}),
-      ...(d.dataSource === "carstat_vhr"
-        ? {
-            ...(() => {
-              const redacted = redactCarstatVhrDataForClient({
-                dataSource: "carstat_vhr",
-                vhrReports: d.vhrReports,
-                vhrReport: d.vhrReport,
-              });
-              return {
-                vhrReports: redacted.vhrReports,
-                vhrReport: redacted.vhrReport,
-              };
-            })(),
-            lookupId: ownedLookupId ?? null,
-          }
+      ...(layout ? { reportLayout: layout } : {}),
+      ...(sanitized.pdfReport ? { pdfReport: sanitized.pdfReport } : {}),
+      ...(sanitized.vhrReports ? { vhrReports: sanitized.vhrReports } : {}),
+      ...(sanitized.vhrReport ? { vhrReport: sanitized.vhrReport } : {}),
+      ...((layout === "usa_document" || layout === "html_bundle")
+        ? { lookupId: ownedLookupId ?? null }
         : {}),
     });
   }

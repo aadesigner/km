@@ -27,6 +27,8 @@ describe("carstatUsaReportSanitize", () => {
     expect(pr.pdfUrl).toBeNull();
     expect(pr.hasHtml).toBe(true);
     expect(pr.hasPdf).toBe(false);
+    expect(pr.type).toBe("document");
+    expect(String(pr.type)).not.toMatch(/carfax|autocheck/i);
   });
 
   it("keeps hasHtml after a second redact (URLs already null)", () => {
@@ -64,7 +66,11 @@ describe("carstatUsaReportSanitize", () => {
     expect(out).not.toContain("https://www.carfax.com/company/about");
     expect(out).not.toContain("frame-ancestors");
     expect(out).not.toContain("X-Frame-Options");
-    // Asset URLs must survive (report would otherwise blank / CSP-block).
+    // Brand <img> stripped server-side (not left for CSS-only hide).
+    expect(out).not.toMatch(/<img[^>]*CarfaxLogo/i);
+    expect(out).not.toMatch(/alt=["']CARFAX["']/i);
+    // Stylesheet asset URLs must survive (report would otherwise blank / CSP-block).
     expect(out).toContain("https://static.carfax.com/app.css");
+    expect(out).toContain("km-usa-brand-guard");
   });
 });

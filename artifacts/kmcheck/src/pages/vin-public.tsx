@@ -271,10 +271,10 @@ type VinPublicReport = {
   insuranceClaims?: InsuranceClaimEntry[] | null;
   registryHistory?: RegistryHistoryEntry[] | null;
   recallHistory?: RegistryHistoryEntry[] | null;
-  /** Opaque: `"getcarapi"` → Events; `"carstat_usa"` → USA HTML; `"carstat_vhr"` → VHR HTML. */
-  dataSource?: "getcarapi" | "carstat_usa" | "carstat_vhr" | null;
+  /** Opaque layout hint from API — never vendor/API product names. */
+  reportLayout?: "events" | "usa_document" | "html_bundle" | null;
   pdfReport?: {
-    type: "carfax" | "autocheck";
+    type?: string | null;
     pdfUrl?: string | null;
     htmlUrl?: string | null;
     hasPdf?: boolean;
@@ -658,7 +658,7 @@ export default function VinPublic({ params }: Props) {
               model: data.model,
               year: data.year,
             }, data.previewSignals, {
-              eventsMode: data.dataSource === "getcarapi",
+              eventsMode: data.reportLayout === "events",
             })
           : undefined,
       },
@@ -764,9 +764,9 @@ export default function VinPublic({ params }: Props) {
 
   if (!data) return null;
 
-  const isGetCarApi = data.dataSource === "getcarapi";
+  const isEventsLayout = data.reportLayout === "events";
 
-  if (data.isUnlocked && data.dataSource === "carstat_usa" && data.pdfReport) {
+  if (data.isUnlocked && data.reportLayout === "usa_document" && data.pdfReport) {
     const pdfTitle = data.pdfReport.vehicle?.trim()
       || [data.year ? String(data.year) : null, data.make, data.model].filter(Boolean).join(" ")
       || `${t("report_for")} ${vin}`;
@@ -785,8 +785,8 @@ export default function VinPublic({ params }: Props) {
     );
   }
 
-  // VHR → normal structured report UI when JSON mapped; HTML iframe only as last resort.
-  if (data.isUnlocked && data.dataSource === "carstat_vhr") {
+  // HTML-bundle → normal structured report UI when JSON mapped; HTML iframe only as last resort.
+  if (data.isUnlocked && data.reportLayout === "html_bundle") {
     const hasStructured =
       !!(data.make && String(data.make).trim())
       || typeof data.year === "number"
@@ -934,7 +934,7 @@ export default function VinPublic({ params }: Props) {
     data.isUnlocked
     && accidentSignals === 0
     && accidents.length === 0
-    && (isGetCarApi || data.accidentCount === 0);
+    && (isEventsLayout || data.accidentCount === 0);
   const showMileageSection = data.isUnlocked && hasMileageData(odometer, mileageHistory);
   const showOwnershipSection = data.isUnlocked && hasOwnershipData(ownerHistory, data.ownerCount);
   const showAuctionSection = data.isUnlocked && auctionHistory.length > 0;
@@ -1106,7 +1106,7 @@ export default function VinPublic({ params }: Props) {
             isStolen={data.stolen}
             isTaxi={taxiOrRentalUse}
             isFlooded={data.flooded}
-            hasFloodData={data.flooded != null || isKoreanCountry(data.country) || isGetCarApi}
+            hasFloodData={data.flooded != null || isKoreanCountry(data.country) || isEventsLayout}
             hasSalvageData={data.salvage != null}
             hasTheftData={data.stolen != null}
             marketValue={printMarketValue}
@@ -1138,7 +1138,7 @@ export default function VinPublic({ params }: Props) {
                 <VinLockedFindingsSummary
                   signals={previewSignals}
                   t={t}
-                  eventsMode={isGetCarApi}
+                  eventsMode={isEventsLayout}
                 />
               )
               : undefined
@@ -1176,7 +1176,7 @@ export default function VinPublic({ params }: Props) {
                 isSalvage: data.salvage === true,
                 isStolen: data.stolen === true,
                 isFlooded: data.flooded,
-                showFlood: data.flooded != null || isKoreanCountry(data.country) || isGetCarApi,
+                showFlood: data.flooded != null || isKoreanCountry(data.country) || isEventsLayout,
                 accidentCount: accidentSignals,
                 accidentFailLabel: formatAccidentCount(t, accidentSignals),
                 onAccidentClick: () => {
@@ -1781,7 +1781,7 @@ export default function VinPublic({ params }: Props) {
                     foundLabel={foundLabel(previewSignals.floodRecordCount)}
                   />
                 ) : null}
-                {isGetCarApi ? (
+                {isEventsLayout ? (
                   <VinLockedSectionCard
                     title={t("report_events_history")}
                     icon={ClipboardList}
@@ -1840,7 +1840,7 @@ export default function VinPublic({ params }: Props) {
               t={t}
               language={language}
               variant="public"
-              kind={isGetCarApi ? "events" : "registry"}
+              kind={isEventsLayout ? "events" : "registry"}
               delay={0.115}
             />
 

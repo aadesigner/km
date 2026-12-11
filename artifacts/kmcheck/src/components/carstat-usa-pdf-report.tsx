@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Printer, RotateCcw } from "lucide-react";
+import { CalendarDays, Gauge, Info, Loader2, Printer, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/i18n/context";
@@ -16,7 +16,8 @@ const LATER_RETRY_AFTER_MS = 24 * 60 * 60 * 1000;
 const AUTO_RETRY_DELAYS_MS = [1_500, 3_000, 6_000];
 
 export type CarstatUsaPdfReportMeta = {
-  type: "carfax" | "autocheck";
+  /** Opaque document stamp — never a vendor product name. */
+  type?: string | null;
   /** Always redacted on the client — use proxy flags instead. */
   pdfUrl?: string | null;
   htmlUrl?: string | null;
@@ -380,9 +381,34 @@ export function CarstatUsaPdfReport({
       )}
 
       {proxyPath ? (
-        <p className="px-0.5 text-[11px] leading-snug text-muted-foreground/90 sm:text-xs">
-          {t("usa_report_units_disclaimer")}
-        </p>
+        <div
+          className={cn(
+            "rounded-xl border border-amber-500/40 bg-amber-500/[0.10]",
+            "px-3.5 py-3 sm:px-4 sm:py-3.5",
+            "flex items-start gap-3 shadow-sm",
+          )}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="mt-0.5 h-9 w-9 rounded-lg bg-amber-500/20 flex items-center justify-center shrink-0">
+            <Info className="h-4 w-4 text-amber-800 dark:text-amber-300" aria-hidden />
+          </div>
+          <div className="min-w-0 flex-1 space-y-2">
+            <p className="text-sm sm:text-[15px] font-semibold text-foreground leading-snug">
+              {t("usa_report_units_notice_title")}
+            </p>
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+              <div className="inline-flex items-center gap-2 rounded-lg border border-amber-500/25 bg-background/80 dark:bg-background/50 px-2.5 py-1.5 text-xs sm:text-sm text-foreground">
+                <Gauge className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
+                <span className="leading-snug font-medium">{t("usa_report_units_notice_miles")}</span>
+              </div>
+              <div className="inline-flex items-center gap-2 rounded-lg border border-amber-500/25 bg-background/80 dark:bg-background/50 px-2.5 py-1.5 text-xs sm:text-sm text-foreground">
+                <CalendarDays className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
+                <span className="leading-snug font-medium">{t("usa_report_units_notice_dates")}</span>
+              </div>
+            </div>
+          </div>
+        </div>
       ) : null}
     </div>
   );
