@@ -6,8 +6,11 @@ vi.hoisted(() => {
 
 import {
   assertAllowedUsaReportUrl,
+  needsUsaBrandSanitizeRefresh,
   redactCarstatUsaDataForClient,
+  refreshUsaReportBrandSanitize,
   sanitizeUsaReportHtml,
+  USA_BRAND_SANITIZE_VERSION,
 } from "./carstatUsaReportSanitize.js";
 
 describe("carstatUsaReportSanitize", () => {
@@ -58,19 +61,39 @@ describe("carstatUsaReportSanitize", () => {
     </head><body>
       <img src="https://vhrjs.s3.us-east-1.amazonaws.com/CarfaxLogo.svg" alt="CARFAX">
       <a href="https://www.carfax.com/company/about">about</a>
+      <div class="carfax-report-section"><p>Accident history</p></div>
+      <img src="https://report-cars.b-cdn.net/reports/carfax/photos/damage-1.jpg" alt="Damage photo">
     </body></html>`;
     const out = sanitizeUsaReportHtml(html);
     expect(out).toContain("<title>Vehicle history report</title>");
     expect(out).toContain("km-usa-brand-hide");
+    expect(out).toContain(`data-km-brand-v="${USA_BRAND_SANITIZE_VERSION}"`);
     expect(out).toContain('href="#"');
     expect(out).not.toContain("https://www.carfax.com/company/about");
     expect(out).not.toContain("frame-ancestors");
     expect(out).not.toContain("X-Frame-Options");
     // Brand <img> stripped server-side (not left for CSS-only hide).
     expect(out).not.toMatch(/<img[^>]*CarfaxLogo/i);
-    expect(out).not.toMatch(/alt=["']CARFAX["']/i);
+    expect(out).not.toMatch(/<img[^>]*alt=["']CARFAX["']/i);
+    // Structural Carfax class names + content photos must survive (old rules blanked reports).
+    expect(out).toContain('class="carfax-report-section"');
+    expect(out).toContain("Accident history");
+    expect(out).toContain("damage-1.jpg");
     // Stylesheet asset URLs must survive (report would otherwise blank / CSP-block).
     expect(out).toContain("https://static.carfax.com/app.css");
     expect(out).toContain("km-usa-brand-guard");
+  });
+
+  it("refreshes legacy over-aggressive brand hide on cached HTML", () => {
+    const legacy = `<!DOCTYPE html><html><head>
+      <style id="km-usa-brand-hide">[class*="carfax" i]{display:none!important}</style>
+      <script id="km-usa-brand-guard">/* old */</script>
+    </head><body><div class="carfax-report-section">Keep me</div></body></html>`;
+    expect(needsUsaBrandSanitizeRefresh(legacy)).toBe(true);
+    const out = refreshUsaReportBrandSanitize(legacy);
+    expect(out).not.toContain('[class*="carfax" i]{display:none');
+    expect(out).toContain(`data-km-brand-v="${USA_BRAND_SANITIZE_VERSION}"`);
+    expect(out).toContain("carfax-report-section");
+    expect(needsUsaBrandSanitizeRefresh(out)).toBe(false);
   });
 });

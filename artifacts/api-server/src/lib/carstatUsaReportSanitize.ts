@@ -1,6 +1,10 @@
 /**
  * Redact / sanitize Carstat USA report payloads for customer delivery.
  * Never expose upstream PDF/HTML URLs to the browser; strip provider branding where possible.
+ *
+ * IMPORTANT: Brand hiding must target logos / outbound links only.
+ * Never hide structural nodes via [class*="carfax"] — Carfax HTML uses brand tokens
+ * throughout the document tree and that blanks the whole report.
  */
 
 const PROVIDER_HOST_RE =
@@ -72,28 +76,36 @@ export function redactCarstatUsaDataForClient(
   return { ...data, pdfReport: redacted };
 }
 
+/** Bump when brand-hide rules change so cached snapshots get a live CSS/JS refresh. */
+export const USA_BRAND_SANITIZE_VERSION = 2;
+
 const BRAND_HIDE_CSS = `
-<style id="km-usa-brand-hide">
-  img[alt*="CARFAX" i],
-  img[alt*="Carfax" i],
-  img[alt*="AutoCheck" i],
-  img[alt*="Experian" i],
+<style id="km-usa-brand-hide" data-km-brand-v="${USA_BRAND_SANITIZE_VERSION}">
+  /* Logos / nav only — do not hide structural nodes by brand class substring. */
+  img[alt="CARFAX" i],
+  img[alt="Carfax" i],
+  img[alt="AutoCheck" i],
+  img[alt="Experian" i],
+  img[alt*="CARFAX logo" i],
+  img[alt*="Carfax logo" i],
+  img[alt*="AutoCheck logo" i],
   img[src*="CarfaxLogo" i],
-  img[src*="carfax" i],
-  img[src*="Carfox" i],
-  img[src*="carfox" i],
+  img[src*="carfaxlogo" i],
+  img[src*="CarfoxLogo" i],
+  img[src*="carfoxlogo" i],
   img[src*="car-fox" i],
   img[src*="car_fox" i],
   img[src*="fox-logo" i],
   img[src*="foxlogo" i],
-  img[src*="autocheck" i],
-  img[src*="experian" i],
-  img[src*="carstat" i],
-  img[src*="logo" i][src*="fax" i],
-  svg[aria-label*="carfax" i],
-  svg[aria-label*="autocheck" i],
-  picture:has(img[src*="carfax" i]),
-  picture:has(img[src*="autocheck" i]),
+  img[src*="AutoCheckLogo" i],
+  img[src*="autochecklogo" i],
+  img[src*="autocheck-logo" i],
+  img[src*="ExperianLogo" i],
+  svg[aria-label="CARFAX" i],
+  svg[aria-label="Carfax" i],
+  svg[aria-label="AutoCheck" i],
+  svg[aria-label*="CARFAX logo" i],
+  svg[aria-label*="AutoCheck logo" i],
   img.section-header-logo,
   img.advantage-dealer-logo,
   img.headerRowIcon,
@@ -109,16 +121,12 @@ const BRAND_HIDE_CSS = `
   .desktop-damage-detail-full-fox,
   .mobile-damage-detail-fox,
   .detail-record-xperts-fox,
-  [class*="carfax" i],
-  [class*="Carfax" i],
-  [class*="autocheck" i],
-  [id*="carfax" i],
-  [id*="autocheck" i],
-  a[href*="carfax" i],
-  a[href*="carstat" i],
-  a[href*="autocheck" i],
-  a[href*="carfaxonline" i],
-  a[href*="experian" i] {
+  a[href*="carfax.com" i],
+  a[href*="carfax.io" i],
+  a[href*="carfaxonline.com" i],
+  a[href*="autocheck.com" i],
+  a[href*="carstat.dev" i],
+  a[href*="experian.com" i] {
     display: none !important;
     visibility: hidden !important;
     width: 0 !important;
@@ -133,21 +141,20 @@ const BRAND_HIDE_CSS = `
 `;
 
 const BRAND_GUARD_JS = `
-<script id="km-usa-brand-guard">
+<script id="km-usa-brand-guard" data-km-brand-v="${USA_BRAND_SANITIZE_VERSION}">
 (function () {
-  var BRAND_RE = /carfax|carfox|car-fox|car_fox|autocheck|carstat|experian|fox-logo|foxlogo/i;
-  function isProviderUrl(href) {
+  var LOGO_SRC_RE = /CarfaxLogo|carfaxlogo|CarfoxLogo|carfoxlogo|car-fox|car_fox|fox-logo|foxlogo|AutoCheckLogo|autochecklogo|autocheck-logo|ExperianLogo|experianlogo/i;
+  var LOGO_ALT_RE = /^(CARFAX|Carfax|AutoCheck|Experian)$|CARFAX\\s*logo|Carfax\\s*logo|AutoCheck\\s*logo|Experian\\s*logo/i;
+  var LOGO_CLASS_RE = /section-header-logo|advantage-dealer-logo|headerRowIcon|header-logo|brand-logo|report-logo|carfax-logo|autocheck-logo|about-carfax|damage-detail.*fox|xperts-fox/i;
+  function isProviderNavUrl(href) {
     if (!href) return false;
     try {
       var u = new URL(href, window.location.href);
       if (u.protocol !== "http:" && u.protocol !== "https:") return false;
-      return /carfax|carstat|autocheck|experian|import-motor|report-cars|b-cdn\\.net|reportdelivery/i.test(u.hostname + u.pathname);
+      return /(?:^|\\.)(?:carfax\\.com|carfax\\.io|carfaxonline\\.com|autocheck\\.com|carstat\\.dev|experian\\.com)$/i.test(u.hostname);
     } catch (e) {
-      return BRAND_RE.test(String(href));
+      return false;
     }
-  }
-  function matchesBrand(s) {
-    return !!s && BRAND_RE.test(String(s));
   }
   function hideEl(el) {
     el.style.setProperty("display", "none", "important");
@@ -161,31 +168,32 @@ const BRAND_GUARD_JS = `
     if (!node || node.nodeType !== 1) return;
     var el = node;
     var tag = (el.tagName || "").toLowerCase();
-    var src = el.getAttribute && (el.getAttribute("src") || el.getAttribute("data-src") || el.getAttribute("srcset") || "");
-    var alt = el.getAttribute && (el.getAttribute("alt") || el.getAttribute("aria-label") || el.getAttribute("title") || "");
+    var src = el.getAttribute && (el.getAttribute("src") || el.getAttribute("data-src") || "") || "";
+    var alt = el.getAttribute && (el.getAttribute("alt") || el.getAttribute("aria-label") || el.getAttribute("title") || "") || "";
     var cls = (typeof el.className === "string" ? el.className : (el.className && el.className.baseVal) || "") || "";
     var id = el.id || "";
-    var styleAttr = el.getAttribute && (el.getAttribute("style") || "");
-    var bg = "";
-    try { bg = (el.style && el.style.backgroundImage) || ""; } catch (e) { bg = ""; }
-    var hit = matchesBrand(src) || matchesBrand(alt) || matchesBrand(cls) || matchesBrand(id)
-      || matchesBrand(styleAttr) || matchesBrand(bg);
     if (tag === "img" || tag === "svg" || tag === "picture" || tag === "source") {
-      if (hit || (/logo/i.test(cls) && /header|brand|section|report|advantage|title/i.test(cls + " " + id))) {
+      var logoHit = LOGO_SRC_RE.test(src) || LOGO_ALT_RE.test(alt) || LOGO_CLASS_RE.test(cls + " " + id);
+      if (logoHit) {
         hideEl(el);
         if (tag === "img") {
           try { el.removeAttribute("src"); el.removeAttribute("srcset"); el.removeAttribute("data-src"); } catch (e) { /* ignore */ }
         }
       }
-    } else if (hit && (tag === "a" || tag === "div" || tag === "span" || tag === "header" || tag === "section" || tag === "figure")) {
+      return;
+    }
+    if (tag === "a" && isProviderNavUrl(el.getAttribute("href") || "")) {
       hideEl(el);
-    } else if (matchesBrand(bg) || matchesBrand(styleAttr)) {
+      return;
+    }
+    // Dedicated logo chrome only — never hide div/section/header for brand class tokens.
+    if (LOGO_CLASS_RE.test(cls) || /^(summary-section-title-logo)$/i.test(id)) {
       hideEl(el);
     }
   }
   function scrub(root) {
     if (!root || !root.querySelectorAll) return;
-    var nodes = root.querySelectorAll("img,svg,picture,source,a,figure,header,section,[class],[id],[style]");
+    var nodes = root.querySelectorAll("img,svg,picture,source,a.carfax-logo,a.autocheck-logo,.carfax-logo,.autocheck-logo,.about-carfax,.desktop-damage-detail-full-fox,.mobile-damage-detail-fox,.detail-record-xperts-fox,#summary-section-title-logo,img.section-header-logo,img.advantage-dealer-logo,img.headerRowIcon,img.header-logo,img.brand-logo,img.report-logo");
     for (var i = 0; i < nodes.length; i++) hideBrandNode(nodes[i]);
   }
   function boot() {
@@ -209,10 +217,9 @@ const BRAND_GUARD_JS = `
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ["src", "srcset", "data-src", "alt", "class", "id", "href", "style", "title", "aria-label"],
+        attributeFilter: ["src", "srcset", "data-src", "alt", "class", "id", "href", "title", "aria-label"],
       });
     } catch (e) { /* ignore */ }
-    // Late-painted logos / CSS backgrounds after first paint.
     setTimeout(function () { scrub(document); }, 250);
     setTimeout(function () { scrub(document); }, 1500);
   }
@@ -225,7 +232,7 @@ const BRAND_GUARD_JS = `
     var a = e.target && e.target.closest ? e.target.closest("a") : null;
     if (!a) return;
     var href = a.getAttribute("href") || "";
-    if (isProviderUrl(href) || /^https?:/i.test(href)) {
+    if (isProviderNavUrl(href) || /^https?:/i.test(href)) {
       e.preventDefault();
       e.stopPropagation();
     }
@@ -240,6 +247,31 @@ const BRAND_GUARD_JS = `
 </script>
 `;
 
+/** Strip previously injected brand CSS/JS (any version) and inject the current rules. */
+export function refreshUsaReportBrandSanitize(html: string): string {
+  let out = html
+    .replace(/<style\b[^>]*\bid=["']km-usa-brand-hide["'][^>]*>[\s\S]*?<\/style>/gi, "")
+    .replace(/<script\b[^>]*\bid=["']km-usa-brand-guard["'][^>]*>[\s\S]*?<\/script>/gi, "");
+
+  if (/<\/head>/i.test(out)) {
+    out = out.replace(/<\/head>/i, `${BRAND_HIDE_CSS}${BRAND_GUARD_JS}</head>`);
+  } else {
+    out = `${BRAND_HIDE_CSS}${BRAND_GUARD_JS}${out}`;
+  }
+  return out;
+}
+
+/** True when cached HTML still carries an older (over-aggressive) brand hide. */
+export function needsUsaBrandSanitizeRefresh(html: string): boolean {
+  const m = html.match(/id=["']km-usa-brand-hide["'][^>]*data-km-brand-v=["'](\d+)["']/i)
+    ?? html.match(/data-km-brand-v=["'](\d+)["'][^>]*id=["']km-usa-brand-hide["']/i);
+  if (!m) {
+    // Legacy inject without version — always refresh.
+    return /id=["']km-usa-brand-hide["']/i.test(html) || /id=["']km-usa-brand-guard["']/i.test(html);
+  }
+  return Number(m[1]) < USA_BRAND_SANITIZE_VERSION;
+}
+
 /** Fetch-ready HTML: hide brand marks, neutralize outbound provider links, generic title. */
 export function sanitizeUsaReportHtml(html: string): string {
   let out = html;
@@ -252,18 +284,21 @@ export function sanitizeUsaReportHtml(html: string): string {
     "",
   );
 
-  // Hard-remove brand images before the iframe paints (CSS alone was intermittent).
+  // Hard-remove clear logo images only — never strip content photos on carfax CDN paths.
   out = out.replace(
-    /<img\b[^>]*(?:src|data-src|alt|aria-label|class|id)\s*=\s*["'][^"']*(?:carfax|carfox|car-fox|car_fox|autocheck|experian|fox-logo|foxlogo|carstat)[^"']*["'][^>]*>/gi,
+    /<img\b[^>]*(?:src|data-src)\s*=\s*["'][^"']*(?:CarfaxLogo|carfaxlogo|CarfoxLogo|fox-logo|foxlogo|AutoCheckLogo|autocheck-logo|ExperianLogo)[^"']*["'][^>]*>/gi,
     "",
   );
   out = out.replace(
-    /<img\b[^>]*(?:class|id)\s*=\s*["'][^"']*(?:section-header-logo|advantage-dealer-logo|headerRowIcon|header-logo|brand-logo|report-logo|summary-section-title-logo)[^"']*["'][^>]*>/gi,
+    /<img\b[^>]*alt\s*=\s*["'](?:CARFAX|Carfax|AutoCheck|Experian|(?:CARFAX|Carfax|AutoCheck|Experian)\s+logo)["'][^>]*>/gi,
     "",
   );
-  // Inline SVG logos that embed brand paths / titles.
   out = out.replace(
-    /<svg\b[^>]*(?:aria-label|title)\s*=\s*["'][^"']*(?:carfax|autocheck|experian)[^"']*["'][^>]*>[\s\S]*?<\/svg>/gi,
+    /<img\b[^>]*(?:class|id)\s*=\s*["'][^"']*(?:section-header-logo|advantage-dealer-logo|headerRowIcon|header-logo|brand-logo|report-logo|summary-section-title-logo|carfax-logo|autocheck-logo)[^"']*["'][^>]*>/gi,
+    "",
+  );
+  out = out.replace(
+    /<svg\b[^>]*(?:aria-label|title)\s*=\s*["'](?:CARFAX|Carfax|AutoCheck|Experian|(?:CARFAX|Carfax|AutoCheck)\s+logo)["'][^>]*>[\s\S]*?<\/svg>/gi,
     "",
   );
 
@@ -287,13 +322,7 @@ export function sanitizeUsaReportHtml(html: string): string {
     },
   );
 
-  if (/<\/head>/i.test(out)) {
-    out = out.replace(/<\/head>/i, `${BRAND_HIDE_CSS}${BRAND_GUARD_JS}</head>`);
-  } else {
-    out = `${BRAND_HIDE_CSS}${BRAND_GUARD_JS}${out}`;
-  }
-
-  return out;
+  return refreshUsaReportBrandSanitize(out);
 }
 
 export function isProviderReportHost(hostname: string): boolean {

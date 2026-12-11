@@ -31,6 +31,7 @@ import {
 } from "../lib/imageProxy.js";
 import {
   assertAllowedUsaReportUrl,
+  refreshUsaReportBrandSanitize,
 } from "../lib/carstatUsaReportSanitize.js";
 import {
   assertAllowedVhrReportUrl,
@@ -1350,7 +1351,8 @@ function sendUsaHtmlReport(res: import("express").Response, html: string): void 
   // Prefer CSP frame-ancestors over X-Frame-Options (avoids Chrome "content is blocked" conflicts).
   res.removeHeader("X-Frame-Options");
   res.setHeader("Content-Security-Policy", USA_HTML_FRAME_CSP);
-  res.send(html);
+  // Always refresh brand CSS/JS so older over-aggressive snapshots stop blanking Carfax HTML.
+  res.send(refreshUsaReportBrandSanitize(html));
 }
 
 /**
