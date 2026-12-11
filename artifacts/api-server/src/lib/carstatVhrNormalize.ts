@@ -13,6 +13,7 @@ import {
   payloadContainsCyrillic,
   payloadContainsHangul,
   translateKoToEn,
+  formatInspectionConclusionNotes,
   translateNormalizedReportRuToEn,
   translateRuToEn,
   translateVhrJsonKoToEn,
@@ -752,8 +753,9 @@ function pushExtra(
   if (value == null || value === "") return;
   const raw = typeof value === "boolean" ? (value ? "Yes" : "No") : String(value).trim();
   if (!raw) return;
-  const text = translateRuToEn(raw);
-  const labelEn = translateRuToEn(label);
+  // Same KO/RU + glue cleanup as inspection conclusions (leak lists, mixed Hangul, etc.).
+  const text = formatInspectionConclusionNotes(raw);
+  const labelEn = formatInspectionConclusionNotes(label);
   if (extras.some((e) => e.key === key && e.value === text)) return;
   extras.push({ key, label: labelEn, value: text, observedAt });
 }
@@ -771,9 +773,15 @@ function repairPartCategoryFromIssueTypes(
   return "repair";
 }
 
+/** Taxonomy / marker keys like `fender_rear_passenger` (not free-text). */
+function isInspectionTaxonomyKey(raw: string): boolean {
+  return /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/i.test(raw.trim());
+}
+
 /**
  * Humanize inspection/insurance part labels for the body diagram.
- * Expands snake_case keys (`rear_fender_r`) and keeps readable panel names.
+ * Expands snake_case keys (`rear_fender_r`, `fender_rear_passenger`) to readable names.
+ * Korea LHD: driver → left, passenger → right.
  */
 function normalizeRepairPartName(raw: string): string {
   let s = raw
@@ -783,6 +791,24 @@ function normalizeRepairPartName(raw: string): string {
     .trim()
     .toLowerCase();
   if (!s) return "";
+
+  s = s
+    .replace(/\bdriver(?:\s*side)?\b/g, "left")
+    .replace(/\bpassenger(?:\s*side)?\b/g, "right");
+
+  // "fender rear right" / "door front left" → longitudinal + side + panel
+  s = s.replace(
+    /\b(fender|door|bumper|sill|quarter|wing)\s+(front|rear)\s+(left|right|l|r)\b/g,
+    (_, panel: string, long: string, side: string) => {
+      const sideWord = side === "l" ? "left" : side === "r" ? "right" : side;
+      return `${long} ${sideWord} ${panel}`;
+    },
+  );
+  s = s.replace(
+    /\b(fender|door|bumper|sill|quarter|wing)\s+(front|rear)\b/g,
+    "$2 $1",
+  );
+
   // Trailing side letters from part_keys: "rear fender r" → "rear fender right"
   s = s
     .replace(/\b(front|rear)\s+(fender|door|bumper|sill|quarter|wing)\s+r\b/g, "$1 $2 right")
@@ -2441,7 +2467,12 @@ export function normalizeCarstatVhrJsonPayloads(
             if (!c || typeof c !== "object" || Array.isArray(c)) continue;
             const row = c as Record<string, unknown>;
             const result = str(row.result_key)?.toLowerCase();
-            const label = str(row.part_label) ?? str(row.source_label) ?? str(row.part_key) ?? "Inspection item";
+            const rawLabel =
+              str(row.part_label) ?? str(row.source_label) ?? str(row.part_key) ?? "Inspection item";
+            // Never surface taxonomy keys (fender_rear_passenger) as the finding label.
+            const label = isInspectionTaxonomyKey(rawLabel)
+              ? normalizeRepairPartName(rawLabel)
+              : rawLabel;
             const measurements = Array.isArray(row.measurements) ? row.measurements : [];
             for (const m of measurements) {
               if (!m || typeof m !== "object" || Array.isArray(m)) continue;
@@ -2476,9 +2507,21 @@ export function normalizeCarstatVhrJsonPayloads(
                 }
               }
             }
-            const marker = str(row.visual_marker_label);
-            if (marker) {
-              pushExtra(vehicleExtras, `marker_${str(row.id) ?? label}`, `${label} marker`, marker, inspDate);
+            // Skip body-map taxonomy markers (fender_rear_passenger) — already in kr_parts_*.
+            // Only keep free-text markers (Korean/English notes), never raw snake_case keys.
+            const marker =
+              str(row.visual_marker_label) ?? str(row.visual_marker_key) ?? str(row.marker_key);
+            if (marker && !isInspectionTaxonomyKey(marker)) {
+              const markerValue = translateKoToEn(translateRuToEn(marker));
+              if (markerValue && !isInspectionTaxonomyKey(markerValue)) {
+                pushExtra(
+                  vehicleExtras,
+                  `marker_${str(row.id) ?? label}`,
+                  `${label} · marker`,
+                  markerValue,
+                  inspDate,
+                );
+              }
             }
             if (result === "ok" || result === "pass") {
               okCount += 1;
@@ -2486,17 +2529,23 @@ export function normalizeCarstatVhrJsonPayloads(
             }
             if (result !== "issue" && result !== "fail") continue;
             issueCount += 1;
-            const desc = str(row.description) ?? result ?? "issue";
+            const descRaw = str(row.description) ?? result ?? "issue";
+            const desc = isInspectionTaxonomyKey(descRaw)
+              ? normalizeRepairPartName(descRaw)
+              : descRaw;
             const issueTypes = Array.isArray(row.issue_type_keys)
               ? row.issue_type_keys.map((x) => str(x)).filter(Boolean)
               : [];
             // Body-map / exterior panel damage → kr_parts_* for our diagram (merged, no dupes).
             if (isInspectionBodyDamageItem(row)) {
-              // Prefer human part_label; fall back to expanded part_key (rear_fender_r → Rear Fender Right).
-              const partName =
-                str(row.part_label)
-                ?? (str(row.part_key) ? normalizeRepairPartName(str(row.part_key)!) : null)
-                ?? label;
+              // Prefer human part_label; fall back to expanded part_key (fender_rear_passenger → Rear Right Fender).
+              const partCandidate =
+                str(row.part_label) ?? str(row.part_key) ?? label;
+              const partName = partCandidate
+                ? (isInspectionTaxonomyKey(partCandidate)
+                    ? normalizeRepairPartName(partCandidate)
+                    : partCandidate)
+                : null;
               if (partName) {
                 pushRepairPartExtra(
                   vehicleExtras,
@@ -2545,11 +2594,41 @@ export function normalizeCarstatVhrJsonPayloads(
           if (conclusions) {
             const score = str(conclusions.evaluation_score);
             const notesRaw = str(conclusions.notes);
-            const notes = notesRaw ? translateKoToEn(translateRuToEn(notesRaw)) : null;
-            const overall = titleCaseLabel(str(conclusions.overall_result_key));
-            const accidentStatus = titleCaseLabel(str(conclusions.accident_status_key));
-            pushExtra(vehicleExtras, "inspection_summary", "Inspection summary", [score, notes, overall].filter(Boolean).join(" — ") || null, inspDate);
-            pushExtra(vehicleExtras, "inspection_accident_status", "Inspection accident status", accidentStatus, inspDate);
+            const notes = notesRaw
+              ? formatInspectionConclusionNotes(notesRaw)
+              : null;
+            const overallKey = str(conclusions.overall_result_key);
+            const overall = overallKey
+              ? (titleCaseLabel(overallKey.replace(/_/g, " ")) ?? overallKey)
+              : null;
+            const accidentStatusKey = str(conclusions.accident_status_key);
+            const accidentStatus = accidentStatusKey
+              ? (titleCaseLabel(accidentStatusKey.replace(/_/g, " ")) ?? accidentStatusKey)
+              : null;
+            // Prefer cleaned notes; avoid appending raw "Issue" onto long inspection write-ups.
+            const summaryParts = [score, notes].filter(Boolean);
+            const notesAlreadyComplete =
+              !!notes
+              && (notes.length > 80
+                || /[·•]/.test(notes)
+                || (!!overall && new RegExp(`\\b${overall.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(notes)));
+            if (overall && !notesAlreadyComplete) {
+              summaryParts.push(overall);
+            }
+            pushExtra(
+              vehicleExtras,
+              "inspection_summary",
+              "Inspection summary",
+              summaryParts.join(" — ") || null,
+              inspDate,
+            );
+            pushExtra(
+              vehicleExtras,
+              "inspection_accident_status",
+              "Inspection accident status",
+              accidentStatus,
+              inspDate,
+            );
           }
 
           if (inspDate && (issueCount > 0 || okCount > 0)) {

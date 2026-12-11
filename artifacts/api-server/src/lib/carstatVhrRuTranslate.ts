@@ -203,26 +203,90 @@ const KO_PHRASE_MAP: Array<[string, string]> = [
   ["검정", "Black"],
   ["은색", "Silver"],
   ["회색", "Gray"],
-  // Tires / leaks / inspection findings
-  ["앞 ", "Front "],
-  ["뒤 ", "Rear "],
-  ["스티어링 라인 누유", "Steering line leak"],
-  ["스티어링라인 누유", "Steering line leak"],
-  ["흡기라인 누유", "Intake line leak"],
-  ["흡기 라인 누유", "Intake line leak"],
+  // Inspection conclusions.notes (Carstat mixed KO/EN dumps)
+  ["문진표 작성 불가한 상황이라", "Questionnaire could not be completed, so"],
+  ["문진표 작성 불가", "Questionnaire cannot be completed"],
+  ["문진표", "Questionnaire"],
+  ["고객님 의견 참조", "refer to customer comments"],
+  ["고객님 의견", "Customer comments"],
+  ["Black 박스 포함해서 판매 원하심", "wants to sell including the black box"],
+  ["블랙 박스 포함해서 판매 원하심", "wants to sell including the black box"],
+  ["블랙박스 포함해서 판매 원하심", "wants to sell including the black box"],
+  ["박스 포함해서 판매 원하심", "wants to sell including the box"],
+  ["포함해서 판매 원하심", "wants to sell including"],
+  ["판매 원하심", "wants to sell"],
+  ["블랙 박스", "black box"],
+  ["블랙박스", "black box"],
+  ["Black 박스", "black box"],
+  ["평가사 기타 의견", "Appraiser other comments"],
+  ["기타 의견 및 사진 참조", "See other comments and photos"],
+  ["기타 의견", "Other comments"],
+  ["사진 참조", "see photos"],
+  ["필요 추가 안됨", "no additional items needed"],
+  ["추가 안됨", "not added"],
+  ["필요사항", "required items"],
+  ["휠 스크래치", "Wheel scratches"],
+  ["휠스크래치", "Wheel scratches"],
+  ["스크래치", "scratch"],
+  ["실린더 블록", "Cylinder block"],
+  ["실린더블록", "Cylinder block"],
+  ["엔진 오일", "engine oil"],
+  ["엔진오일", "engine oil"],
+  ["프런트 케이스", "front case"],
+  ["프런트케이스", "front case"],
   ["프론트케이스 누유", "Front case leak"],
   ["프론트 케이스 누유", "Front case leak"],
   ["오일팬 누유", "Oil pan leak"],
   ["엔진 블록 누유", "Engine block leak"],
   ["엔진블록 누유", "Engine block leak"],
+  ["스티어링 라인 누유", "Steering line leak"],
+  ["스티어링라인 누유", "Steering line leak"],
+  ["흡기라인 누유", "Intake line leak"],
+  ["흡기 라인 누유", "Intake line leak"],
+  ["차체 하부", "Underbody"],
+  ["차체하부", "Underbody"],
+  ["전면 유리", "Windshield"],
+  ["전면유리", "Windshield"],
+  ["스톤칩", "stone chip"],
+  ["쿼터 패널", "quarter panel"],
+  ["쿼터패널", "quarter panel"],
+  ["가니쉬류", "Garnish/trim"],
+  ["가니쉬", "Garnish"],
+  ["변속시 충격", "Shock when shifting"],
+  ["변속 시 충격", "Shock when shifting"],
+  ["변속시", "When shifting"],
+  ["경고 메시지", "warning message"],
+  ["경고메시지", "warning message"],
+  ["차 키", "Car key"],
+  ["차키", "Car key"],
+  ["배터리", "battery"],
+  ["손잡이", "handle"],
+  ["머플러", "muffler"],
+  ["오염", "contamination"],
+  ["흠집", "scratch"],
+  ["외판", "Exterior panels"],
+  ["타이어", "Tires"],
+  ["개 휠", " wheels"],
+  ["개휠", " wheels"],
+  ["모두", "all"],
+  ["부품", "Parts"],
+  ["작동", "Operation"],
   ["누유", "leak"],
+  ["오일팬", "oil pan"],
+  ["녹", "rust"],
+  ["앞Door", "Front door"],
+  ["뒤Door", "Rear door"],
+  ["앞 도어", "Front door"],
+  ["뒤 도어", "Rear door"],
+  ["앞도어", "Front door"],
+  ["뒤도어", "Rear door"],
   ["조수석", "Passenger-side"],
   ["운전석", "Driver-side"],
   ["앞범퍼", "Front bumper"],
   ["뒷범퍼", "Rear bumper"],
   ["본네트", "Bonnet"],
   ["트렁크", "Trunk"],
-  ["도어", "Door"],
+  ["도어", "door"],
   ["휀다", "Fender"],
   ["펜더", "Fender"],
   ["브라켓", "bracket"],
@@ -239,6 +303,11 @@ const KO_PHRASE_MAP: Array<[string, string]> = [
   ["불량", "Poor"],
   ["정상", "Normal"],
   ["이상", "Issue"],
+  ["필요", "required"],
+  ["앞 ", "Front "],
+  ["뒤 ", "Rear "],
+  [" 판", " panels"],
+  ["판 ", "panels "],
 ];
 
 /** Longer phrases first — exact (case-insensitive) replacements. */
@@ -464,6 +533,8 @@ export function translateKoToEn(text: string): string {
   let out = text.trim();
   // Carstat often glues the finding onto the disclaimer with no space/period.
   out = out.replace(/습니다\./g, "습니다. ").replace(/습니다([가-힣])/g, "습니다. $1");
+  // "2판" / "2 판" panel counts in inspection summaries
+  out = out.replace(/(\d)\s*판/g, "$1 panels");
 
   const sorted = [...KO_PHRASE_MAP].sort((a, b) => b[0].length - a[0].length);
   for (const [src, dst] of sorted) {
@@ -471,7 +542,24 @@ export function translateKoToEn(text: string): string {
     out = out.replace(re, dst);
   }
 
-  return cleanupTranslated(out)
+  return cleanupInspectionEnglish(cleanupTranslated(out));
+}
+
+/**
+ * Format Carstat inspection `conclusions.notes` for the report extras row.
+ * Runs KO→EN + RU→EN, then cleans mixed English glue from partial provider translations.
+ */
+export function formatInspectionConclusionNotes(notes: string): string {
+  if (!notes?.trim()) return notes;
+  let out = translateKoToEn(translateRuToEn(notes.trim()));
+  // Phrases with no Hangul left still need glue cleanup (provider mixed EN).
+  out = cleanupInspectionEnglish(out);
+  return out;
+}
+
+/** English glue / partial-translation cleanup for inspection notes. */
+function cleanupInspectionEnglish(text: string): string {
+  return cleanupTranslated(text)
     .replace(/\.\s*\./g, ".")
     // Provider often glues English "None" onto Hangul labels ("…정보None").
     .replace(/([A-Za-z)])None\b/g, "$1 None")
@@ -480,6 +568,32 @@ export function translateKoToEn(text: string): string {
       /(registration|delivery|inspection|completed|history|purchase|period)([A-Z])/g,
       "$1 $2",
     )
+    // "Maintenancerepaired" / "repairedrequired" from stacked KO→EN tokens
+    .replace(/\bMaintenancerepaired\b/gi, "Maintenance/repair")
+    .replace(/\brepaired\s*required\b/gi, "needs repair")
+    .replace(/\b(\d)\s*panels\s+needs\s+repair\b/gi, "$1 panels need repair")
+    .replace(/\b(\d)\s*panels\b/gi, "$1 panels")
+    .replace(/\b(\d)panels\b/gi, "$1 panels")
+    .replace(/\bShock when shifting\s+Present\b/gi, "Shock when shifting: Present")
+    .replace(/\bUnderbody rust\s+Present\b/gi, "Underbody rust: Present")
+    // Glued "앞Door" / "FrontDoor" style tokens
+    .replace(/\b(Front|Rear|Left|Right)Door\b/g, "$1 door")
+    .replace(/\b앞Door\b/g, "Front door")
+    .replace(/\b뒤Door\b/g, "Rear door")
+    // "leak Present :" → "Leak present:"
+    .replace(/\bleak\s+Present\s*:/gi, "Leak present:")
+    .replace(/\bPresent\b/g, "Present")
+    // "Cylinder block engine oil leak front case engine oil leak oil pan…" → list
+    .replace(
+      /\bleak\s+(?=(?:cylinder block|front case|oil pan|engine block)\b)/gi,
+      "leak · ",
+    )
+    .replace(/\b(cylinder block|front case|oil pan|engine block)\b/gi, (m) =>
+      m.replace(/\b\w/g, (c) => c.toUpperCase()),
+    )
+    // Drop trailing status crumbs that duplicate overall_result
+    .replace(/\s*[·•]\s*None\s*[—–-]\s*Issue\s*$/i, "")
+    .replace(/\s{2,}/g, " ")
     .trim();
 }
 
@@ -538,8 +652,10 @@ function walkNormalized(value: unknown, keyHint = ""): unknown {
   if (typeof value === "string") {
     if (/^https?:\/\//i.test(value)) return value;
     let out = value;
-    if (containsCyrillic(out)) out = translateRuToEn(out);
-    if (containsHangul(out)) out = translateKoToEn(out);
+    // Full inspection cleanup (KO/RU + leak list glue) when non-English script remains.
+    if (containsCyrillic(out) || containsHangul(out)) {
+      out = formatInspectionConclusionNotes(out);
+    }
     return out;
   }
   if (Array.isArray(value)) return value.map((v) => walkNormalized(v, keyHint));

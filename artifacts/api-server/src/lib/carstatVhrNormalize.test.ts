@@ -1655,6 +1655,95 @@ describe("carstatVhrNormalize", () => {
     expect(replace?.value).not.toMatch(/rear_fender_r/i);
   });
 
+  it("translates engine block / oil pan leak inspection extras", () => {
+    const out = normalizeCarstatVhrJsonPayloads([
+      {
+        schema_version: 2,
+        source: {
+          id: 4,
+          sections: [{
+            type: "inspections",
+            items: [{
+              inspected_at: "2024-08-01T00:00:00Z",
+              vehicle_snapshot: { title: "Test", year: 2020, mileage_km: 50_000 },
+              checked_items: [
+                {
+                  id: "leak-1",
+                  result_key: "issue",
+                  block_key: "engine",
+                  part_key: "engine_block_or_oil_pan_leak",
+                  part_label: "Engine Block Or Oil Pan Leak",
+                  description:
+                    "실린더 블록 엔진 오일 leak 프런트 케이스 엔진 오일 leak 오일팬 엔진 오일 leak",
+                  issue_type_keys: ["leak"],
+                },
+              ],
+            }],
+          }],
+        },
+      },
+    ], { vin: "KNAG3418BJA000001" });
+
+    const leak = out.vehicleExtras?.find(
+      (x) => /oil pan|engine block/i.test(`${x.label ?? ""} ${x.key ?? ""}`),
+    );
+    expect(leak?.value ?? "").not.toMatch(/[가-힣]/);
+    expect(leak?.value ?? "").toMatch(/Cylinder Block engine oil leak/i);
+    expect(leak?.value ?? "").toMatch(/Front Case engine oil leak/i);
+    expect(leak?.value ?? "").toMatch(/Oil Pan engine oil leak/i);
+  });
+
+  it("humanizes fender_rear_passenger and skips taxonomy marker extras", () => {
+    const out = normalizeCarstatVhrJsonPayloads([
+      {
+        schema_version: 2,
+        source: {
+          id: 4,
+          sections: [{
+            type: "inspections",
+            items: [{
+              inspected_at: "2024-08-01T00:00:00Z",
+              vehicle_snapshot: { title: "Test", year: 2020, mileage_km: 50_000 },
+              checked_items: [
+                {
+                  id: "item-rr-fender",
+                  result_key: "issue",
+                  visual_map_id: "body_map",
+                  part_key: "fender_rear_passenger",
+                  part_label: "Rear Right Fender",
+                  visual_marker_label: "fender_rear_passenger",
+                  description: "Scratch",
+                  issue_type_keys: ["repaired"],
+                },
+              ],
+              conclusions: {
+                evaluation_score: null,
+                notes:
+                  "외판 : 2 판 · 휠 스크래치: 4개 휠 · 타이어: Front 90% · Rear 90% (부품 · 작동 이상) · 누유 있음 : 실린더 블록 엔진 오일 누유 프런트 케이스 엔진 오일 누유 오일팬 엔진 오일 누유 (평가사 기타 의견) · -기타 의견 및 사진 참조- · 차 키 배터리 교환 경고 메시지 · 변속시 충격 있음 · None",
+                overall_result_key: "issue",
+                accident_status_key: "ok",
+              },
+            }],
+          }],
+        },
+      },
+    ], { vin: "KNAG3418BJA000001" });
+
+    const markerExtras = out.vehicleExtras?.filter((x) => /marker/i.test(x.key) || /marker/i.test(x.label));
+    expect(markerExtras?.some((x) => /fender_rear_passenger/i.test(String(x.value ?? "")))).toBe(false);
+    expect(JSON.stringify(out.vehicleExtras ?? [])).not.toMatch(/fender_rear_passenger/);
+
+    const repair = out.vehicleExtras?.find((x) => x.key === "kr_parts_repair");
+    expect(repair?.value).toMatch(/Rear Right Fender/i);
+
+    const summary = out.vehicleExtras?.find((x) => x.key === "inspection_summary");
+    expect(summary?.value ?? "").not.toMatch(/[가-힣]/);
+    expect(summary?.value ?? "").toMatch(/Exterior panels/i);
+    expect(summary?.value ?? "").toMatch(/Wheel scratches/i);
+    expect(summary?.value ?? "").toMatch(/Cylinder block/i);
+    expect(summary?.value ?? "").not.toMatch(/\bNone\s*[—–-]\s*Issue\b/i);
+  });
+
   it("merges auction archives + Korean insurance into one coherent report", () => {
     const out = normalizeCarstatVhrJsonPayloads([
       {

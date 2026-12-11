@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   containsCyrillic,
   containsHangul,
+  formatInspectionConclusionNotes,
   translateKoToEn,
   translateNormalizedReportRuToEn,
   translateRuToEn,
@@ -115,5 +116,45 @@ describe("carstatVhrRuTranslate", () => {
     expect(translateKoToEn("정기검사 · 주행거리 49,837km")).toBe(
       "Periodic inspection · Driving distance 49,837km",
     );
+  });
+
+  it("formats mixed Korean inspection conclusion notes into English", () => {
+    const out = formatInspectionConclusionNotes(
+      "외판 : 2 판 · 휠 스크래치: 4개 휠 · 타이어: Front 90% · 누유 있음 : 실린더 블록 엔진 오일 누유 · 앞Door 흠집 · Maintenancerepaired 필요사항 · None — Issue",
+    );
+    expect(out).not.toMatch(/[가-힣]/);
+    expect(out).toMatch(/Exterior panels/i);
+    expect(out).toMatch(/2 panels/i);
+    expect(out).toMatch(/Wheel scratches/i);
+    expect(out).toMatch(/Cylinder block.*engine oil leak/i);
+    expect(out).toMatch(/Front door scratch/i);
+    expect(out).toMatch(/Maintenance\/repair/i);
+    expect(out).not.toMatch(/\bNone\s*[—–-]\s*Issue\b/i);
+  });
+
+  it("translates engine / oil pan leak finding values", () => {
+    const out = formatInspectionConclusionNotes(
+      "실린더 블록 엔진 오일 leak 프런트 케이스 엔진 오일 leak 오일팬 엔진 오일 leak",
+    );
+    expect(out).not.toMatch(/[가-힣]/);
+    expect(out).toMatch(/Cylinder Block engine oil leak/i);
+    expect(out).toMatch(/Front Case engine oil leak/i);
+    expect(out).toMatch(/Oil Pan engine oil leak/i);
+    expect(out).toMatch(/·/);
+  });
+
+  it("translates Hangul leak extras on cached normalized reports", () => {
+    const out = translateNormalizedReportRuToEn({
+      vehicleExtras: [
+        {
+          key: "engine_block_or_oil_pan_leak",
+          label: "Engine Block Or Oil Pan Leak",
+          value: "실린더 블록 엔진 오일 leak 프런트 케이스 엔진 오일 leak 오일팬 엔진 오일 leak",
+        },
+      ],
+    });
+    expect(out.vehicleExtras?.[0]?.value ?? "").not.toMatch(/[가-힣]/);
+    expect(out.vehicleExtras?.[0]?.value ?? "").toMatch(/Cylinder Block/i);
+    expect(out.vehicleExtras?.[0]?.value ?? "").toMatch(/Oil Pan/i);
   });
 });
