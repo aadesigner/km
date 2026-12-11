@@ -42,6 +42,7 @@ import { useTheme } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { isPaypalHiddenForCheckout } from "@/lib/payment-method-policy";
+import { preconnectPokHosts } from "@/lib/pok-preconnect";
 
 type PublicSettings = {
   paypalClientId: string | null;
@@ -134,6 +135,11 @@ export default function CreditsCheckout({ params }: Props) {
   useEffect(() => {
     if (paypalHidden || (pokEnabled && !paypalReady)) setPayMethod("card");
   }, [pokEnabled, paypalReady, paypalHidden]);
+
+  useEffect(() => {
+    if (!pokEnabled) return;
+    preconnectPokHosts();
+  }, [pokEnabled]);
 
   useEffect(() => {
     activeRef.current = true;

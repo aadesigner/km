@@ -73,6 +73,7 @@ import { VinPendingDoubleCheckHint } from "@/components/vin-pending-double-check
 import { useVinLookupDisabledForUser } from "@/hooks/use-site-public-flags";
 import { useTheme } from "@/components/theme-provider";
 import { isPaypalHiddenForCheckout } from "@/lib/payment-method-policy";
+import { preconnectPokHosts } from "@/lib/pok-preconnect";
 
 function isPaypalUserAbort(err: unknown): boolean {
   const msg =
@@ -321,6 +322,12 @@ export default function Checkout({ params }: Props) {
     if (!peekForVin?.dataAvailable || !normalizedVin || normalizedVin.length !== 17) return;
     trackMetaViewContent(normalizedVin);
   }, [peekForVin?.dataAvailable, normalizedVin]);
+
+  // Warm TLS to POK before the user hits Pay — no API calls, no payment-flow change.
+  useEffect(() => {
+    if (!pubSettings?.pokEnabled) return;
+    preconnectPokHosts();
+  }, [pubSettings?.pokEnabled]);
 
   const {
     displayPrice: salePrice,
@@ -2629,9 +2636,19 @@ export default function Checkout({ params }: Props) {
                             }}
                           />
                         ) : status === "creating" ? (
-                          <div className="flex items-center justify-center gap-2 py-4 text-xs text-muted-foreground">
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            {t("checkout_card_loading")}
+                          <div className="space-y-3 rounded-xl border border-border/60 bg-muted/20 p-4" aria-busy="true">
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                              <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                              {t("checkout_card_loading")}
+                            </div>
+                            <div className="space-y-2">
+                              <div className="h-10 rounded-lg bg-muted/70 animate-pulse" />
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="h-10 rounded-lg bg-muted/70 animate-pulse" />
+                                <div className="h-10 rounded-lg bg-muted/70 animate-pulse" />
+                              </div>
+                              <div className="h-10 rounded-lg bg-muted/70 animate-pulse" />
+                            </div>
                           </div>
                         ) : null
                       ) : pubSettings?.paypalEnableCards ? (

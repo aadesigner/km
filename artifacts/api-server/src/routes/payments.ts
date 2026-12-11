@@ -1418,7 +1418,8 @@ router.post("/payments/create-pok-order", pokOrderCreateLimiter, requireAuth, as
     if (existingPending?.pokOrderId && POK_ORDER_ID_RE.test(existingPending.pokOrderId)) {
       let reusable = true;
       try {
-        const liveOrder = await getPokSdkOrder(existingPending.pokOrderId, { timeoutMs: 8_000 });
+        // Keep reuse checks snappy — on timeout we still reuse the pending order.
+        const liveOrder = await getPokSdkOrder(existingPending.pokOrderId, { timeoutMs: 3_500 });
         reusable = isPokSdkOrderReusableForGuestCheckout(liveOrder);
         if (!reusable) {
           // Already paid at POK — confirm & deliver instead of creating a second charge.
