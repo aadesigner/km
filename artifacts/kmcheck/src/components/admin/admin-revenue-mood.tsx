@@ -10,6 +10,7 @@ import {
   revenueToClusterSpeed,
   type AdminRevenueMood,
 } from "@/lib/admin-revenue-mood";
+import { useAdminTheme } from "@/components/admin/admin-theme-provider";
 import { fmtEuro, type ExtendedStats } from "@/lib/admin-dashboard-stats";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,7 @@ export function useAdminRevenueMood(enabled: boolean): {
   revenueToday: number;
   ready: boolean;
 } {
+  const { themeId } = useAdminTheme();
   const { data: rawStats, isSuccess } = useAdminGetStats({
     query: {
       ...adminStatsQuery(),
@@ -51,9 +53,14 @@ export function useAdminRevenueMood(enabled: boolean): {
       clearAdminRevenueMoodStyles();
       return;
     }
+    // Bloom layout colors stay fixed (no eco/orange/red shell tint).
+    if (themeId === "bloom") {
+      clearAdminRevenueMoodStyles();
+      return;
+    }
     if (!mood) return; // wait for first stats — don't wipe current shell tint
     applyAdminRevenueMoodStyles(mood);
-  }, [enabled, mood]);
+  }, [enabled, mood, themeId]);
 
   // Clear only when the admin shell unmounts — not between mood updates.
   useEffect(() => () => clearAdminRevenueMoodStyles(), []);

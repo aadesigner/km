@@ -1,39 +1,109 @@
-/** Soft Albanian daily notes for the editor (nuse). Stable pick per calendar day. */
+import type { AdminRevenueMoodId } from "@/lib/admin-revenue-mood";
+
+/** Soft Albanian daily notes for the editor (nuse). Mood + day pick. */
 
 export const EDITOR_GREETING_DISMISS_KEY = "kmcheck-editor-greeting-dismissed";
 
-export const EDITOR_DAILY_GREETINGS = [
+/** Romantic base lines (always available as mix-ins). */
+export const EDITOR_LOVE_GREETINGS = [
   "Përshëndetje nuse :)",
   "Mirëmëngjes, nuse e ëmbël",
-  "Tung nuse — e di që e bën ditën më të bukur",
   "Erdha të të them: je e mrekullueshme",
   "Pershendetje zemra ime",
   "Nuse, sot je edhe më e bukur",
   "Një puthje e heshtur për ty",
   "Si je sot, dashuria ime?",
-  "Tung princeshë — gati për botën?",
-  "Të mungove… edhe pse je këtu",
   "Mirë se erdhe, nuse ime",
-  "Dita pa ty nuk ka kuptim — mirë që je",
   "Përshëndetje e bukur",
   "Je arsyeja që buzëqesh sot",
-  "Tung nuse, ti je forca ime e qetë",
   "Një “të dua” i vogël para punës",
-  "Pershendetje nuse — mos u lodh shumë sot",
   "Je e veçantë. Pika.",
   "Mirëmëngjes, drita ime",
   "Nuse, sot të dua edhe më shumë",
-  "Tung e ëmbël — unë jam krenar për ty",
-  "Si po shkon dita jote, zemër?",
   "Përshëndetje… erdha vetëm për ty",
   "Ti je shtëpia ime, edhe në ekran",
   "Nuse ime e bukur — fillojmë?",
-  "Një ditë e qetë dhe e ëmbël për ty",
-  "Tung nuse :) unë të mendoj",
+  "Nuse :) unë të mendoj",
   "Je e fortë, e ëmbël, dhe e imja",
   "Pershendetje dashuri",
-  "Mbrëmë të ëndërrava. Sot të përshëndes",
+  "Prona ime…",
+  "Prona ime e ëmbël :)",
+  "Përshëndetje, prona ime",
+  "Prona ime — sot je e gjitha ime",
 ] as const;
+
+/** Slow day — soft / a bit down. */
+export const EDITOR_MOOD_ECO = [
+  "Përshëndetje nuse… pak dobët sot :(",
+  "Si po shkon kmcheck sot? Ngadalë…",
+  "Nuse, sot jemi pak të qetë me shitjet",
+  "Pershendetje nuse… dita po niset ngadalë",
+  "Prona ime… sot kmcheck është pak i heshtur",
+  "Si po shkon kmcheck sot? Ende po ngrohet",
+] as const;
+
+/** Steady / okay. */
+export const EDITOR_MOOD_CRUISE = [
+  "Si po shkon kmcheck sot? Po ecën normalisht :)",
+  "Përshëndetje nuse — sot jemi në ritëm të qetë",
+  "Nuse, kmcheck po shkon okej sot",
+  "Pershendetje nuse… s’është keq, po ecën",
+  "Prona ime — dita po mban një ritëm të mirë",
+] as const;
+
+/** Building well. */
+export const EDITOR_MOOD_CHARGE = [
+  "Si po shkon kmcheck sot? Po shkon mirë!",
+  "Përshëndetje nuse — sot po ngrihet bukur",
+  "Nuse, kmcheck po ecën fort sot :)",
+  "Pershendetje nuse… sot duket ditë e mirë",
+  "Prona ime — shitjet po lëvizin bukur",
+] as const;
+
+/** Hot / celebrating. */
+export const EDITOR_MOOD_HOT = [
+  "Si po shkon kmcheck sot? Po fluturon!",
+  "Përshëndetje nuse — sot jemi zjarr!",
+  "Nuse, kmcheck sot po bën ditë të madhe",
+  "Pershendetje nuse… sot jemi shumë mirë!",
+  "Prona ime — sot kmcheck po shkëlqen",
+  "Nuse e ëmbël, sot po fitojmë bukur!",
+] as const;
+
+/** @deprecated keep alias for older tests / imports */
+export const EDITOR_DAILY_GREETINGS = EDITOR_LOVE_GREETINGS;
+
+export type EditorGreetingMoodBucket = "eco" | "cruise" | "charge" | "hot";
+
+export function moodIdToGreetingBucket(moodId: AdminRevenueMoodId | null | undefined): EditorGreetingMoodBucket {
+  switch (moodId) {
+    case "eco":
+      return "eco";
+    case "cruise":
+      return "cruise";
+    case "charge":
+      return "charge";
+    case "heat":
+    case "blaze":
+    case "supercar":
+      return "hot";
+    default:
+      return "cruise";
+  }
+}
+
+function poolForBucket(bucket: EditorGreetingMoodBucket): readonly string[] {
+  switch (bucket) {
+    case "eco":
+      return EDITOR_MOOD_ECO;
+    case "cruise":
+      return EDITOR_MOOD_CRUISE;
+    case "charge":
+      return EDITOR_MOOD_CHARGE;
+    case "hot":
+      return EDITOR_MOOD_HOT;
+  }
+}
 
 function dayKey(d = new Date()): string {
   const y = d.getFullYear();
@@ -42,18 +112,35 @@ function dayKey(d = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
-/** Stable index from local calendar day (same message all day). */
-export function editorGreetingIndexForToday(d = new Date()): number {
+function dayHash(d = new Date()): number {
   const key = dayKey(d);
   let hash = 0;
   for (let i = 0; i < key.length; i++) {
     hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
   }
-  return hash % EDITOR_DAILY_GREETINGS.length;
+  return hash;
 }
 
-export function editorGreetingForToday(d = new Date()): string {
-  return EDITOR_DAILY_GREETINGS[editorGreetingIndexForToday(d)]!;
+/** Stable index from local calendar day. */
+export function editorGreetingIndexForToday(d = new Date(), len = EDITOR_LOVE_GREETINGS.length): number {
+  if (len <= 0) return 0;
+  return dayHash(d) % len;
+}
+
+/**
+ * Pick today's line: ~2/3 mood/kmcheck, ~1/3 love — stable for the day + mood bucket.
+ */
+export function editorGreetingForToday(
+  moodId?: AdminRevenueMoodId | null,
+  d = new Date(),
+): string {
+  const bucket = moodIdToGreetingBucket(moodId);
+  const moodPool = poolForBucket(bucket);
+  const hash = dayHash(d);
+  // Prefer business/mood lines most days; still sprinkle love notes.
+  const useMood = hash % 3 !== 0;
+  const pool = useMood ? moodPool : EDITOR_LOVE_GREETINGS;
+  return pool[hash % pool.length]!;
 }
 
 export function todayGreetingKey(d = new Date()): string {

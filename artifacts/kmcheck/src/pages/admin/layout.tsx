@@ -268,7 +268,11 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
-        <EditorDailyGreeting enabled={isStaff && !fullAdmin} />
+        <EditorDailyGreeting
+          enabled={isStaff && !fullAdmin}
+          moodId={mood?.id}
+          moodReady={moodReady}
+        />
 
         {/* Desktop: mood + night mode only — bottom-right */}
         <div className="fixed bottom-4 right-4 z-40 hidden md:flex flex-col items-end gap-2.5">

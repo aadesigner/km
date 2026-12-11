@@ -220,6 +220,16 @@ export function applyAdminRevenueMoodStyles(mood: AdminRevenueMood | null): void
   clearInlineThemeProps(document.documentElement);
 
   const shell = document.querySelector(".admin-shell") as HTMLElement | null;
+  const themeId =
+    shell?.getAttribute("data-admin-theme")
+    || document.documentElement.getAttribute("data-admin-theme");
+
+  // Bloom keeps its fixed peony palette — never tint from daily revenue.
+  if (themeId === "bloom") {
+    clearInlineThemeProps(shell);
+    return;
+  }
+
   if (!mood || !shell) {
     clearInlineThemeProps(shell);
     return;
