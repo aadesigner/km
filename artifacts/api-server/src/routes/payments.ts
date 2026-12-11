@@ -36,6 +36,7 @@ import {
 } from "../lib/loyalty.js";
 import {
   POK_ORDER_ID_RE,
+  cancelPokSdkOrder,
   createPokSdkOrder,
   getPokConfig,
   getPokEnv,
@@ -45,7 +46,10 @@ import {
 } from "../lib/pokClient.js";
 import {
   isPokSdkOrderAlreadySettled,
+  isPokSdkOrderFailedAttemptStillOpen,
   isPokSdkOrderReusableForGuestCheckout,
+  isPokSdkOrderTerminalUnpaid,
+  pokSdkOrderLikelyCancelable,
 } from "../lib/pokOrderReuse.js";
 import { confirmPokPaymentByOrderId } from "../lib/pokPaymentConfirm.js";
 import { handlePokWebhook } from "../lib/pokWebhook.js";
@@ -1420,58 +1424,59 @@ router.post("/payments/create-pok-order", pokOrderCreateLimiter, requireAuth, as
       try {
         // Keep reuse checks snappy — on timeout we still reuse the pending order.
         const liveOrder = await getPokSdkOrder(existingPending.pokOrderId, { timeoutMs: 3_500 });
-        reusable = isPokSdkOrderReusableForGuestCheckout(liveOrder);
-        if (!reusable) {
-          // Already paid at POK — confirm & deliver instead of creating a second charge.
-          if (isPokSdkOrderAlreadySettled(liveOrder)) {
-            const settled = await confirmPokPaymentByOrderId(existingPending.pokOrderId, {
-              userId,
-              source: "client",
-              expectedKind: "vin_report",
-            });
-            if (settled.ok) {
-              logger.info({
-                msg: "payment_reuse_already_paid_confirmed",
-                pokOrderId: existingPending.pokOrderId,
-                paymentId: settled.payment.id,
-                userId,
-                vin: normalizedVin,
-              });
-              sendJson(200, {
-                alreadyPaid: true,
-                orderId: existingPending.pokOrderId,
-                paymentId: Number(settled.payment.id),
-                vin: settled.payment.vin ?? normalizedVin,
-                amount: settled.payment.amount,
-                currency: settled.payment.currency,
-                finalPrice: chargeAmount,
-                discountAmount,
-                pokEnv: pokConfig.env,
-              });
-              return;
-            }
-            // Still settling / confirm blip — never open a second POK charge.
-            logger.warn({
-              msg: "payment_reuse_settled_confirm_pending",
+
+        // Already paid at POK — confirm & deliver instead of creating a second charge.
+        if (isPokSdkOrderAlreadySettled(liveOrder)) {
+          const settled = await confirmPokPaymentByOrderId(existingPending.pokOrderId, {
+            userId,
+            source: "client",
+            expectedKind: "vin_report",
+          });
+          if (settled.ok) {
+            logger.info({
+              msg: "payment_reuse_already_paid_confirmed",
               pokOrderId: existingPending.pokOrderId,
-              paymentId: existingPending.id,
-              code: settled.code,
-              retryable: settled.retryable,
+              paymentId: settled.payment.id,
               userId,
               vin: normalizedVin,
             });
-            sendJson(settled.httpStatus || 402, {
-              error: settled.error,
-              code: settled.code,
-              retryable: settled.retryable,
+            sendJson(200, {
+              alreadyPaid: true,
               orderId: existingPending.pokOrderId,
-              paymentId: Number(existingPending.id),
+              paymentId: Number(settled.payment.id),
+              vin: settled.payment.vin ?? normalizedVin,
+              amount: settled.payment.amount,
+              currency: settled.payment.currency,
+              finalPrice: chargeAmount,
+              discountAmount,
+              pokEnv: pokConfig.env,
             });
             return;
           }
+          // Still settling / confirm blip — never open a second POK charge.
+          logger.warn({
+            msg: "payment_reuse_settled_confirm_pending",
+            pokOrderId: existingPending.pokOrderId,
+            paymentId: existingPending.id,
+            code: settled.code,
+            retryable: settled.retryable,
+            userId,
+            vin: normalizedVin,
+          });
+          sendJson(settled.httpStatus || 402, {
+            error: settled.error,
+            code: settled.code,
+            retryable: settled.retryable,
+            orderId: existingPending.pokOrderId,
+            paymentId: Number(existingPending.id),
+          });
+          return;
+        }
 
+        const abandonLocalPending = async (reason: string) => {
           logger.info({
             msg: "payment_reuse_skipped_stale_pok_order",
+            reason,
             pokOrderId: existingPending.pokOrderId,
             paymentId: existingPending.id,
             status: liveOrder.status ?? null,
@@ -1486,9 +1491,63 @@ router.post("/payments/create-pok-order", pokOrderCreateLimiter, requireAuth, as
               eq(paymentsTable.id, existingPending.id),
               eq(paymentsTable.status, "pending"),
             ));
-          // Free the coupon slot so other buyers are not blocked by this abandoned attempt.
           if (existingPending.couponCode) {
             try { await releaseCouponUseByCode(existingPending.couponCode); } catch { /* best-effort */ }
+          }
+        };
+
+        if (isPokSdkOrderTerminalUnpaid(liveOrder)) {
+          // Already closed at POK — cancel is optional; safe to mint a replacement.
+          if (pokSdkOrderLikelyCancelable(liveOrder)) {
+            await cancelPokSdkOrder(existingPending.pokOrderId, {
+              reason: "replaced_terminal_unpaid",
+              timeoutMs: 5_000,
+            });
+          }
+          await abandonLocalPending("terminal_unpaid");
+          reusable = false;
+        } else if (isPokSdkOrderFailedAttemptStillOpen(liveOrder)) {
+          // Declined / abandoned attempt while status is still `created`.
+          // POK: hasFailedPaymentFlow is ALSO true mid-pay — only recreate after cancel succeeds.
+          if (pokSdkOrderLikelyCancelable(liveOrder)) {
+            const canceled = await cancelPokSdkOrder(existingPending.pokOrderId, {
+              reason: "replaced_after_failed_attempt",
+              timeoutMs: 5_000,
+            });
+            if (canceled.ok) {
+              await abandonLocalPending("canceled_failed_attempt");
+              reusable = false;
+            } else {
+              // Cancel refused (likely in-flight 3DS) — remount the same order, never a second charge.
+              logger.warn({
+                msg: "payment_reuse_cancel_refused_keeping_order",
+                pokOrderId: existingPending.pokOrderId,
+                paymentId: existingPending.id,
+                userId,
+                vin: normalizedVin,
+              });
+              reusable = true;
+            }
+          } else {
+            reusable = true;
+          }
+        } else {
+          reusable = isPokSdkOrderReusableForGuestCheckout(liveOrder);
+          if (!reusable) {
+            // Unknown non-created status — do not invent a second charge without cancel.
+            if (pokSdkOrderLikelyCancelable(liveOrder)) {
+              const canceled = await cancelPokSdkOrder(existingPending.pokOrderId, {
+                reason: "replaced_non_reusable",
+                timeoutMs: 5_000,
+              });
+              if (canceled.ok) {
+                await abandonLocalPending("canceled_non_reusable");
+              } else {
+                reusable = true;
+              }
+            } else {
+              reusable = true;
+            }
           }
         }
       } catch (err) {

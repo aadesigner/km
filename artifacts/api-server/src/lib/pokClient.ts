@@ -31,8 +31,13 @@ export type PokSdkOrder = {
   isRefunded?: boolean;
   /** Detailed order lifecycle from Retrieve order / status. */
   status?: string;
-  /** True when a prior guest pay attempt failed / was abandoned (POK). */
+  /**
+   * True when at least one attempt is not marked successful.
+   * POK docs: also true for reserved autoCapture:false — rely on `status` / `can`, not this alone.
+   */
   hasFailedPaymentFlow?: boolean;
+  /** What the merchant may do right now (from detailed retrieve). */
+  can?: { capture?: boolean; cancel?: boolean; refund?: boolean } | null;
   merchantCustomReference?: string | null;
   description?: string | null;
 };
@@ -289,6 +294,48 @@ export async function getPokSdkOrder(orderId: string, opts?: { timeoutMs?: numbe
   if ("sdkOrder" in data && data.sdkOrder) return data.sdkOrder;
   if ("id" in data && typeof (data as PokSdkOrder).id === "string") return data as PokSdkOrder;
   throw new Error("POK_ORDER_NOT_FOUND");
+}
+
+/**
+ * Cancel an unpaid / reserved POK order (`can.cancel`).
+ * Soft-fails — never throws into payment create; caller decides reuse vs recreate.
+ */
+export async function cancelPokSdkOrder(
+  orderId: string,
+  opts?: { reason?: string; timeoutMs?: number },
+): Promise<{ ok: boolean; order: PokSdkOrder | null }> {
+  const config = await resolvePokConfig();
+  if (!config) return { ok: false, order: null };
+
+  try {
+    const body = await pokFetch<PokEnvelope<{ sdkOrder?: PokSdkOrder }>>(
+      config,
+      `/merchants/${encodeURIComponent(config.merchantId)}/sdk-orders/${encodeURIComponent(orderId)}/cancel`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          cancellationReason: opts?.reason ?? "replaced_before_retry",
+        }),
+        timeoutMs: opts?.timeoutMs ?? 8_000,
+        retryAuth: true,
+      },
+    );
+    const order = body.data?.sdkOrder ?? null;
+    // Only treat as canceled when POK says so — never open a second charge on a vague 200.
+    const canceled = !!(
+      order?.isCanceled
+      || String(order?.status ?? "").toLowerCase() === "canceled"
+      || String(order?.status ?? "").toLowerCase() === "cancelled"
+    );
+    return { ok: canceled, order };
+  } catch (err) {
+    logger.info({
+      msg: "pok_cancel_soft_fail",
+      orderId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return { ok: false, order: null };
+  }
 }
 
 /**
