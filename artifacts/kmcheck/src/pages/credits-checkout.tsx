@@ -214,7 +214,18 @@ export default function CreditsCheckout({ params }: Props) {
       );
       if (!activeRef.current) return;
       if (!outcome.ok) {
-        // Keep orderId — pack may already be paid at POK; let the user retry confirm.
+        const code = outcome.data.code ?? "";
+        const terminal =
+          outcome.data.retryable === false
+          || code === "PAYMENT_NOT_FOUND"
+          || code === "WRONG_PAYMENT_KIND"
+          || code === "PAYMENT_AMOUNT_MISMATCH";
+        if (terminal) {
+          clearPokCheckoutSession();
+          pokOrderIdRef.current = null;
+          setPokOrderId(null);
+        }
+        // Otherwise keep orderId — pack may already be paid at POK; let the user retry confirm.
         setErrorMsg(translateClientError(t, outcome.data.code, outcome.data.error) || t("checkout_error_capture"));
         setStatus("error");
         setPaymentStarted(false);
@@ -254,16 +265,16 @@ export default function CreditsCheckout({ params }: Props) {
     clean.searchParams.delete("PayerID");
     window.history.replaceState({}, "", clean.pathname + clean.search);
 
-    markPaypalCreditPackCapturePending(token, packId);
+    if (user?.id) markPaypalCreditPackCapturePending(token, packId, user.id);
     setPaymentStarted(true);
     void finalizeCapture(token);
-  }, [isLoaded, isSignedIn, packId, finalizeCapture]);
+  }, [isLoaded, isSignedIn, packId, finalizeCapture, user?.id]);
 
   // Resume capture after refresh if user approved PayPal but capture did not finish.
   useEffect(() => {
     if (!isLoaded || !isSignedIn || !packId) return;
     if (paypalResumeAttemptedRef.current || paypalReturnHandledRef.current) return;
-    const session = readPaypalCreditPackSession();
+    const session = readPaypalCreditPackSession(user?.id);
     if (!session || session.packId !== packId || !shouldResumePaypalCreditPackCapture(session)) return;
 
     paypalResumeAttemptedRef.current = true;
@@ -310,8 +321,8 @@ export default function CreditsCheckout({ params }: Props) {
     pendingOrderRef.current = orderId;
     setPaymentStarted(true);
     setStatus("idle");
-    if (packId) {
-      markPaypalCreditPackAwaitingApproval(orderId, packId);
+    if (packId && user?.id) {
+      markPaypalCreditPackAwaitingApproval(orderId, packId, user.id);
     }
 
     const buttons = window.paypal!.Buttons({
@@ -329,8 +340,8 @@ export default function CreditsCheckout({ params }: Props) {
       },
       onApprove: async (data: { orderID: string }) => {
         pendingOrderRef.current = null;
-        if (packId) {
-          markPaypalCreditPackCapturePending(data.orderID, packId);
+        if (packId && user?.id) {
+          markPaypalCreditPackCapturePending(data.orderID, packId, user.id);
         }
         await finalizeRef.current(data.orderID);
       },
@@ -353,7 +364,7 @@ export default function CreditsCheckout({ params }: Props) {
 
   useEffect(() => {
     if (!pokEnabled || pokResumeAttemptedRef.current || pokConfirmingRef.current) return;
-    const session = readPokCheckoutSession();
+    const session = readPokCheckoutSession(user?.id);
     if (!session || session.kind !== "credit_pack") return;
     if (session.phase !== "confirm") return;
     if (pokOrderId) return;
@@ -364,7 +375,7 @@ export default function CreditsCheckout({ params }: Props) {
     setPayMethod("card");
     setPaymentStarted(true);
     void finalizePokCapture(session.orderId);
-  }, [pokEnabled, pokOrderId, finalizePokCapture]);
+  }, [pokEnabled, pokOrderId, finalizePokCapture, user?.id]);
 
   const handleStartPayment = async () => {
     if (!pack) return;
@@ -375,14 +386,14 @@ export default function CreditsCheckout({ params }: Props) {
       status === "error"
       && pokOrderId
       && pokEnabled
-      && readPokCheckoutSession()?.phase === "confirm"
+      && readPokCheckoutSession(user?.id)?.phase === "confirm"
     ) {
       void finalizePokCapture(pokOrderIdRef.current ?? pokOrderId);
       return;
     }
 
     // Order already created — remount form, do not create a second POK charge.
-    if (pokEnabled && pokOrderId && readPokCheckoutSession()?.phase === "created") {
+    if (pokEnabled && pokOrderId && readPokCheckoutSession(user?.id)?.phase === "created") {
       setPaymentStarted(true);
       setStatus("idle");
       setErrorMsg("");
@@ -424,7 +435,14 @@ export default function CreditsCheckout({ params }: Props) {
             ? data.pokEnv
             : (pubSettings?.pokEnv === "staging" ? "staging" : "production"),
         );
-        writePokCheckoutSession({ orderId: data.orderId, kind: "credit_pack", phase: "created" });
+        if (user?.id) {
+          writePokCheckoutSession({
+            orderId: data.orderId,
+            userId: user.id,
+            kind: "credit_pack",
+            phase: "created",
+          });
+        }
         setStatus("idle");
       } catch {
         setErrorMsg(t("checkout_error_payment_create"));
@@ -493,7 +511,7 @@ export default function CreditsCheckout({ params }: Props) {
     && pokEnabled
     && !!pokOrderId
     && status === "error"
-    && readPokCheckoutSession()?.phase === "confirm";
+    && readPokCheckoutSession(user?.id)?.phase === "confirm";
 
   return (
     <div className="relative bg-background overflow-hidden">
@@ -745,7 +763,13 @@ export default function CreditsCheckout({ params }: Props) {
                         onSuccess={() => {
                           const orderId = pokOrderIdRef.current ?? pokOrderId;
                           if (!orderId) return;
-                          markPokCheckoutAwaitingConfirm({ orderId, kind: "credit_pack" });
+                          if (user?.id) {
+                            markPokCheckoutAwaitingConfirm({
+                              orderId,
+                              userId: user.id,
+                              kind: "credit_pack",
+                            });
+                          }
                           void finalizePokCapture(orderId);
                         }}
                         onError={(err) => {

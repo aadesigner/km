@@ -107,6 +107,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             );
           },
         });
+        // Drop payment resume state so account B never resumes account A's order.
+        void import("@/lib/checkout-vin-flow").then(({ clearCheckoutPaymentResumeState }) => {
+          clearCheckoutPaymentResumeState();
+        });
+        void import("@/lib/pok-checkout-confirm").then(({ clearPokCheckoutSession }) => {
+          clearPokCheckoutSession();
+        });
       }
 
       if (curId != null && (switchingAccount || loggingOut)) {
@@ -142,6 +149,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Never block first paint on /api/auth/me — cached user is already in state; guests render immediately.
     setIsLoaded(true);
     void refreshUser();
+  }, [refreshUser]);
+
+  // Re-sync session when another tab logs in/out, or when this tab returns to focus —
+  // prevents checkout resume under a stale cached userId while the cookie belongs to someone else.
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void refreshUser();
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key && !/auth|session|kmcheck/i.test(event.key)) return;
+      void refreshUser();
+    };
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+      window.removeEventListener("storage", onStorage);
+    };
   }, [refreshUser]);
 
   useEffect(() => {
@@ -208,6 +236,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     } catch {
       // Clear local session even when the network fails (tab closed, offline, etc.)
+    }
+    // Never leave another account's in-flight PayPal/POK order in sessionStorage.
+    try {
+      const { clearCheckoutPaymentResumeState } = await import("@/lib/checkout-vin-flow");
+      const { clearPokCheckoutSession } = await import("@/lib/pok-checkout-confirm");
+      clearCheckoutPaymentResumeState();
+      clearPokCheckoutSession();
+    } catch {
+      /* ignore */
     }
     clearAuthCache();
     setUser(null);

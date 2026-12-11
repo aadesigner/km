@@ -15,13 +15,15 @@ export type PaypalCheckoutSessionPhase = "approval" | "capture";
 export type PaypalCheckoutSession = {
   orderId: string;
   vin: string;
+  /** Owner of this resume session — required to avoid cross-account resume. */
+  userId: string;
   /** `approval` = order created, user has not finished PayPal yet; `capture` = approved, capture may be retried. */
   phase?: PaypalCheckoutSessionPhase;
 };
 
 const PAYPAL_ORDER_ID_RE = /^[A-Z0-9]{8,20}$/;
 
-export function readPaypalCheckoutSession(): PaypalCheckoutSession | null {
+export function readPaypalCheckoutSession(currentUserId?: string | null): PaypalCheckoutSession | null {
   if (typeof sessionStorage === "undefined") return null;
   let raw: string | null;
   try {
@@ -31,13 +33,21 @@ export function readPaypalCheckoutSession(): PaypalCheckoutSession | null {
   }
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as { orderId?: string; vin?: string; phase?: string };
+    const parsed = JSON.parse(raw) as { orderId?: string; vin?: string; userId?: string; phase?: string };
     const orderId = parsed.orderId?.toUpperCase() ?? "";
     const vin = normalizeCheckoutVin(parsed.vin ?? "");
-    if (!PAYPAL_ORDER_ID_RE.test(orderId) || !VIN_FORMAT_RE.test(vin)) return null;
+    const userId = parsed.userId?.trim() ?? "";
+    if (!PAYPAL_ORDER_ID_RE.test(orderId) || !VIN_FORMAT_RE.test(vin)) {
+      clearPaypalCheckoutSession();
+      return null;
+    }
+    if (!userId || (currentUserId != null && currentUserId !== "" && userId !== currentUserId)) {
+      clearPaypalCheckoutSession();
+      return null;
+    }
     const phase =
       parsed.phase === "capture" ? "capture" : parsed.phase === "approval" ? "approval" : undefined;
-    return { orderId, vin, phase };
+    return { orderId, vin, userId, phase };
   } catch {
     return null;
   }
@@ -45,22 +55,30 @@ export function readPaypalCheckoutSession(): PaypalCheckoutSession | null {
 
 export function writePaypalCheckoutSession(session: PaypalCheckoutSession): void {
   if (typeof sessionStorage === "undefined") return;
+  const userId = session.userId?.trim() ?? "";
+  if (!userId) return;
   sessionStorage.setItem(
     PAYPAL_CHECKOUT_SESSION_KEY,
     JSON.stringify({
       orderId: session.orderId.toUpperCase(),
       vin: normalizeCheckoutVin(session.vin),
+      userId,
       phase: session.phase,
     }),
   );
 }
 
-export function markPaypalCheckoutAwaitingApproval(orderId: string, vin: string): void {
-  writePaypalCheckoutSession({ orderId, vin, phase: "approval" });
+export function markPaypalCheckoutAwaitingApproval(orderId: string, vin: string, userId: string): void {
+  writePaypalCheckoutSession({ orderId, vin, userId, phase: "approval" });
 }
 
-export function markPaypalCheckoutCapturePending(orderId: string, vin: string): void {
-  writePaypalCheckoutSession({ orderId, vin, phase: "capture" });
+export function markPaypalCheckoutCapturePending(orderId: string, vin: string, userId: string): void {
+  writePaypalCheckoutSession({ orderId, vin, userId, phase: "capture" });
+}
+
+export function clearPaypalCheckoutSession(): void {
+  if (typeof sessionStorage === "undefined") return;
+  sessionStorage.removeItem(PAYPAL_CHECKOUT_SESSION_KEY);
 }
 
 /** True when refresh should retry capture (user approved in PayPal). */
@@ -249,6 +267,12 @@ export function clearCheckoutPaymentResumeState(): void {
   if (typeof sessionStorage === "undefined") return;
   sessionStorage.removeItem(PAYPAL_CHECKOUT_SESSION_KEY);
   sessionStorage.removeItem(PAYPAL_CREDIT_PACK_SESSION_KEY);
+  // Keep POK resume in sync — otherwise logout/VIN reset can leave a foreign orderId.
+  try {
+    sessionStorage.removeItem("kmcheck_pok_checkout");
+  } catch {
+    /* ignore */
+  }
 }
 
 export const PAYPAL_CREDIT_PACK_SESSION_KEY = "kmcheck_paypal_credit_pack";
@@ -256,10 +280,11 @@ export const PAYPAL_CREDIT_PACK_SESSION_KEY = "kmcheck_paypal_credit_pack";
 export type PaypalCreditPackSession = {
   orderId: string;
   packId: string;
+  userId: string;
   phase?: PaypalCheckoutSessionPhase;
 };
 
-export function readPaypalCreditPackSession(): PaypalCreditPackSession | null {
+export function readPaypalCreditPackSession(currentUserId?: string | null): PaypalCreditPackSession | null {
   if (typeof sessionStorage === "undefined") return null;
   let raw: string | null;
   try {
@@ -269,14 +294,21 @@ export function readPaypalCreditPackSession(): PaypalCreditPackSession | null {
   }
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as { orderId?: string; packId?: string; phase?: string };
+    const parsed = JSON.parse(raw) as { orderId?: string; packId?: string; userId?: string; phase?: string };
     const orderId = parsed.orderId?.toUpperCase() ?? "";
     const packId = parsed.packId ?? "";
-    if (!PAYPAL_ORDER_ID_RE.test(orderId)) return null;
-    if (!isCreditPackId(packId)) return null;
+    const userId = parsed.userId?.trim() ?? "";
+    if (!PAYPAL_ORDER_ID_RE.test(orderId) || !isCreditPackId(packId)) {
+      clearPaypalCreditPackSession();
+      return null;
+    }
+    if (!userId || (currentUserId != null && currentUserId !== "" && userId !== currentUserId)) {
+      clearPaypalCreditPackSession();
+      return null;
+    }
     const phase =
       parsed.phase === "capture" ? "capture" : parsed.phase === "approval" ? "approval" : undefined;
-    return { orderId, packId, phase };
+    return { orderId, packId, userId, phase };
   } catch {
     return null;
   }
@@ -284,22 +316,25 @@ export function readPaypalCreditPackSession(): PaypalCreditPackSession | null {
 
 export function writePaypalCreditPackSession(session: PaypalCreditPackSession): void {
   if (typeof sessionStorage === "undefined") return;
+  const userId = session.userId?.trim() ?? "";
+  if (!userId) return;
   sessionStorage.setItem(
     PAYPAL_CREDIT_PACK_SESSION_KEY,
     JSON.stringify({
       orderId: session.orderId.toUpperCase(),
       packId: session.packId,
+      userId,
       phase: session.phase,
     }),
   );
 }
 
-export function markPaypalCreditPackAwaitingApproval(orderId: string, packId: string): void {
-  writePaypalCreditPackSession({ orderId, packId, phase: "approval" });
+export function markPaypalCreditPackAwaitingApproval(orderId: string, packId: string, userId: string): void {
+  writePaypalCreditPackSession({ orderId, packId, userId, phase: "approval" });
 }
 
-export function markPaypalCreditPackCapturePending(orderId: string, packId: string): void {
-  writePaypalCreditPackSession({ orderId, packId, phase: "capture" });
+export function markPaypalCreditPackCapturePending(orderId: string, packId: string, userId: string): void {
+  writePaypalCreditPackSession({ orderId, packId, userId, phase: "capture" });
 }
 
 export function clearPaypalCreditPackSession(): void {

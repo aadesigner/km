@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  ensureExportMileageHistory,
+  ensureExportRegistryEvent,
   ensureInitialRegistrationMileage,
   ensureRegistryMileageHistory,
   isPlausibleFirstRegistrationDate,
@@ -263,5 +265,60 @@ describe("sanitizeMileageHistory listing price", () => {
     expect(out[0]?.condition).toBeNull();
     expect(out[0]?.lotStatus).toBeNull();
     expect(out[0]?.odometer).toBe(137_498);
+  });
+});
+
+describe("ensureExportMileageHistory / ensureExportRegistryEvent", () => {
+  const exportExtras = [
+    { key: "kr_export_date", label: "Export date", value: "2024.06.15", observedAt: "2024.06.15" },
+    {
+      key: "kr_export_mileage",
+      label: "Export mileage",
+      value: "214,408 km",
+      observedAt: "2024.06.15",
+    },
+  ];
+
+  it("adds export km to mileage history when extras have date + km", () => {
+    const out = ensureExportMileageHistory(
+      [{ date: "2024-04-15", odometer: 200_000, unit: "km", source: "Car insurance company" }],
+      exportExtras,
+    );
+    expect(out.some((e) => e.odometer === 214_408 && e.source === "Export declaration")).toBe(true);
+    expect(out.find((e) => e.odometer === 214_408)?.date).toBe("2024-06-15");
+  });
+
+  it("does not invent a mileage row from undated export km", () => {
+    const out = ensureExportMileageHistory(
+      [{ date: "2024-04-15", odometer: 200_000, unit: "km", source: "Car insurance company" }],
+      [{ key: "kr_export_mileage", label: "Export mileage", value: "214,408 km" }],
+    );
+    expect(out.some((e) => e.odometer === 214_408)).toBe(false);
+  });
+
+  it("creates a Korean registry export card from dated extras", () => {
+    const out = ensureExportRegistryEvent(
+      [{ date: "2024-01-01", type: "insurance_event", title: "Car insurance company" }],
+      null,
+      exportExtras,
+    );
+    const exportRow = out.find((e) => e.type === "export");
+    expect(exportRow?.date).toBe("2024-06-15");
+    expect(exportRow?.mileage).toBe(214_408);
+    expect(exportRow?.title).toBe("Export declaration");
+  });
+
+  it("reads export date from mileage extra observedAt when date row is missing", () => {
+    const out = ensureExportRegistryEvent([], null, [
+      {
+        key: "kr_export_mileage",
+        label: "Export mileage",
+        value: "214,408 km",
+        observedAt: "2024-06-15",
+      },
+    ]);
+    expect(out.some((e) => e.type === "export" && e.mileage === 214_408 && e.date === "2024-06-15")).toBe(
+      true,
+    );
   });
 });

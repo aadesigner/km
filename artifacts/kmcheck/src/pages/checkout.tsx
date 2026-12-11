@@ -405,6 +405,9 @@ export default function Checkout({ params }: Props) {
     if (prev === null || prev === normalizedVin) return;
     pokCreatingRef.current = false;
     pokCreateGenRef.current += 1;
+    pokOrderIdRef.current = null;
+    pokResumeAttemptedRef.current = false;
+    pokConfirmingRef.current = false;
     setPaymentStarted(false);
     setStatus("idle");
     setErrorMsg("");
@@ -418,6 +421,7 @@ export default function Checkout({ params }: Props) {
     checkoutRedirectedRef.current = null;
     freeCouponPaymentIdRef.current = null;
     clearCheckoutPaymentResumeState();
+    clearPokCheckoutSession();
     paypalInstanceRef.current?.close();
     paypalInstanceRef.current = null;
     if (paypalContainerRef.current) paypalContainerRef.current.innerHTML = "";
@@ -1005,7 +1009,7 @@ export default function Checkout({ params }: Props) {
       };
       if (!resp.ok || !result.success) {
         if (result.code === "PAYMENT_NOT_COMPLETED") {
-          markPaypalCheckoutAwaitingApproval(orderId, nvin);
+          if (user?.id) markPaypalCheckoutAwaitingApproval(orderId, nvin, user.id);
           paypalFlowPhaseRef.current = "idle";
           setStatus("idle");
           setErrorMsg("");
@@ -1108,7 +1112,7 @@ export default function Checkout({ params }: Props) {
         return id;
       },
       onApprove: async (data: { orderID: string }) => {
-        markPaypalCheckoutCapturePending(data.orderID, nvin);
+        if (user?.id) markPaypalCheckoutCapturePending(data.orderID, nvin, user.id);
         pendingPaypalOrderRef.current = null;
         await finalizePaidCheckoutRef.current(data.orderID, nvin);
       },
@@ -1207,7 +1211,7 @@ export default function Checkout({ params }: Props) {
     const params = new URLSearchParams(window.location.search);
     if (params.get("token")) return;
 
-    const session = readPaypalCheckoutSession();
+    const session = readPaypalCheckoutSession(user?.id);
     if (!session) return;
     if (session.vin !== normalizedVin) return;
     if (peekForVin?.alreadyUnlocked && peekForVin.lookupId) return;
@@ -1278,7 +1282,7 @@ export default function Checkout({ params }: Props) {
     window.history.replaceState({}, "", clean.pathname + clean.search);
 
     setPaymentStarted(true);
-    markPaypalCheckoutCapturePending(token, normalizedVin);
+    if (user?.id) markPaypalCheckoutCapturePending(token, normalizedVin, user.id);
     void finalizePaidCheckout(token, normalizedVin);
   }, [isSignedIn, vinIsValid, normalizedVin, finalizePaidCheckout]);
 
@@ -1363,7 +1367,7 @@ export default function Checkout({ params }: Props) {
       setPaymentStarted(false);
       return;
     }
-    markPaypalCheckoutAwaitingApproval(orderId, nvin);
+    if (user?.id) markPaypalCheckoutAwaitingApproval(orderId, nvin, user.id);
     await mountPaypalButtons(nvin, orderId);
   };
 
@@ -1382,7 +1386,7 @@ export default function Checkout({ params }: Props) {
     if (pubSettings?.pokEnabled) {
       // Confirm-retry is handled by the Proceed button; never create a second order here.
       {
-        const phase = readPokCheckoutSession()?.phase;
+        const phase = readPokCheckoutSession(user?.id)?.phase;
         if ((pokOrderIdRef.current || pokOrderId) && phase === "confirm") return;
         if ((pokOrderIdRef.current || pokOrderId) && phase === "created") {
           setPaymentStarted(true);
@@ -1415,12 +1419,17 @@ export default function Checkout({ params }: Props) {
           orderId?: string;
           paymentId?: number | string;
           free?: boolean;
+          alreadyPaid?: boolean;
           error?: string;
           code?: string;
           alreadyUnlocked?: boolean;
           lookupId?: number | null;
           pokEnv?: string;
           finalPrice?: number;
+          amount?: number;
+          currency?: string;
+          vin?: string;
+          retryable?: boolean;
         };
         const rawText = await resp.text();
         try {
@@ -1435,6 +1444,48 @@ export default function Checkout({ params }: Props) {
         if (gen !== pokCreateGenRef.current) return;
         if (resp.status === 409 || data.code === "ALREADY_UNLOCKED") {
           goToVinReport(nvin, data.lookupId ?? undefined, { refreshClientArea: true });
+          return;
+        }
+        // Prior POK attempt already settled — confirm/deliver; never open a second charge.
+        if (data.alreadyPaid && data.orderId) {
+          const paidOrderId = data.orderId.trim();
+          pokOrderIdRef.current = paidOrderId;
+          setPokOrderId(paidOrderId);
+          if (user?.id) {
+            markPokCheckoutAwaitingConfirm({
+              orderId: paidOrderId,
+              userId: user.id,
+              vin: nvin,
+              kind: "vin_report",
+            });
+          }
+          await confirmPokAndDeliver(
+            paidOrderId,
+            data.vin ?? nvin,
+            Number.isFinite(Number(data.paymentId)) ? Number(data.paymentId) : null,
+          );
+          return;
+        }
+        // Settled-at-POK confirm blip — keep orderId for Retry, do not create again.
+        if (
+          data.orderId
+          && (data.retryable === true || data.code === "PAYMENT_NOT_COMPLETED" || data.code === "PAYMENT_CONFIRM_FAILED")
+          && !resp.ok
+        ) {
+          const pendingOrderId = data.orderId.trim();
+          pokOrderIdRef.current = pendingOrderId;
+          setPokOrderId(pendingOrderId);
+          if (user?.id) {
+            markPokCheckoutAwaitingConfirm({
+              orderId: pendingOrderId,
+              userId: user.id,
+              vin: nvin,
+              kind: "vin_report",
+            });
+          }
+          setErrorMsg(translateClientError(t, data.code, data.error) || t("checkout_error_capture"));
+          setStatus("error");
+          setPaymentStarted(false);
           return;
         }
         const paymentIdRaw = data.paymentId;
@@ -1458,7 +1509,7 @@ export default function Checkout({ params }: Props) {
           setPaymentStarted(false);
           const orderId = await createOrder(nvin);
           if (orderId) {
-            markPaypalCheckoutAwaitingApproval(orderId, nvin);
+            if (user?.id) markPaypalCheckoutAwaitingApproval(orderId, nvin, user.id);
             await mountPaypalButtons(nvin, orderId);
           }
           return;
@@ -1488,7 +1539,15 @@ export default function Checkout({ params }: Props) {
               : (pubSettings?.pokEnv === "staging" ? "staging" : "production"),
           );
           setPokPaymentId(Number.isFinite(paymentIdNum) ? paymentIdNum : null);
-          writePokCheckoutSession({ orderId, vin: nvin, kind: "vin_report", phase: "created" });
+          if (user?.id) {
+            writePokCheckoutSession({
+              orderId,
+              userId: user.id,
+              vin: nvin,
+              kind: "vin_report",
+              phase: "created",
+            });
+          }
           setErrorMsg("");
           setStatus("idle");
           return;
@@ -1627,7 +1686,20 @@ export default function Checkout({ params }: Props) {
       );
       if (!checkoutActiveRef.current) return;
       if (!outcome.ok) {
-        // Keep orderId — payment may already be captured at POK; expose confirm retry.
+        const code = outcome.data.code ?? "";
+        const terminal =
+          outcome.data.retryable === false
+          || code === "PAYMENT_NOT_FOUND"
+          || code === "WRONG_PAYMENT_KIND"
+          || code === "PAYMENT_AMOUNT_MISMATCH";
+        if (terminal) {
+          // Wrong account / dead order — clear resume so we never loop Retry forever.
+          clearPokCheckoutSession();
+          pokOrderIdRef.current = null;
+          setPokOrderId(null);
+          setPokPaymentId(null);
+        }
+        // Otherwise keep orderId — payment may already be captured at POK; expose confirm retry.
         setErrorMsg(translateClientError(t, outcome.data.code, outcome.data.error));
         setStatus("error");
         setPaymentStarted(false);
@@ -1676,7 +1748,14 @@ export default function Checkout({ params }: Props) {
     const nvin = validateVin() ?? vin.trim().toUpperCase();
     if (!orderId) return;
     // Persist before confirm so a refresh still retries even if this tab dies mid-request.
-    markPokCheckoutAwaitingConfirm({ orderId, vin: nvin || undefined, kind: "vin_report" });
+    if (user?.id) {
+      markPokCheckoutAwaitingConfirm({
+        orderId,
+        userId: user.id,
+        vin: nvin || undefined,
+        kind: "vin_report",
+      });
+    }
     if (!nvin) return;
     await confirmPokAndDeliver(orderId, nvin, pokPaymentId);
   };
@@ -1690,7 +1769,7 @@ export default function Checkout({ params }: Props) {
     if (isFreeCoupon) return;
     if (payMethod === "paypal" && !pokOrderId) return;
 
-    const session = readPokCheckoutSession();
+    const session = readPokCheckoutSession(user?.id);
     if (!session || session.kind === "credit_pack") return;
     if (session.phase !== "confirm") return;
     if (session.vin && session.vin !== normalizedVin) return;
@@ -1715,6 +1794,7 @@ export default function Checkout({ params }: Props) {
     payMethod,
     pokOrderId,
     confirmPokAndDeliver,
+    user?.id,
   ]);
 
   const isBusy = status === "creating" || status === "paying";
@@ -1754,7 +1834,7 @@ export default function Checkout({ params }: Props) {
     && !!pubSettings?.pokEnabled
     && !!pokOrderId
     && status === "error"
-    && readPokCheckoutSession()?.phase === "confirm";
+    && readPokCheckoutSession(user?.id)?.phase === "confirm";
   // Hide method tabs when PayPal is UI-hidden (card-only) or when PayPal is unavailable.
   const showPaymentMethodTabs =
     checkoutDataReady &&

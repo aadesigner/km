@@ -39,12 +39,18 @@ import {
   createPokSdkOrder,
   getPokConfig,
   getPokEnv,
+  getPokSdkOrder,
   resolvePokConfig,
   resolvePokWebhookUrl,
 } from "../lib/pokClient.js";
+import {
+  isPokSdkOrderAlreadySettled,
+  isPokSdkOrderReusableForGuestCheckout,
+} from "../lib/pokOrderReuse.js";
 import { confirmPokPaymentByOrderId } from "../lib/pokPaymentConfirm.js";
 import { handlePokWebhook } from "../lib/pokWebhook.js";
 import { parseCheckoutAttribution, voidTrackPurchase } from "../lib/metaCapi.js";
+import { createHash } from "node:crypto";
 
 /** Fire Meta CAPI Purchase without ever throwing into the payment response path. */
 function fireMetaPurchaseCapiSafe(payment: Payment, _userId?: string): void {
@@ -93,15 +99,55 @@ async function getPaypalAccessToken(clientId: string, clientSecret: string, sand
 
 // Cache PayPal access tokens — they're valid for ~9 h; refresh 5 min early
 let _ppTokenCache: { cacheKey: string; token: string; base: string; expiresAt: number } | null = null;
+/** One in-flight token fetch per client — avoids stampedes under concurrent checkouts. */
+const _ppLoginInflight = new Map<string, Promise<{ token: string; base: string }>>();
+
+function paypalTokenCacheKey(clientId: string, clientSecret: string, sandbox: boolean): string {
+  const secretFp = createHash("sha256").update(clientSecret).digest("hex").slice(0, 12);
+  return `${sandbox ? "sb" : "live"}:${clientId}:${secretFp}`;
+}
+
+/** Clear cached token. If `onlyToken` is set, only clear when it still matches. */
+export function clearPaypalTokenCache(onlyToken?: string): void {
+  if (onlyToken && _ppTokenCache && _ppTokenCache.token !== onlyToken) return;
+  _ppTokenCache = null;
+}
 
 async function getPaypalAccessTokenCached(clientId: string, clientSecret: string, sandbox: boolean) {
-  const cacheKey = `${sandbox ? "sb" : "live"}:${clientId}`;
+  const cacheKey = paypalTokenCacheKey(clientId, clientSecret, sandbox);
   if (_ppTokenCache && _ppTokenCache.cacheKey === cacheKey && Date.now() < _ppTokenCache.expiresAt) {
     return { token: _ppTokenCache.token, base: _ppTokenCache.base };
   }
-  const { token, base, expiresIn } = await getPaypalAccessToken(clientId, clientSecret, sandbox);
-  _ppTokenCache = { cacheKey, token, base, expiresAt: Date.now() + (expiresIn - 300) * 1000 };
-  return { token, base };
+  const existing = _ppLoginInflight.get(cacheKey);
+  if (existing) return existing;
+
+  const inflight = (async () => {
+    if (_ppTokenCache && _ppTokenCache.cacheKey === cacheKey && Date.now() < _ppTokenCache.expiresAt) {
+      return { token: _ppTokenCache.token, base: _ppTokenCache.base };
+    }
+    const { token, base, expiresIn } = await getPaypalAccessToken(clientId, clientSecret, sandbox);
+    _ppTokenCache = { cacheKey, token, base, expiresAt: Date.now() + (expiresIn - 300) * 1000 };
+    return { token, base };
+  })();
+
+  _ppLoginInflight.set(cacheKey, inflight);
+  try {
+    return await inflight;
+  } finally {
+    if (_ppLoginInflight.get(cacheKey) === inflight) {
+      _ppLoginInflight.delete(cacheKey);
+    }
+  }
+}
+
+/** Mark PayPal payment failed only while still pending — never overwrite a completed capture. */
+async function markPaypalPaymentFailedIfPending(orderId: string): Promise<void> {
+  await db.update(paymentsTable)
+    .set({ status: "failed", updatedAt: new Date() })
+    .where(and(
+      eq(paymentsTable.paypalOrderId, orderId),
+      eq(paymentsTable.status, "pending"),
+    ));
 }
 
 // ── Pricing ───────────────────────────────────────────────────────────────────
@@ -567,7 +613,10 @@ router.post("/payments/create-paypal-order", paypalOrderCreateLimiter, requireAu
 
     if (!orderResp.ok) {
       const err = await orderResp.text();
-      if (reservedCouponId != null) await releaseCouponUse(reservedCouponId);
+      if (reservedCouponId != null) {
+        await releaseCouponUse(reservedCouponId);
+        reservedCouponId = null; // prevent double-release in catch (shared coupon counter)
+      }
       throw new Error(`PayPal order creation failed: ${err.slice(0, 300)}`);
     }
 
@@ -655,15 +704,17 @@ router.post("/payments/capture-paypal-order", paypalCaptureLimiter, requireAuth,
       signal: AbortSignal.timeout(15000),
     });
 
+    if (captureResp.status === 401) {
+      clearPaypalTokenCache(ppToken);
+    }
+
     const captureAttempt = await interpretPaypalCaptureResponse(
       captureResp,
       () => fetchPaypalOrderStatus(base, ppToken, orderId),
     );
 
     if (!captureAttempt.treatedAsCompleted) {
-      await db.update(paymentsTable)
-        .set({ status: "failed", updatedAt: new Date() })
-        .where(eq(paymentsTable.paypalOrderId, orderId));
+      await markPaypalPaymentFailedIfPending(orderId);
       logger.warn({
         msg: "payment_capture_failed",
         orderId,
@@ -685,9 +736,7 @@ router.post("/payments/capture-paypal-order", paypalCaptureLimiter, requireAuth,
       captured = await fetchPaypalOrderCaptureAmount(base, ppToken, orderId);
     }
     if (captured && !paypalAmountsMatch(Number(payment.amount), payment.currency, captured)) {
-      await db.update(paymentsTable)
-        .set({ status: "failed", updatedAt: new Date() })
-        .where(eq(paymentsTable.paypalOrderId, orderId));
+      await markPaypalPaymentFailedIfPending(orderId);
       logger.error({
         msg: "payment_capture_amount_mismatch",
         orderId,
@@ -706,7 +755,10 @@ router.post("/payments/capture-paypal-order", paypalCaptureLimiter, requireAuth,
 
     await db.update(paymentsTable)
       .set({ status: "completed", updatedAt: new Date() })
-      .where(eq(paymentsTable.paypalOrderId, orderId));
+      .where(and(
+        eq(paymentsTable.paypalOrderId, orderId),
+        eq(paymentsTable.status, "pending"),
+      ));
     logger.info({
       msg: "payment_captured",
       orderId,
@@ -728,13 +780,22 @@ router.post("/payments/capture-paypal-order", paypalCaptureLimiter, requireAuth,
   } catch (err) {
     logger.error({ err, orderId }, "PayPal capture failed");
 
+    // Stale PayPal token must not brick every concurrent checkout until natural expiry.
+    const errText = err instanceof Error ? err.message : String(err);
+    if (/\b401\b|unauthorized/i.test(errText)) {
+      clearPaypalTokenCache();
+    }
+
     try {
       const { token: ppToken, base } = await getPaypalAccessTokenCached(clientId, clientSecret, sandbox);
       const orderStatus = await fetchPaypalOrderStatus(base, ppToken, orderId);
       if (orderStatus === "COMPLETED") {
         await db.update(paymentsTable)
           .set({ status: "completed", updatedAt: new Date() })
-          .where(eq(paymentsTable.paypalOrderId, orderId));
+          .where(and(
+            eq(paymentsTable.paypalOrderId, orderId),
+            eq(paymentsTable.status, "pending"),
+          ));
         logger.info({ msg: "payment_captured_recovered", orderId, paymentId: payment.id, userId, vin: payment.vin });
         res.json({
           success: true,
@@ -765,9 +826,7 @@ router.post("/payments/capture-paypal-order", paypalCaptureLimiter, requireAuth,
       return;
     }
 
-    await db.update(paymentsTable)
-      .set({ status: "failed", updatedAt: new Date() })
-      .where(eq(paymentsTable.paypalOrderId, orderId));
+    await markPaypalPaymentFailedIfPending(orderId);
     res.status(503).json({
       error: "Failed to capture payment. Please try again.",
       code: "PAYMENT_CAPTURE_FAILED",
@@ -963,9 +1022,7 @@ router.post("/payments/capture-credit-pack-order", paypalCaptureLimiter, require
   ): Promise<boolean> => {
     const captured = await fetchPaypalOrderCaptureAmount(base, ppToken, orderId);
     if (captured && !paypalAmountsMatch(Number(payment.amount), payment.currency, captured)) {
-      await db.update(paymentsTable)
-        .set({ status: "failed", updatedAt: new Date() })
-        .where(eq(paymentsTable.paypalOrderId, orderId));
+      await markPaypalPaymentFailedIfPending(orderId);
       logger.error({
         msg: "credit_pack_capture_amount_mismatch",
         orderId,
@@ -995,6 +1052,10 @@ router.post("/payments/capture-credit-pack-order", paypalCaptureLimiter, require
       signal: AbortSignal.timeout(15000),
     });
 
+    if (captureResp.status === 401) {
+      clearPaypalTokenCache(ppToken);
+    }
+
     const captureAttempt = await interpretPaypalCaptureResponse(
       captureResp,
       () => fetchPaypalOrderStatus(base, ppToken, orderId),
@@ -1008,9 +1069,7 @@ router.post("/payments/capture-credit-pack-order", paypalCaptureLimiter, require
         await finishCreditPackCapture("credit_pack_captured_recovered");
         return;
       }
-      await db.update(paymentsTable)
-        .set({ status: "failed", updatedAt: new Date() })
-        .where(eq(paymentsTable.paypalOrderId, orderId));
+      await markPaypalPaymentFailedIfPending(orderId);
       logger.warn({
         msg: "credit_pack_capture_failed",
         orderId,
@@ -1031,9 +1090,7 @@ router.post("/payments/capture-credit-pack-order", paypalCaptureLimiter, require
       captured = await fetchPaypalOrderCaptureAmount(base, ppToken, orderId);
     }
     if (captured && !paypalAmountsMatch(Number(payment.amount), payment.currency, captured)) {
-      await db.update(paymentsTable)
-        .set({ status: "failed", updatedAt: new Date() })
-        .where(eq(paymentsTable.paypalOrderId, orderId));
+      await markPaypalPaymentFailedIfPending(orderId);
       logger.error({
         msg: "credit_pack_capture_amount_mismatch",
         orderId,
@@ -1053,6 +1110,10 @@ router.post("/payments/capture-credit-pack-order", paypalCaptureLimiter, require
     await finishCreditPackCapture("credit_pack_captured");
   } catch (err) {
     logger.error({ err, orderId }, "PayPal credit-pack capture failed");
+    const errText = err instanceof Error ? err.message : String(err);
+    if (/\b401\b|unauthorized/i.test(errText)) {
+      clearPaypalTokenCache();
+    }
 
     try {
       const { token: ppToken, base } = await getPaypalAccessTokenCached(clientId, clientSecret, sandbox);
@@ -1082,9 +1143,7 @@ router.post("/payments/capture-credit-pack-order", paypalCaptureLimiter, require
       return;
     }
 
-    await db.update(paymentsTable)
-      .set({ status: "failed", updatedAt: new Date() })
-      .where(eq(paymentsTable.paypalOrderId, orderId));
+    await markPaypalPaymentFailedIfPending(orderId);
     res.status(503).json({
       error: "Failed to capture payment. Please try again.",
       code: "PAYMENT_CAPTURE_FAILED",
@@ -1340,6 +1399,7 @@ router.post("/payments/create-pok-order", pokOrderCreateLimiter, requireAuth, as
     const [existingPending] = await db.select({
       id: paymentsTable.id,
       pokOrderId: paymentsTable.pokOrderId,
+      couponCode: paymentsTable.couponCode,
     })
       .from(paymentsTable)
       .where(and(
@@ -1356,26 +1416,113 @@ router.post("/payments/create-pok-order", pokOrderCreateLimiter, requireAuth, as
       .limit(1);
 
     if (existingPending?.pokOrderId && POK_ORDER_ID_RE.test(existingPending.pokOrderId)) {
-      logger.info({
-        msg: "payment_reused",
-        type: "pok_order",
-        pokOrderId: existingPending.pokOrderId,
-        paymentId: existingPending.id,
-        userId,
-        vin: normalizedVin,
-        couponCode: appliedCoupon?.code ?? null,
-      });
-      sendJson(200, {
-        orderId: existingPending.pokOrderId,
-        paymentId: Number(existingPending.id),
-        finalPrice: chargeAmount,
-        discountAmount,
-        vin: normalizedVin,
-        currency,
-        pokEnv: pokConfig.env,
-        reused: true,
-      });
-      return;
+      let reusable = true;
+      try {
+        const liveOrder = await getPokSdkOrder(existingPending.pokOrderId, { timeoutMs: 8_000 });
+        reusable = isPokSdkOrderReusableForGuestCheckout(liveOrder);
+        if (!reusable) {
+          // Already paid at POK — confirm & deliver instead of creating a second charge.
+          if (isPokSdkOrderAlreadySettled(liveOrder)) {
+            const settled = await confirmPokPaymentByOrderId(existingPending.pokOrderId, {
+              userId,
+              source: "client",
+              expectedKind: "vin_report",
+            });
+            if (settled.ok) {
+              logger.info({
+                msg: "payment_reuse_already_paid_confirmed",
+                pokOrderId: existingPending.pokOrderId,
+                paymentId: settled.payment.id,
+                userId,
+                vin: normalizedVin,
+              });
+              sendJson(200, {
+                alreadyPaid: true,
+                orderId: existingPending.pokOrderId,
+                paymentId: Number(settled.payment.id),
+                vin: settled.payment.vin ?? normalizedVin,
+                amount: settled.payment.amount,
+                currency: settled.payment.currency,
+                finalPrice: chargeAmount,
+                discountAmount,
+                pokEnv: pokConfig.env,
+              });
+              return;
+            }
+            // Still settling / confirm blip — never open a second POK charge.
+            logger.warn({
+              msg: "payment_reuse_settled_confirm_pending",
+              pokOrderId: existingPending.pokOrderId,
+              paymentId: existingPending.id,
+              code: settled.code,
+              retryable: settled.retryable,
+              userId,
+              vin: normalizedVin,
+            });
+            sendJson(settled.httpStatus || 402, {
+              error: settled.error,
+              code: settled.code,
+              retryable: settled.retryable,
+              orderId: existingPending.pokOrderId,
+              paymentId: Number(existingPending.id),
+            });
+            return;
+          }
+
+          logger.info({
+            msg: "payment_reuse_skipped_stale_pok_order",
+            pokOrderId: existingPending.pokOrderId,
+            paymentId: existingPending.id,
+            status: liveOrder.status ?? null,
+            isCompleted: liveOrder.isCompleted ?? null,
+            hasFailedPaymentFlow: liveOrder.hasFailedPaymentFlow ?? null,
+            userId,
+            vin: normalizedVin,
+          });
+          await db.update(paymentsTable)
+            .set({ status: "failed", updatedAt: new Date() })
+            .where(and(
+              eq(paymentsTable.id, existingPending.id),
+              eq(paymentsTable.status, "pending"),
+            ));
+          // Free the coupon slot so other buyers are not blocked by this abandoned attempt.
+          if (existingPending.couponCode) {
+            try { await releaseCouponUseByCode(existingPending.couponCode); } catch { /* best-effort */ }
+          }
+        }
+      } catch (err) {
+        // POK lookup failed — keep reuse for create-order CF/timeout recovery.
+        logger.warn({
+          msg: "payment_reuse_pok_status_check_failed",
+          pokOrderId: existingPending.pokOrderId,
+          paymentId: existingPending.id,
+          err: err instanceof Error ? err.message : String(err),
+        });
+        reusable = true;
+      }
+
+      if (reusable) {
+        logger.info({
+          msg: "payment_reused",
+          type: "pok_order",
+          pokOrderId: existingPending.pokOrderId,
+          paymentId: existingPending.id,
+          userId,
+          vin: normalizedVin,
+          couponCode: appliedCoupon?.code ?? null,
+        });
+        sendJson(200, {
+          orderId: existingPending.pokOrderId,
+          paymentId: Number(existingPending.id),
+          finalPrice: chargeAmount,
+          discountAmount,
+          vin: normalizedVin,
+          currency,
+          pokEnv: pokConfig.env,
+          reused: true,
+        });
+        return;
+      }
     }
 
     const payable = await ensureVinPayableForPayment(userId, normalizedVin);

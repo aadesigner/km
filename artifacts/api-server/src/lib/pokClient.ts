@@ -27,7 +27,12 @@ export type PokSdkOrder = {
   originalAmount?: number;
   originalCurrencyCode?: string;
   isCompleted?: boolean;
+  isCanceled?: boolean;
   isRefunded?: boolean;
+  /** Detailed order lifecycle from Retrieve order / status. */
+  status?: string;
+  /** True when a prior guest pay attempt failed / was abandoned (POK). */
+  hasFailedPaymentFlow?: boolean;
   merchantCustomReference?: string | null;
   description?: string | null;
 };
@@ -112,8 +117,12 @@ export async function isPokConfiguredAsync(): Promise<boolean> {
 }
 
 let _tokenCache: { cacheKey: string; token: string; expiresAt: number } | null = null;
+/** One in-flight login per merchant key — prevents concurrent checkouts from thrashing auth. */
+const _loginInflight = new Map<string, Promise<string>>();
 
-export function clearPokTokenCache(): void {
+/** Clear cached token. If `onlyToken` is set, only clear when it still matches (avoid wiping a newer login). */
+export function clearPokTokenCache(onlyToken?: string): void {
+  if (onlyToken && _tokenCache && _tokenCache.token !== onlyToken) return;
   _tokenCache = null;
 }
 
@@ -123,44 +132,63 @@ async function login(config: PokConfig): Promise<string> {
     return _tokenCache.token;
   }
 
-  const resp = await fetch(`${config.baseUrl}/auth/sdk/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ keyId: config.keyId, keySecret: config.keySecret }),
-    signal: AbortSignal.timeout(5_000),
-  });
+  const existing = _loginInflight.get(cacheKey);
+  if (existing) return existing;
 
-  if (!resp.ok) {
-    const errText = await resp.text().catch(() => "");
-    throw new Error(`POK auth failed (${resp.status}): ${errText.slice(0, 200)}`);
+  const inflight = (async () => {
+    // Re-check after awaiting another waiter may have finished.
+    if (_tokenCache && _tokenCache.cacheKey === cacheKey && Date.now() < _tokenCache.expiresAt) {
+      return _tokenCache.token;
+    }
+
+    const resp = await fetch(`${config.baseUrl}/auth/sdk/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ keyId: config.keyId, keySecret: config.keySecret }),
+      signal: AbortSignal.timeout(5_000),
+    });
+
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => "");
+      throw new Error(`POK auth failed (${resp.status}): ${errText.slice(0, 200)}`);
+    }
+
+    const body = (await resp.json()) as PokEnvelope<{
+      accessToken?: string;
+      expiresIn?: number | string;
+      expiresAt?: string;
+    }>;
+
+    const token = body.data?.accessToken?.trim();
+    if (!token) throw new Error("POK auth response missing accessToken");
+
+    let expiresAt = Date.now() + 50 * 60_000;
+    const expiresInRaw = body.data?.expiresIn;
+    if (typeof expiresInRaw === "number" && Number.isFinite(expiresInRaw)) {
+      // Docs sometimes show ms (3600000), sometimes seconds — treat large values as ms.
+      const ms = expiresInRaw > 100_000 ? expiresInRaw : expiresInRaw * 1000;
+      expiresAt = Date.now() + Math.max(60_000, ms - 60_000);
+    } else if (typeof expiresInRaw === "string" && /^\d+$/.test(expiresInRaw)) {
+      const n = Number(expiresInRaw);
+      const ms = n > 100_000 ? n : n * 1000;
+      expiresAt = Date.now() + Math.max(60_000, ms - 60_000);
+    } else if (body.data?.expiresAt) {
+      const t = Date.parse(body.data.expiresAt);
+      if (Number.isFinite(t)) expiresAt = t - 60_000;
+    }
+
+    _tokenCache = { cacheKey, token, expiresAt };
+    return token;
+  })();
+
+  _loginInflight.set(cacheKey, inflight);
+  try {
+    return await inflight;
+  } finally {
+    if (_loginInflight.get(cacheKey) === inflight) {
+      _loginInflight.delete(cacheKey);
+    }
   }
-
-  const body = (await resp.json()) as PokEnvelope<{
-    accessToken?: string;
-    expiresIn?: number | string;
-    expiresAt?: string;
-  }>;
-
-  const token = body.data?.accessToken?.trim();
-  if (!token) throw new Error("POK auth response missing accessToken");
-
-  let expiresAt = Date.now() + 50 * 60_000;
-  const expiresInRaw = body.data?.expiresIn;
-  if (typeof expiresInRaw === "number" && Number.isFinite(expiresInRaw)) {
-    // Docs sometimes show ms (3600000), sometimes seconds — treat large values as ms.
-    const ms = expiresInRaw > 100_000 ? expiresInRaw : expiresInRaw * 1000;
-    expiresAt = Date.now() + Math.max(60_000, ms - 60_000);
-  } else if (typeof expiresInRaw === "string" && /^\d+$/.test(expiresInRaw)) {
-    const n = Number(expiresInRaw);
-    const ms = n > 100_000 ? n : n * 1000;
-    expiresAt = Date.now() + Math.max(60_000, ms - 60_000);
-  } else if (body.data?.expiresAt) {
-    const t = Date.parse(body.data.expiresAt);
-    if (Number.isFinite(t)) expiresAt = t - 60_000;
-  }
-
-  _tokenCache = { cacheKey, token, expiresAt };
-  return token;
 }
 
 export type PokFetchOptions = RequestInit & { retryAuth?: boolean; timeoutMs?: number };
@@ -183,7 +211,9 @@ async function pokFetch<T>(
   });
 
   if (resp.status === 401 && init?.retryAuth !== false) {
-    clearPokTokenCache();
+    // Only invalidate the token this request used — a parallel login may already
+    // have replaced the cache for another concurrent checkout.
+    clearPokTokenCache(token);
     return pokFetch(config, path, { ...init, retryAuth: false });
   }
 

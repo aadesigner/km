@@ -4,6 +4,8 @@ export type PokCheckoutSessionPhase = "created" | "confirm";
 
 export type PokCheckoutSession = {
   orderId: string;
+  /** Owner of this resume session — required to avoid cross-account resume. */
+  userId: string;
   vin?: string;
   /** credits checkout omits vin */
   kind?: "vin_report" | "credit_pack";
@@ -13,7 +15,7 @@ export type PokCheckoutSession = {
 
 const POK_ORDER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function readPokCheckoutSession(): PokCheckoutSession | null {
+export function readPokCheckoutSession(currentUserId?: string | null): PokCheckoutSession | null {
   if (typeof sessionStorage === "undefined") return null;
   let raw: string | null;
   try {
@@ -25,12 +27,22 @@ export function readPokCheckoutSession(): PokCheckoutSession | null {
   try {
     const parsed = JSON.parse(raw) as {
       orderId?: string;
+      userId?: string;
       vin?: string;
       kind?: string;
       phase?: string;
     };
     const orderId = parsed.orderId?.trim() ?? "";
-    if (!POK_ORDER_ID_RE.test(orderId)) return null;
+    const userId = parsed.userId?.trim() ?? "";
+    if (!POK_ORDER_ID_RE.test(orderId)) {
+      clearPokCheckoutSession();
+      return null;
+    }
+    // Legacy sessions without userId, or wrong account → drop (do not resume another user's order).
+    if (!userId || (currentUserId != null && currentUserId !== "" && userId !== currentUserId)) {
+      clearPokCheckoutSession();
+      return null;
+    }
     const kind =
       parsed.kind === "credit_pack" ? "credit_pack" as const
       : parsed.kind === "vin_report" ? "vin_report" as const
@@ -39,7 +51,7 @@ export function readPokCheckoutSession(): PokCheckoutSession | null {
       parsed.phase === "confirm" ? "confirm" as const
       : parsed.phase === "created" ? "created" as const
       : undefined;
-    return { orderId, vin: parsed.vin?.trim() || undefined, kind, phase };
+    return { orderId, userId, vin: parsed.vin?.trim() || undefined, kind, phase };
   } catch {
     return null;
   }
@@ -47,10 +59,13 @@ export function readPokCheckoutSession(): PokCheckoutSession | null {
 
 export function writePokCheckoutSession(session: PokCheckoutSession): void {
   if (typeof sessionStorage === "undefined") return;
+  const userId = session.userId?.trim() ?? "";
+  if (!userId) return;
   sessionStorage.setItem(
     POK_CHECKOUT_SESSION_KEY,
     JSON.stringify({
       orderId: session.orderId,
+      userId,
       vin: session.vin,
       kind: session.kind ?? (session.vin ? "vin_report" : "credit_pack"),
       phase: session.phase,

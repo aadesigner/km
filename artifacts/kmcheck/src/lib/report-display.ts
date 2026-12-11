@@ -779,6 +779,76 @@ function isExportMileageSource(source?: string | null): boolean {
   return EXPORT_MILEAGE_SOURCE_RE.test(source ?? "");
 }
 
+type ExportExtraLike = {
+  key?: string | null;
+  label?: string | null;
+  value?: string | null;
+  observedAt?: string | null;
+};
+
+function normalizeExportIsoDate(raw: string | null | undefined): string | null {
+  const text = cleanDisplayText(raw);
+  if (!text) return null;
+  const ymd = text.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+  if (ymd) {
+    const y = Number(ymd[1]);
+    const m = Number(ymd[2]);
+    const day = Number(ymd[3]);
+    if (y >= 1980 && y <= 2100 && m >= 1 && m <= 12 && day >= 1 && day <= 31) {
+      return `${ymd[1]}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+  }
+  if (looksLikeDateText(text)) return text.slice(0, 10);
+  return null;
+}
+
+function parseExportKmFromExtraValue(value: string | null | undefined): number | null {
+  const text = String(value ?? "");
+  if (!text.trim()) return null;
+  const digits = text.replace(/[^\d]/g, "");
+  if (!digits) return null;
+  const n = Number(digits);
+  if (!Number.isFinite(n) || n <= 0 || n >= 1_000_000) return null;
+  return Math.round(n);
+}
+
+/** Pull export date + km from mileage rows and/or kr_export_* extras (both required for charts). */
+export function resolveExportDeclarationReading(
+  mileage?: Array<{ date?: string | null; odometer?: number | null; source?: string | null }> | null,
+  extras?: ExportExtraLike[] | null,
+): { date: string; km: number | null } | null {
+  const exportMileage = (mileage ?? []).find(
+    (row) => isExportMileageSource(row.source) && cleanDisplayText(row.date),
+  );
+  let exportDate = normalizeExportIsoDate(exportMileage?.date);
+  let exportKm =
+    exportMileage?.odometer != null && Number.isFinite(Number(exportMileage.odometer))
+      ? Number(exportMileage.odometer)
+      : null;
+
+  for (const extra of extras ?? []) {
+    const blob = `${extra.key ?? ""} ${extra.label ?? ""}`.toLowerCase();
+    const observed = normalizeExportIsoDate(extra.observedAt);
+    if (!exportDate) {
+      if (/kr_export_date|export\s*date|export_declaration/.test(blob)) {
+        exportDate = normalizeExportIsoDate(extra.value) ?? observed ?? exportDate;
+      } else if (/kr_export_mileage|export\s*mileage/.test(blob) && observed) {
+        // Mileage extra often carries export_date on observedAt even when the date row is missing.
+        exportDate = observed;
+      }
+    }
+    if ((exportKm == null || exportKm <= 0) && /kr_export_mileage|export\s*mileage|export.*km/.test(blob)) {
+      exportKm = parseExportKmFromExtraValue(extra.value) ?? exportKm;
+    }
+  }
+
+  if (!exportDate) return null;
+  return {
+    date: exportDate,
+    km: exportKm != null && exportKm > 0 && exportKm < 1_000_000 ? Math.round(exportKm) : null,
+  };
+}
+
 /**
  * When export date/mileage only exist on the mileage timeline (or kr_export_* extras),
  * still surface them on the Korean registry timeline.
@@ -786,26 +856,17 @@ function isExportMileageSource(source?: string | null): boolean {
 export function ensureExportRegistryEvent<T extends RegistryHistoryLike>(
   registry: T[],
   mileage?: Array<{ date?: string | null; odometer?: number | null; source?: string | null }> | null,
-  extras?: Array<{
-    key?: string | null;
-    label?: string | null;
-    value?: string | null;
-    observedAt?: string | null;
-  }> | null,
+  extras?: ExportExtraLike[] | null,
 ): T[] {
-  const exportMileage = (mileage ?? []).find(
-    (row) => isExportMileageSource(row.source) && cleanDisplayText(row.date),
-  );
-  const exportKm =
-    exportMileage?.odometer != null && Number.isFinite(Number(exportMileage.odometer))
-      ? Number(exportMileage.odometer)
-      : null;
+  const reading = resolveExportDeclarationReading(mileage, extras);
+  const exportKm = reading?.km ?? null;
+  const exportDate = reading?.date ?? null;
 
   const existingIdx = registry.findIndex((row) => isExportRegistryEvent(row));
   if (existingIdx >= 0) {
     const existing = registry[existingIdx]!;
     const needsKm = (existing.mileage == null || existing.mileage <= 0) && exportKm != null && exportKm > 0;
-    const needsDate = !cleanDisplayText(existing.date) && cleanDisplayText(exportMileage?.date);
+    const needsDate = !cleanDisplayText(existing.date) && Boolean(exportDate);
     const hasMileageDetail = (existing.details ?? []).some((row) =>
       /mileage|odometer|주행거리|driving\s*distance/i.test(String(row.label ?? "")),
     );
@@ -815,7 +876,7 @@ export function ensureExportRegistryEvent<T extends RegistryHistoryLike>(
       && Number(needsKm ? exportKm : existing.mileage) > 0;
     if (!needsKm && !needsDate && !needsMileageDetail) return registry;
     const next = { ...existing } as T;
-    if (needsDate) next.date = cleanDisplayText(exportMileage?.date);
+    if (needsDate && exportDate) next.date = exportDate;
     const kmForCard = needsKm ? exportKm : existing.mileage;
     if (needsKm && exportKm != null) {
       next.mileage = exportKm;
@@ -834,39 +895,7 @@ export function ensureExportRegistryEvent<T extends RegistryHistoryLike>(
     return copy;
   }
 
-  let exportDate = cleanDisplayText(exportMileage?.date);
-  if (!exportDate) {
-    for (const extra of extras ?? []) {
-      const blob = `${extra.key ?? ""} ${extra.label ?? ""}`.toLowerCase();
-      if (!/kr_export_date|export\s*date|export_declaration/.test(blob)) continue;
-      const value = cleanDisplayText(extra.value);
-      if (value && looksLikeDateText(value)) {
-        exportDate = value;
-        break;
-      }
-      const observed = cleanDisplayText(extra.observedAt);
-      if (observed) {
-        exportDate = observed;
-        break;
-      }
-    }
-  }
   if (!exportDate) return registry;
-
-  let km = exportKm;
-  if (km == null) {
-    for (const extra of extras ?? []) {
-      const blob = `${extra.key ?? ""} ${extra.label ?? ""}`.toLowerCase();
-      if (!/kr_export_mileage|export\s*mileage|export.*km/.test(blob)) continue;
-      const digits = String(extra.value ?? "").replace(/[^\d]/g, "");
-      if (!digits) continue;
-      const n = Number(digits);
-      if (Number.isFinite(n) && n > 0) {
-        km = n;
-        break;
-      }
-    }
-  }
 
   return [
     ...registry,
@@ -874,10 +903,62 @@ export function ensureExportRegistryEvent<T extends RegistryHistoryLike>(
       date: exportDate,
       type: "export",
       title: "Export declaration",
-      subtitle: km != null ? `${km.toLocaleString()} km` : null,
-      mileage: km,
+      subtitle: exportKm != null ? `${exportKm.toLocaleString()} km` : null,
+      mileage: exportKm,
+      details: [
+        { label: "Date of occurrence", value: exportDate },
+        ...(exportKm != null
+          ? [{ label: "Mileage", value: `${exportKm.toLocaleString()} km` }]
+          : []),
+      ],
     } as T,
   ];
+}
+
+/**
+ * If Korea export record has a dated km reading but mileageHistory never got it
+ * (legacy payloads / date-format misses), inject an "Export declaration" row.
+ * Undated km stays in extras only — never invent a chart point without a day.
+ */
+export function ensureExportMileageHistory<T extends MileageHistoryLike>(
+  mileage: T[],
+  extras?: ExportExtraLike[] | null,
+  vehicleYear?: number | null,
+): T[] {
+  const reading = resolveExportDeclarationReading(mileage, extras);
+  if (!reading?.date || reading.km == null || reading.km <= 0) return mileage;
+
+  const already = mileage.some((row) => {
+    if (!isExportMileageSource(row.source)) return false;
+    const date = cleanDisplayText(row.date);
+    const odo = Number(row.odometer);
+    return date === reading.date && Number.isFinite(odo) && Math.round(odo) === reading.km;
+  });
+  if (already) return mileage;
+
+  const sameKmOtherSource = mileage.some((row) => {
+    const date = cleanDisplayText(row.date);
+    const odo = Number(row.odometer);
+    return date === reading.date && Number.isFinite(odo) && Math.round(odo) === reading.km;
+  });
+  // Same day+km already plotted (e.g. insurance) — still add export so the source shows,
+  // unless dedupe collapses it; prefer an explicit Export declaration label.
+  if (sameKmOtherSource && mileage.some((row) => isExportMileageSource(row.source))) {
+    return mileage;
+  }
+
+  return dedupeMileageHistory(
+    [
+      ...mileage,
+      {
+        date: reading.date,
+        odometer: reading.km,
+        unit: "km",
+        source: "Export declaration",
+      } as T,
+    ],
+    vehicleYear,
+  );
 }
 
 function mileageEntrySortKey(date: string | null | undefined, vehicleYear?: number | null): number {

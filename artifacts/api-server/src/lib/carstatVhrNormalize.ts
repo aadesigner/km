@@ -285,11 +285,37 @@ function dateOnly(raw: unknown): string | null {
   if (/^\d+$/.test(s.trim()) && !/^\d{8}$/.test(s.trim()) && !/^\d{10,13}$/.test(s.trim())) {
     return null;
   }
-  const iso = s.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (iso?.[1]) {
-    const y = Number(iso[1].slice(0, 4));
-    if (y >= 1980 && y <= 2100) return iso[1];
+  // ISO / KR dotted / slash year-first: 2024-02-01, 2024.02.01, 2024/02/01
+  const ymd = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+  if (ymd) {
+    const y = Number(ymd[1]);
+    const m = Number(ymd[2]);
+    const day = Number(ymd[3]);
+    if (y >= 1980 && y <= 2100 && m >= 1 && m <= 12 && day >= 1 && day <= 31) {
+      return `${ymd[1]}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
     return null;
+  }
+  // Compact YYYYMMDD (common in KR insurance payloads)
+  const compact = s.trim().match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (compact) {
+    const y = Number(compact[1]);
+    const m = Number(compact[2]);
+    const day = Number(compact[3]);
+    if (y >= 1980 && y <= 2100 && m >= 1 && m <= 12 && day >= 1 && day <= 31) {
+      return `${compact[1]}-${compact[2]}-${compact[3]}`;
+    }
+    return null;
+  }
+  // Hangul: 2024년 2월 1일 / 2024년02월01일
+  const hangul = s.match(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일?/);
+  if (hangul) {
+    const y = Number(hangul[1]);
+    const m = Number(hangul[2]);
+    const day = Number(hangul[3]);
+    if (y >= 1980 && y <= 2100 && m >= 1 && m <= 12 && day >= 1 && day <= 31) {
+      return `${hangul[1]}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
   }
   // "2026-10-24T12:00:00Z" already handled; also "24 Oct 2026" / "Oct 24, 2026"
   if (/[A-Za-z]/.test(s) || /^\d{1,2}[./]\d{1,2}[./]\d{2,4}$/.test(s)) {
@@ -3018,10 +3044,19 @@ export function normalizeCarstatVhrJsonPayloads(
             model = model ?? str(exportData.model_name);
             fuelType = fuelType ?? str(exportData.fuel_name);
             color = color ?? str(exportData.color_name);
-            const expOdo = num(exportData.mileage);
-            const exportDate = dateOnly(exportData.export_date);
+            const expOdo = plausibleOdometerKm(
+              parseKmish(exportData.mileage ?? exportData.km ?? exportData.odometer),
+            );
+            const exportDate = dateOnly(
+              exportData.export_date
+              ?? exportData.exported_at
+              ?? exportData.declaration_date
+              ?? exportData.exportDate
+              ?? exportData.date,
+            );
             if (expOdo != null) {
               if (odometer == null || expOdo > odometer) odometer = expOdo;
+              // Date + km → always mirror onto the mileage timeline (insurance rows alone are not enough).
               if (exportDate) {
                 mileageHistory.push({
                   date: exportDate,

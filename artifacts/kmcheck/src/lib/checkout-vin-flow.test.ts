@@ -79,30 +79,38 @@ describe("checkout prefill helpers", () => {
   });
 
   it("tracks PayPal session phase for resume", () => {
-    markPaypalCheckoutAwaitingApproval("abc12345", "1HGBH41JXMN109186");
-    expect(readPaypalCheckoutSession()).toEqual({
+    markPaypalCheckoutAwaitingApproval("abc12345", "1HGBH41JXMN109186", "user-a");
+    expect(readPaypalCheckoutSession("user-a")).toEqual({
       orderId: "ABC12345",
       vin: "1HGBH41JXMN109186",
+      userId: "user-a",
       phase: "approval",
     });
-    markPaypalCheckoutCapturePending("abc12345", "1HGBH41JXMN109186");
-    expect(readPaypalCheckoutSession()?.phase).toBe("capture");
-    expect(shouldResumePaypalCapture(readPaypalCheckoutSession()!)).toBe(true);
+    markPaypalCheckoutCapturePending("abc12345", "1HGBH41JXMN109186", "user-a");
+    expect(readPaypalCheckoutSession("user-a")?.phase).toBe("capture");
+    expect(shouldResumePaypalCapture(readPaypalCheckoutSession("user-a")!)).toBe(true);
   });
 
-  it("legacy PayPal sessions without phase restore approval UI, not capture", () => {
+  it("ignores another user's PayPal session", () => {
+    markPaypalCheckoutAwaitingApproval("abc12345", "1HGBH41JXMN109186", "user-a");
+    expect(readPaypalCheckoutSession("user-b")).toBeNull();
+    expect(sessionStorage.getItem(PAYPAL_CHECKOUT_SESSION_KEY)).toBeNull();
+  });
+
+  it("legacy PayPal sessions without userId are dropped", () => {
     sessionStorage.setItem(
       PAYPAL_CHECKOUT_SESSION_KEY,
-      JSON.stringify({ orderId: "ABC12345", vin: "1HGBH41JXMN109186" }),
+      JSON.stringify({ orderId: "ABC12345", vin: "1HGBH41JXMN109186", phase: "approval" }),
     );
-    const session = readPaypalCheckoutSession();
-    expect(session?.phase).toBeUndefined();
-    expect(shouldResumePaypalCapture(session!)).toBe(false);
+    expect(readPaypalCheckoutSession("user-a")).toBeNull();
   });
 
   it("rejects invalid PayPal session payloads", () => {
-    sessionStorage.setItem(PAYPAL_CHECKOUT_SESSION_KEY, JSON.stringify({ orderId: "x", vin: "short" }));
-    expect(readPaypalCheckoutSession()).toBeNull();
+    sessionStorage.setItem(
+      PAYPAL_CHECKOUT_SESSION_KEY,
+      JSON.stringify({ orderId: "x", vin: "short", userId: "user-a" }),
+    );
+    expect(readPaypalCheckoutSession("user-a")).toBeNull();
   });
 });
 

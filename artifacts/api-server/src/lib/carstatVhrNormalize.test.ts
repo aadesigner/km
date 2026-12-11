@@ -689,6 +689,55 @@ describe("carstatVhrNormalize", () => {
     expect(out.vehicleExtras?.some((x) => /euro\s*6/i.test(x.value ?? ""))).toBe(false);
   });
 
+  it("maps export_declaration dotted dates and comma mileage into history + registry", () => {
+    const out = normalizeCarstatVhrJsonPayloads(
+      [
+        {
+          schema_version: 2,
+          source: {
+            id: 68,
+            sections: [
+              {
+                type: "korean_insurance",
+                items: [
+                  {
+                    korea_section: "export_declaration",
+                    data: {
+                      status: "done",
+                      data: {
+                        export_date: "2024.06.15",
+                        mileage: "214,408",
+                        model_name: "K3",
+                        is_total_loss: false,
+                      },
+                    },
+                  },
+                  {
+                    korea_section: "mileage",
+                    data: {
+                      list: [
+                        { date: "2024-04-15", km: "200 000", source: "Car insurance company" },
+                      ],
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+      { vin: "KNAF241BEMA915413" },
+    );
+
+    expect(out.mileageHistory?.some(
+      (m) => m.odometer === 214_408 && m.source === "Export declaration" && m.date === "2024-06-15",
+    )).toBe(true);
+    expect(out.registryHistory?.some(
+      (e) => e.type === "export" && e.date === "2024-06-15" && e.mileage === 214_408,
+    )).toBe(true);
+    expect(out.vehicleExtras?.some((x) => x.label === "Export mileage")).toBe(true);
+  });
+
   it("maps korean_insurance sections into claims / owners / identity", () => {
     const out = normalizeCarstatVhrJsonPayloads([
       {

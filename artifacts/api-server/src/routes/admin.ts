@@ -173,6 +173,7 @@ import {
 } from "../lib/krwRate.js";
 import { invalidatePricingCache, invalidatePublicSettingsCache } from "./payments.js";
 import { clearPokTokenCache } from "../lib/pokClient.js";
+import { clearPaypalTokenCache } from "./payments.js";
 import { invalidatePluginSettingsCache } from "../lib/pluginSettingsCache.js";
 import { parseUserCountryCode } from "../lib/userCountry.js";
 import { parseUserPhone } from "../lib/userPhone.js";
@@ -2682,6 +2683,13 @@ router.patch("/admin/settings", requireAdmin, async (req, res) => {
     ) {
       clearPokTokenCache();
     }
+    if (
+      "paypalClientId" in updates
+      || "paypalClientSecret" in updates
+      || "paypalSandbox" in updates
+    ) {
+      clearPaypalTokenCache();
+    }
     const effective = await getEffectiveSystemSettings();
     res.json(sanitizeAdminSettings(effective ?? updated));
   } else {
@@ -2753,6 +2761,13 @@ router.patch("/admin/settings", requireAdmin, async (req, res) => {
       || "pokEnv" in updates
     ) {
       clearPokTokenCache();
+    }
+    if (
+      "paypalClientId" in updates
+      || "paypalClientSecret" in updates
+      || "paypalSandbox" in updates
+    ) {
+      clearPaypalTokenCache();
     }
     const effective = await getEffectiveSystemSettings();
     res.json(sanitizeAdminSettings(effective ?? created));

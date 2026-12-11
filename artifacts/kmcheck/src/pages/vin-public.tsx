@@ -137,6 +137,7 @@ import {
   sanitizeMileageHistory,
   ensureInitialRegistrationMileage,
   ensureRegistryMileageHistory,
+  ensureExportMileageHistory,
   ensureExportRegistryEvent,
   resolveFirstRegistrationDate,
   formatMileageHistorySource,
@@ -861,9 +862,13 @@ export default function VinPublic({ params }: Props) {
   );
   const mileageHistory = sortHistoryNewestFirst(
     ensureInitialRegistrationMileage(
-      ensureRegistryMileageHistory(
-        sanitizeMileageHistory(repairDatedRecords(data.mileageHistory, data.year), data.year),
-        registryForMileage,
+      ensureExportMileageHistory(
+        ensureRegistryMileageHistory(
+          sanitizeMileageHistory(repairDatedRecords(data.mileageHistory, data.year), data.year),
+          registryForMileage,
+          data.year,
+        ),
+        data.vehicleExtras,
         data.year,
       ),
       {
