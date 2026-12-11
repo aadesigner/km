@@ -127,23 +127,42 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
   const rootRef = useRef<HTMLDivElement>(null);
   const [svgLoaded, setSvgLoaded] = useState(false);
 
-  const hits = useMemo(() => parseCarDamageFromRepairExtras(extras), [extras]);
+  const hits = useMemo(() => {
+    try {
+      return parseCarDamageFromRepairExtras(extras ?? []);
+    } catch {
+      return [];
+    }
+  }, [extras]);
   const byZone = useMemo(() => {
     const map = new Map<CarDamageZoneId, CarDamageHit>();
     for (const hit of hits) map.set(hit.zone, hit);
     return map;
   }, [hits]);
 
-  /** Click-pinned zone (detail panel). */
+  /** Sticky selection — always a damaged zone when hits exist (never blank detail). */
   const [pinned, setPinned] = useState<CarDamageZoneId | null>(null);
-  /** Hover / pointer focus for fade emphasis. */
+  /** Hover / pointer focus for fade emphasis (temporary over sticky pin). */
   const [hoverZone, setHoverZone] = useState<CarDamageZoneId | null>(null);
+
+  // Keep pin on a valid hit; default to the first zone so the detail panel is never empty.
+  useEffect(() => {
+    if (!hits.length) {
+      setPinned(null);
+      setHoverZone(null);
+      return;
+    }
+    setPinned((prev) => (prev && hits.some((h) => h.zone === prev) ? prev : hits[0]!.zone));
+  }, [hits]);
 
   const focusZone =
     (hoverZone && byZone.has(hoverZone) ? hoverZone : null)
-    ?? (pinned && byZone.has(pinned) ? pinned : null);
+    ?? (pinned && byZone.has(pinned) ? pinned : null)
+    ?? hits[0]?.zone
+    ?? null;
   const activeHit = focusZone ? byZone.get(focusZone) ?? null : null;
-  const fading = focusZone != null;
+  // Dim siblings only while actively hovering / previewing another zone.
+  const fading = hoverZone != null && byZone.has(hoverZone);
 
   // Load the multi-view body map once
   useEffect(() => {
@@ -263,13 +282,11 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
     const damaged = byZone;
     const onClick = (e: Event) => {
       const zone = zoneFromTarget(e.target as Element | null);
+      // Only change selection on a damaged panel — empty clicks must not blank the detail.
       if (zone && damaged.has(zone)) {
         setPinned(zone);
-        setHoverZone(zone);
-        return;
+        setHoverZone(null);
       }
-      setPinned(null);
-      setHoverZone(null);
     };
     const onMove = (e: Event) => {
       const zone = zoneFromTarget(e.target as Element | null);
@@ -277,6 +294,7 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
       setHoverZone((prev) => (prev === next ? prev : next));
     };
     const onLeave = () => {
+      // Drop hover preview; sticky pin (or first hit) keeps the detail panel filled.
       setHoverZone((prev) => (prev == null ? prev : null));
     };
 
@@ -324,13 +342,12 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
     });
   }, [svgLoaded, byZone, focusZone, fading]);
 
-  // Click outside the whole diagram card clears pin + hover
+  // Outside the card: clear hover preview only — keep sticky selection.
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
       const root = rootRef.current;
       if (!root) return;
       if (e.target instanceof Node && !root.contains(e.target)) {
-        setPinned(null);
         setHoverZone(null);
       }
     };
@@ -432,7 +449,7 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
                         type="button"
                         onClick={() => {
                           setPinned(hit.zone);
-                          setHoverZone(hit.zone);
+                          setHoverZone(null);
                         }}
                         onMouseEnter={() => setHoverZone(hit.zone)}
                         onMouseLeave={() => setHoverZone(null)}
@@ -507,6 +524,7 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
                   </ul>
                 </div>
               ) : (
+                // Should be rare — sticky pin + first-hit fallback usually fill this.
                 <p className="text-[11px] text-muted-foreground">{t("damage_diagram_hover")}</p>
               )}
             </div>

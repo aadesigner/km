@@ -126,9 +126,10 @@ const MAX_POLL_MS = Math.max(
   30_000,
   Number(process.env.CARSTAT_VHR_MAX_POLL_MS ?? 180_000) || 180_000,
 );
+/** Status poll cadence while waiting on VHR generation (KR insurance etc.). */
 const POLL_INTERVAL_MS = Math.max(
   1_000,
-  Number(process.env.CARSTAT_VHR_POLL_MS ?? 1_500) || 1_500,
+  Number(process.env.CARSTAT_VHR_POLL_MS ?? 1_000) || 1_000,
 );
 
 export type CarstatVhrCheckPhase = "probe" | "fulfill";

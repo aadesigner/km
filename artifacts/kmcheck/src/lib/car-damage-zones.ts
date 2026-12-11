@@ -1,5 +1,6 @@
 /**
  * Map Korea repair-part / accident text onto body zones for the damage diagram.
+ * Handles inspection + insurance `kr_parts_*` extras (any word order).
  */
 
 export type DamageSeverity = "paint" | "repair" | "replace" | "sheet_metal";
@@ -36,8 +37,61 @@ const SEVERITY_RANK: Record<DamageSeverity, number> = {
   sheet_metal: 4,
 };
 
+/** Explicit zone / part_key tokens → zone (after underscore normalization). */
+const DIRECT_ZONE_ALIASES: Record<string, CarDamageZoneId> = {
+  front_bumper: "front_bumper",
+  rear_bumper: "rear_bumper",
+  grille: "grille",
+  hood: "hood",
+  bonnet: "hood",
+  trunk: "trunk",
+  tailgate: "trunk",
+  roof: "roof",
+  glass: "glass",
+  windshield: "glass",
+  front_fender_l: "front_fender_l",
+  front_fender_r: "front_fender_r",
+  front_fender_left: "front_fender_l",
+  front_fender_right: "front_fender_r",
+  left_front_fender: "front_fender_l",
+  right_front_fender: "front_fender_r",
+  front_left_fender: "front_fender_l",
+  front_right_fender: "front_fender_r",
+  rear_fender_l: "rear_fender_l",
+  rear_fender_r: "rear_fender_r",
+  rear_fender_left: "rear_fender_l",
+  rear_fender_right: "rear_fender_r",
+  left_rear_fender: "rear_fender_l",
+  right_rear_fender: "rear_fender_r",
+  rear_left_fender: "rear_fender_l",
+  rear_right_fender: "rear_fender_r",
+  rear_quarter_l: "rear_fender_l",
+  rear_quarter_r: "rear_fender_r",
+  quarter_panel_l: "rear_fender_l",
+  quarter_panel_r: "rear_fender_r",
+  front_door_l: "front_door_l",
+  front_door_r: "front_door_r",
+  front_door_left: "front_door_l",
+  front_door_right: "front_door_r",
+  left_front_door: "front_door_l",
+  right_front_door: "front_door_r",
+  rear_door_l: "rear_door_l",
+  rear_door_r: "rear_door_r",
+  rear_door_left: "rear_door_l",
+  rear_door_right: "rear_door_r",
+  left_rear_door: "rear_door_l",
+  right_rear_door: "rear_door_r",
+  side_sill_l: "side_sill_l",
+  side_sill_r: "side_sill_r",
+};
+
 function norm(s: string): string {
-  return s.trim().toLowerCase();
+  return s
+    .trim()
+    .toLowerCase()
+    .replace(/[_./|·-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function severityFromBlob(blob: string, categoryHint?: string | null): DamageSeverity {
@@ -56,87 +110,121 @@ function severityFromBlob(blob: string, categoryHint?: string | null): DamageSev
 }
 
 function sideFromBlob(blob: string): "l" | "r" | "both" {
-  if (/\b(left|lh|driver.?side|좌)\b/.test(blob)) return "l";
-  if (/\b(right|rh|passenger.?side|우)\b/.test(blob)) return "r";
+  // Parenthetical sides first: "(right)", "(R)", "(L)"
+  if (/\(\s*(right|r|rh)\s*\)/i.test(blob)) return "r";
+  if (/\(\s*(left|l|lh)\s*\)/i.test(blob)) return "l";
+  if (/\b(left|lh|driver.?side|운전석|좌측)\b/.test(blob) || /(?:^|[\s])좌(?:[\s]|$)/.test(blob)) {
+    return "l";
+  }
+  if (/\b(right|rh|passenger.?side|조수석|우측)\b/.test(blob) || /(?:^|[\s])우(?:[\s]|$)/.test(blob)) {
+    return "r";
+  }
+  // Trailing single-letter side from part keys: "rear fender r"
+  if (/\b(fender|door|bumper|sill|quarter|wing)\s+r\b/.test(blob)) return "r";
+  if (/\b(fender|door|bumper|sill|quarter|wing)\s+l\b/.test(blob)) return "l";
   return "both";
 }
 
-function zonesForPart(text: string): CarDamageZoneId[] {
+/** Front vs rear — word order agnostic ("rear right fender", "right rear door"). */
+function longitudinalFromBlob(blob: string): "front" | "rear" | null {
+  const hasFront = /\b(front|앞|프론트)\b/.test(blob);
+  // Quarter panels are rear body; "back panel" is trunk (handled separately).
+  const hasRear = /\b(rear|back|뒤|리어|쿼터|quarter)\b/.test(blob);
+  if (hasRear && !hasFront) return "rear";
+  if (hasFront && !hasRear) return "front";
+  if (hasFront && hasRear) {
+    const frontIdx = blob.search(/\b(front|앞|프론트)\b/);
+    const rearIdx = blob.search(/\b(rear|back|뒤|리어|쿼터|quarter)\b/);
+    if (frontIdx >= 0 && rearIdx >= 0) return rearIdx > frontIdx ? "rear" : "front";
+  }
+  return null;
+}
+
+function sidedZones(
+  side: "l" | "r" | "both",
+  left: CarDamageZoneId,
+  right: CarDamageZoneId,
+): CarDamageZoneId[] {
+  if (side === "l") return [left];
+  if (side === "r") return [right];
+  return [left, right];
+}
+
+function directZoneFromBlob(blob: string): CarDamageZoneId | null {
+  const compact = blob.replace(/\s+/g, "_");
+  if (DIRECT_ZONE_ALIASES[compact]) return DIRECT_ZONE_ALIASES[compact]!;
+  // Compact without spaces already handled; also try spaced → underscored tokens present as whole phrase
+  for (const [alias, zone] of Object.entries(DIRECT_ZONE_ALIASES)) {
+    const spaced = alias.replace(/_/g, " ");
+    if (blob === spaced || blob === alias) return zone;
+  }
+  return null;
+}
+
+/** Exported for tests — map one part label to diagram zone(s). */
+export function zonesForPart(text: string): CarDamageZoneId[] {
   const b = norm(text);
+  if (!b) return [];
+
+  const direct = directZoneFromBlob(b);
+  if (direct) return [direct];
+
+  // Hardware / sensors — never paint the whole door for a handle, etc.
+  if (
+    /\b(handle|hinge|molding|tpms|sensor|reflector|wiper)\b/.test(b)
+    && !/\b(fender|bumper|quarter|hood|trunk|grille|wing|sill|rocker)\b/.test(b)
+  ) {
+    return [];
+  }
+
   // Skip tiny non-body bits that clutter the diagram
   if (
-    /tpms|sensor|handle|trim(?! options)|molding|wheel|tire|lamp|light|glass \(left\)|glass \(right\)|quarter glass|number light|reflector|wiper/.test(
+    /trim(?! options)|wheel|tire|lamp|light|glass \(left\)|glass \(right\)|quarter glass|number light/.test(
       b,
     )
-    && !/door|bumper|fender|quarter|trunk|hood|bonnet|grille|side step|bumper cover/.test(b)
+    && !/door|bumper|fender|quarter|trunk|hood|bonnet|grille|side step|bumper cover|wing/.test(b)
   ) {
-    // lamps still map if clearly body-adjacent
     if (/head\s*lamp|headlight/.test(b)) {
-      const side = sideFromBlob(b);
-      if (side === "l") return ["front_fender_l"];
-      if (side === "r") return ["front_fender_r"];
-      return ["front_fender_l", "front_fender_r"];
+      return sidedZones(sideFromBlob(b), "front_fender_l", "front_fender_r");
     }
     if (/rear combination|tail\s*lamp|rear lamp/.test(b)) {
-      const side = sideFromBlob(b);
-      if (side === "l") return ["rear_fender_l"];
-      if (side === "r") return ["rear_fender_r"];
-      return ["rear_fender_l", "rear_fender_r"];
+      return sidedZones(sideFromBlob(b), "rear_fender_l", "rear_fender_r");
     }
     return [];
   }
 
-  if (/front bumper|전면 범퍼|프론트 범퍼/.test(b)) return ["front_bumper"];
-  if (/rear bumper|후면 범퍼|리어 범퍼/.test(b)) return ["rear_bumper"];
   if (/radiator grille|grille|그릴/.test(b)) return ["grille"];
   if (/bonnet|hood|후드|본넷/.test(b)) return ["hood"];
-  if (/trunk|boot|트렁크/.test(b)) return ["trunk"];
-  if (/back\s*panel|backdoor|테일게이트|테일 게이트/.test(b)) return ["trunk"];
+  if (/trunk|boot|트렁크|tailgate|테일게이트|테일 게이트/.test(b)) return ["trunk"];
+  if (/back\s*panel|backdoor/.test(b)) return ["trunk"];
   if (/roof|루프|sunroof/.test(b)) return ["roof"];
   if (/windshield|windscreen|rear window|유리/.test(b) && !/door glass/.test(b)) return ["glass"];
 
   const side = sideFromBlob(b);
+  const long = longitudinalFromBlob(b);
+
+  // Bumpers — word-order agnostic ("rear right bumper", "bumper rear")
+  if (/\bbumper\b|범퍼/.test(b)) {
+    if (long === "rear") return ["rear_bumper"];
+    return ["front_bumper"];
+  }
 
   if (/side step|사이드.?스텝|sill|rocker/.test(b)) {
-    if (side === "l") return ["side_sill_l"];
-    if (side === "r") return ["side_sill_r"];
-    return ["side_sill_l", "side_sill_r"];
+    return sidedZones(side, "side_sill_l", "side_sill_r");
   }
 
-  if (/front door|프론트 도어|앞문/.test(b)) {
-    if (side === "l") return ["front_door_l"];
-    if (side === "r") return ["front_door_r"];
-    return ["front_door_l", "front_door_r"];
+  // Doors — do not require contiguous "rear door" (fails on "Rear right door").
+  if (/\bdoor\b|도어/.test(b) && !/tailgate|trunk/.test(b)) {
+    if (long === "rear") return sidedZones(side, "rear_door_l", "rear_door_r");
+    return sidedZones(side, "front_door_l", "front_door_r");
   }
 
-  if (/rear door|리어 도어|뒷문/.test(b)) {
-    if (side === "l") return ["rear_door_l"];
-    if (side === "r") return ["rear_door_r"];
-    return ["rear_door_l", "rear_door_r"];
-  }
-
-  if (/front fender|프론트 펜더|앞 펜더/.test(b)) {
-    if (side === "l") return ["front_fender_l"];
-    if (side === "r") return ["front_fender_r"];
-    return ["front_fender_l", "front_fender_r"];
-  }
-
-  if (/rear fender|quarter|리어 펜더|쿼터|rear quarter/.test(b)) {
-    if (side === "l") return ["rear_fender_l"];
-    if (side === "r") return ["rear_fender_r"];
-    return ["rear_fender_l", "rear_fender_r"];
-  }
-
-  if (/\bdoor\b/.test(b)) {
-    if (side === "l") return ["front_door_l"];
-    if (side === "r") return ["front_door_r"];
-    return ["front_door_l", "front_door_r"];
-  }
-
-  if (/\bfender\b/.test(b)) {
-    if (side === "l") return ["front_fender_l"];
-    if (side === "r") return ["front_fender_r"];
-    return ["front_fender_l", "front_fender_r"];
+  // Fenders / quarters — "Rear right fender" must not fall through to front.
+  if (/\bfender\b|펜더|휀다|wing|quarter|쿼터/.test(b)) {
+    if (long === "rear" || /\bquarter\b|쿼터/.test(b)) {
+      return sidedZones(side, "rear_fender_l", "rear_fender_r");
+    }
+    return sidedZones(side, "front_fender_l", "front_fender_r");
   }
 
   return [];
@@ -184,8 +272,10 @@ function partDedupeKey(label: string): string {
 }
 
 export function parseCarDamageFromRepairExtras(
-  extras: Array<{ key?: string | null; label?: string | null; value?: string | null }>,
+  extras: Array<{ key?: string | null; label?: string | null; value?: string | null }> | null | undefined,
 ): CarDamageHit[] {
+  if (!Array.isArray(extras) || extras.length === 0) return [];
+
   const byZone = new Map<CarDamageZoneId, CarDamageHit>();
 
   const bump = (zone: CarDamageZoneId, severity: DamageSeverity, label: string) => {
@@ -206,12 +296,15 @@ export function parseCarDamageFromRepairExtras(
   };
 
   for (const row of extras) {
-    const key = row.key ?? "";
-    const label = row.label ?? "";
+    if (!row || typeof row !== "object") continue;
+    const key = typeof row.key === "string" ? row.key : "";
+    const label = typeof row.label === "string" ? row.label : "";
+    const value = typeof row.value === "string" ? row.value : "";
+    if (!value.trim()) continue;
     if (!/kr_parts_|repair parts|all repaired/i.test(`${key} ${label}`)) continue;
     if (/kr_parts_all|all repaired/i.test(`${key} ${label}`)) continue; // prefer category rows
     const hint = categoryHintFromKeyOrLabel(key, label);
-    for (const item of splitPartItems(row.value ?? "")) {
+    for (const item of splitPartItems(value)) {
       const severity = severityFromBlob(item, hint);
       for (const zone of zonesForPart(item)) {
         bump(zone, severity, item);

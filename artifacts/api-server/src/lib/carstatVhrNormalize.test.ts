@@ -1068,14 +1068,81 @@ describe("carstatVhrNormalize", () => {
     expect(out.accidents?.some((a) => /Front Bumper|Cosmetic|body repair/i.test(`${a.description ?? ""} ${a.primaryDamage ?? ""}`))).toBe(false);
     expect(out.serviceHistory?.some((s) => s.title === "Vehicle inspection")).toBe(true);
     expect(out.serviceHistory?.find((s) => s.title === "Vehicle inspection")?.mileage).toBe(93420);
-    expect(out.otherMedia?.some((m) => m.url.includes("/vhr/media/demo.webp"))).toBe(true);
+    expect(out.photos).toContain("https://v-h-r.b-cdn.net/vhr/media/demo.webp");
+    expect(out.photosHd).toContain("https://v-h-r.b-cdn.net/vhr/media/demo.webp");
     expect(out.otherMedia?.some((m) => m.url.includes("/vhr/documents/demo-report.pdf"))).toBe(true);
     expect(out.otherMedia?.find((m) => m.url.includes(".pdf"))?.label).toBe("demonstration-report.pdf");
     expect(out.otherMedia?.every((m) => m.source === "inspection")).toBe(true);
-    expect(out.photos?.some((p) => p.includes("v-h-r.b-cdn.net"))).toBeFalsy();
+    expect(out.otherMedia?.some((m) => m.url.includes("/vhr/media/demo.webp"))).toBe(false);
     // Body-panel issues land in kr_parts_* extras (label + value), not a flat "Front Bumper" row.
     expect(out.vehicleExtras?.some((x) => /Front Bumper/i.test(`${x.label ?? ""} ${x.value ?? ""}`))).toBe(true);
     expect(hasStructuredVhrReport({ ...out, dataSource: "carstat_vhr" })).toBe(true);
+  });
+
+  it("maps Carstat inspection media.external_url into main photos (docs stay in otherMedia)", () => {
+    const out = normalizeCarstatVhrJsonPayloads([
+      {
+        schema_version: 2,
+        source: {
+          id: 4,
+          sections: [
+            {
+              type: "inspections",
+              items: [
+                {
+                  inspected_at: "2025-11-02T08:00:00Z",
+                  vehicle_snapshot: {
+                    make: "Kia",
+                    model: "K5",
+                    year: 2021,
+                    odometer: { value: 42100, unit: "km" },
+                  },
+                  // Real Carstat inspection objects ship public CDN links as external_url.
+                  media: [
+                    {
+                      id: "m1",
+                      type_key: "photo",
+                      external_url: "https://v-h-r.b-cdn.net/vhr/media/real-car-1.webp",
+                      local_path: "/var/private/not-public.jpg",
+                      original_name: "front.jpg",
+                    },
+                    {
+                      id: "m2",
+                      type_key: "photo",
+                      external_url: "https://v-h-r.b-cdn.net/vhr/media/real-car-2.webp",
+                      original_name: "side.jpg",
+                    },
+                  ],
+                  files: [
+                    {
+                      id: "f1",
+                      type_key: "inspection_report",
+                      external_url: "https://v-h-r.b-cdn.net/vhr/documents/real-report.pdf",
+                      original_name: "inspection.pdf",
+                      extension: "pdf",
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ]);
+
+    expect(out.photos).toEqual([
+      "https://v-h-r.b-cdn.net/vhr/media/real-car-1.webp",
+      "https://v-h-r.b-cdn.net/vhr/media/real-car-2.webp",
+    ]);
+    expect(out.photosHd).toEqual([
+      "https://v-h-r.b-cdn.net/vhr/media/real-car-1.webp",
+      "https://v-h-r.b-cdn.net/vhr/media/real-car-2.webp",
+    ]);
+    expect(out.otherMedia?.map((m) => m.url)).toEqual([
+      "https://v-h-r.b-cdn.net/vhr/documents/real-report.pdf",
+    ]);
+    expect(out.otherMedia?.every((m) => m.source === "inspection")).toBe(true);
+    expect(JSON.stringify(out)).not.toMatch(/\/var\/private/);
   });
 
   it("does not stamp KRW-scale listing prices onto Vehicle inspection mileage", () => {
@@ -1534,6 +1601,14 @@ describe("carstatVhrNormalize", () => {
                 },
                 {
                   result_key: "issue",
+                  visual_map_id: "body_map",
+                  // No part_label — diagram must still get a readable rear-right fender name.
+                  part_key: "rear_fender_r",
+                  description: "Replaced",
+                  issue_type_keys: ["replaced"],
+                },
+                {
+                  result_key: "issue",
                   block_key: "exterior",
                   part_label: "Front bumper",
                   description: "Painted again",
@@ -1575,6 +1650,9 @@ describe("carstatVhrNormalize", () => {
     expect((paint?.value ?? "").split(";").filter((p) => /front bumper/i.test(p)).length).toBe(1);
     expect(replace?.value).toMatch(/Hood/i);
     expect((replace?.value ?? "").split(";").filter((p) => /hood/i.test(p)).length).toBe(1);
+    // part_key rear_fender_r → human "Rear Fender Right" (not a raw snake key)
+    expect(replace?.value).toMatch(/Rear Fender Right/i);
+    expect(replace?.value).not.toMatch(/rear_fender_r/i);
   });
 
   it("merges auction archives + Korean insurance into one coherent report", () => {

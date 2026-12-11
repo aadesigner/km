@@ -63,6 +63,57 @@ function pushOtherMedia(
   });
 }
 
+/** Resolve a public media URL from a Carstat media/file row (never local_path). */
+function mediaEntryPublicUrl(entry: unknown): {
+  url: string | null;
+  hdUrl: string | null;
+  label: string | null;
+  typeHint: string | null;
+} {
+  if (typeof entry === "string") {
+    return { url: str(entry), hdUrl: null, label: null, typeHint: null };
+  }
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+    return { url: null, hdUrl: null, label: null, typeHint: null };
+  }
+  const row = entry as Record<string, unknown>;
+  // Carstat inspection/history media uses `external_url` (public CDN).
+  // `local_path` / `server_id` are not browser-reachable — never invent URLs from them.
+  const url =
+    str(row.external_url)
+    ?? str(row.image)
+    ?? str(row.url)
+    ?? str(row.src)
+    ?? str(row.href)
+    ?? str(row.thumbnail_url)
+    ?? str(row.original_url)
+    ?? str(row.hd_url)
+    ?? str(row.file_url)
+    ?? str(row.pdf_url);
+  const hd =
+    str(row.hd_url)
+    ?? str(row.original_url)
+    ?? str(row.file_url);
+  const label =
+    str(row.label)
+    ?? str(row.title)
+    ?? str(row.original_name)
+    ?? str(row.name)
+    ?? str(row.filename)
+    ?? str(row.description)
+    ?? str(row.type_key)
+    ?? str(row.type)
+    ?? null;
+  const typeHint =
+    str(row.kind)
+    ?? str(row.type_key)
+    ?? str(row.type)
+    ?? str(row.extension)
+    ?? str(row.mime_type)
+    ?? str(row.content_type);
+  return { url, hdUrl: hd && hd !== url ? hd : null, label, typeHint };
+}
+
 /** Collect media/documents/attachments/files arrays from one object (inspection / insurance). */
 function collectOtherMediaFromRecord(
   list: OtherMediaItem[],
@@ -82,46 +133,62 @@ function collectOtherMediaFromRecord(
     const raw = record[bag.key];
     if (!Array.isArray(raw)) continue;
     for (const entry of raw) {
-      if (typeof entry === "string") {
-        pushOtherMedia(list, entry, { source, kindHint: bag.kindHint });
-        continue;
-      }
-      if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
-      const row = entry as Record<string, unknown>;
-      const url =
-        str(row.image)
-        ?? str(row.url)
-        ?? str(row.src)
-        ?? str(row.href)
-        ?? str(row.thumbnail_url)
-        ?? str(row.original_url)
-        ?? str(row.hd_url)
-        ?? str(row.file_url)
-        ?? str(row.pdf_url);
-      const hd = str(row.hd_url) ?? str(row.original_url) ?? str(row.file_url);
-      const label =
-        str(row.label)
-        ?? str(row.title)
-        ?? str(row.original_name)
-        ?? str(row.name)
-        ?? str(row.filename)
-        ?? str(row.description)
-        ?? str(row.type_key)
-        ?? str(row.type)
-        ?? null;
-      const typeHint =
-        bag.kindHint
-        ?? str(row.kind)
-        ?? str(row.type_key)
-        ?? str(row.type)
-        ?? str(row.extension)
-        ?? str(row.mime_type)
-        ?? str(row.content_type);
+      const { url, hdUrl, label, typeHint } = mediaEntryPublicUrl(entry);
       pushOtherMedia(list, url, {
-        hdUrl: hd,
+        hdUrl,
         label,
         source,
-        kindHint: typeHint,
+        kindHint: bag.kindHint ?? typeHint,
+      });
+    }
+  }
+}
+
+/**
+ * Inspection car photos → main gallery; PDFs/docs → otherMedia only.
+ * (Users expect inspection vehicle photos in the hero, not buried under “other”.)
+ */
+function collectInspectionPhotosAndDocs(
+  photos: string[],
+  photosHd: string[],
+  otherMedia: OtherMediaItem[],
+  record: Record<string, unknown> | null | undefined,
+): void {
+  if (!record) return;
+  const imageBags = ["media", "images", "photos"] as const;
+  const docBags = ["documents", "attachments", "files"] as const;
+
+  for (const key of imageBags) {
+    const raw = record[key];
+    if (!Array.isArray(raw)) continue;
+    for (const entry of raw) {
+      const { url, hdUrl, label, typeHint } = mediaEntryPublicUrl(entry);
+      if (!url) continue;
+      if (otherMediaKind(url, typeHint ?? label) === "document") {
+        pushOtherMedia(otherMedia, url, {
+          hdUrl,
+          label,
+          source: "inspection",
+          kindHint: typeHint ?? "document",
+        });
+        continue;
+      }
+      if (!photos.includes(url)) photos.push(url);
+      const hd = hdUrl && hdUrl !== url ? hdUrl : url;
+      if (!photosHd.includes(hd)) photosHd.push(hd);
+    }
+  }
+
+  for (const key of docBags) {
+    const raw = record[key];
+    if (!Array.isArray(raw)) continue;
+    for (const entry of raw) {
+      const { url, hdUrl, label, typeHint } = mediaEntryPublicUrl(entry);
+      pushOtherMedia(otherMedia, url, {
+        hdUrl,
+        label,
+        source: "inspection",
+        kindHint: typeHint ?? "document",
       });
     }
   }
@@ -704,12 +771,25 @@ function repairPartCategoryFromIssueTypes(
   return "repair";
 }
 
+/**
+ * Humanize inspection/insurance part labels for the body diagram.
+ * Expands snake_case keys (`rear_fender_r`) and keeps readable panel names.
+ */
 function normalizeRepairPartName(raw: string): string {
-  return raw
+  let s = raw
     .replace(/_/g, " ")
+    .replace(/[./|·-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+    .toLowerCase();
+  if (!s) return "";
+  // Trailing side letters from part_keys: "rear fender r" → "rear fender right"
+  s = s
+    .replace(/\b(front|rear)\s+(fender|door|bumper|sill|quarter|wing)\s+r\b/g, "$1 $2 right")
+    .replace(/\b(front|rear)\s+(fender|door|bumper|sill|quarter|wing)\s+l\b/g, "$1 $2 left")
+    .replace(/\b(fender|door|bumper|sill|quarter|wing)\s+r\b/g, "$1 right")
+    .replace(/\b(fender|door|bumper|sill|quarter|wing)\s+l\b/g, "$1 left");
+  return s.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 /** Skip pure numeric part codes (UI would mis-read them as dates). */
@@ -2101,8 +2181,8 @@ export function normalizeCarstatVhrJsonPayloads(
                 : null;
 
             if (allowFullKoreanListingDossier) {
-              collectOtherMediaFromRecord(otherMedia, inspect, "inspection");
-              collectOtherMediaFromRecord(otherMedia, inspectOuter, "inspection");
+              collectInspectionPhotosAndDocs(photos, photosHd, otherMedia, inspect);
+              collectInspectionPhotosAndDocs(photos, photosHd, otherMedia, inspectOuter);
               collectOtherMediaFromRecord(otherMedia, insurance, "korean_insurance");
             }
 
@@ -2316,8 +2396,8 @@ export function normalizeCarstatVhrJsonPayloads(
             }
           }
 
-          // Inspection / dossier media belongs under “Other images & documents”, not the hero gallery.
-          collectOtherMediaFromRecord(otherMedia, item, "inspection");
+          // Inspection car photos → main gallery; PDFs stay under other documents.
+          collectInspectionPhotosAndDocs(photos, photosHd, otherMedia, item);
 
           // Source claims: inspection findings stay in extras / registry — never invent
           // accident-history rows from panel/simple-repair notes (WMI country must not leak).
@@ -2412,9 +2492,10 @@ export function normalizeCarstatVhrJsonPayloads(
               : [];
             // Body-map / exterior panel damage → kr_parts_* for our diagram (merged, no dupes).
             if (isInspectionBodyDamageItem(row)) {
+              // Prefer human part_label; fall back to expanded part_key (rear_fender_r → Rear Fender Right).
               const partName =
                 str(row.part_label)
-                ?? titleCaseLabel(str(row.part_key))
+                ?? (str(row.part_key) ? normalizeRepairPartName(str(row.part_key)!) : null)
                 ?? label;
               if (partName) {
                 pushRepairPartExtra(

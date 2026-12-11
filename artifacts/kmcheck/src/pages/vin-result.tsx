@@ -661,7 +661,10 @@ export default function VinResult({ params }: Props) {
 
   const isFulfilling = lookup?.status === "fulfilling";
 
-  useVinPendingPublishWait(lookup, !!lookup && lookup.status === "pending_manual");
+  useVinPendingPublishWait(
+    lookup,
+    !!lookup && (lookup.status === "pending_manual" || lookup.status === "fulfilling"),
+  );
 
   if (isLoadingInitial) {
     return (

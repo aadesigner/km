@@ -34,6 +34,7 @@ import {
 import { createConcurrencyLimiter } from "./batchAsync.js";
 import { warmUsaHtmlStore } from "./carstatUsaHtmlStore.js";
 import { warmVhrHtmlStore } from "./carstatVhrHtmlStore.js";
+import { notifyVinLookupPublished } from "./vinLookupNotify.js";
 
 /**
  * Persist USA HTML snapshot before the client hits /html-proxy.
@@ -217,6 +218,8 @@ async function completeLookupFromCatalog(
   if (!input.skipReadyEmail) {
     void fireVinReadyEmailForUser(lookupId, input.normalizedVin, stampedData, input.user, input.resolvedPayment);
   }
+  // Wake VIN page long-polls — delivery UX only (no payment/provider change).
+  notifyVinLookupPublished(input.normalizedVin);
   logger.info({
     msg: "vin_lookup_hit",
     source: "catalog_async",
@@ -278,6 +281,7 @@ async function runProviderFulfillmentJob(lookupId: number, input: ProviderFulfil
         if (!input.skipReadyEmail) {
           void fireVinReadyEmailForUser(lookupId, normalizedVin, stampedData, user, resolvedPayment);
         }
+        notifyVinLookupPublished(normalizedVin);
         logger.info({ msg: "vin_lookup_hit", source: "cache_async", vin: normalizedVin, userId, lookupId });
         return;
       }
@@ -349,6 +353,7 @@ async function runProviderFulfillmentJob(lookupId: number, input: ProviderFulfil
         if (!input.skipReadyEmail) {
           void fireVinReadyEmailForUser(lookupId, normalizedVin, stampedData, user, resolvedPayment);
         }
+        notifyVinLookupPublished(normalizedVin);
         logger.info({ msg: "vin_lookup_hit", source: "provider_async", vin: normalizedVin, userId, lookupId });
     });
   } catch (err) {
@@ -391,6 +396,7 @@ async function runProviderFulfillmentJob(lookupId: number, input: ProviderFulfil
           void countFreeCoupon(freeCouponPaymentId, freeCouponCode);
         }
         // Manual pending fallback: no customer email until admin publishes.
+        notifyVinLookupPublished(normalizedVin);
         logger.info({
           msg: "vin_lookup_hit",
           source: "manual_pending_async_fallback",
@@ -409,6 +415,7 @@ async function runProviderFulfillmentJob(lookupId: number, input: ProviderFulfil
       status: "error",
       updatedAt: new Date(),
     }).where(and(eq(vinLookupsTable.id, lookupId), eq(vinLookupsTable.status, VIN_FULFILLING_STATUS)));
+    notifyVinLookupPublished(normalizedVin);
 
     if (resolvedPaymentId) {
       try {

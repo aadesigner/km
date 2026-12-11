@@ -1,4 +1,4 @@
-/** In-process waiters — wakes client long-polls when admin publishes a pending VIN. */
+/** In-process waiters — wakes client long-polls on pending publish or fulfill complete. */
 
 type Waiter = {
   resolve: () => void;
@@ -32,7 +32,7 @@ export function waitForVinLookupPublish(vin: string, timeoutMs: number): Promise
   });
 }
 
-/** Call after pending VIN is published — releases waiting report tabs for this VIN. */
+/** Call after pending publish or provider fulfill finishes — releases waiting report tabs. */
 export function notifyVinLookupPublished(vin: string): void {
   const key = vinKey(vin);
   const set = waitersByVin.get(key);

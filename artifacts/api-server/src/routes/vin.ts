@@ -1162,7 +1162,7 @@ router.get("/vin/resolve/:id", requireAuth, async (req, res) => {
   res.json({ vin: row.vin });
 });
 
-// GET /vin/wait-update/:vin — long-poll while pending_manual; wakes on admin publish only
+// GET /vin/wait-update/:vin — long-poll while fulfilling / pending_manual; wakes on status change
 router.get("/vin/wait-update/:vin", requireAuth, async (req, res) => {
   const vin = String(req.params.vin ?? "").toUpperCase();
   if (!VIN_RE.test(vin)) {
@@ -1181,8 +1181,12 @@ router.get("/vin/wait-update/:vin", requireAuth, async (req, res) => {
     .where(eq(usersTable.id, userId))
     .limit(1);
 
+  const isWaitingStatus = (status: string | null | undefined) =>
+    status === "pending_manual" || status === VIN_FULFILLING_STATUS;
+
   const loadClientLookup = async () => {
-    const row = await findCompleteUserLookup(userId, vin);
+    // Include fulfilling/error so provider delivery can wake the report tab instantly.
+    const row = await findUserVinLookupForServe(userId, vin);
     if (!row) return null;
     if (row.userId !== userId && !user?.isAdmin) return null;
     const rawData = row.data as Record<string, unknown> | null;
@@ -1198,14 +1202,14 @@ router.get("/vin/wait-update/:vin", requireAuth, async (req, res) => {
     return Number.isFinite(t) ? t : 0;
   };
 
-  let current = await findCompleteUserLookup(userId, vin);
+  let current = await findUserVinLookupForServe(userId, vin);
   if (!current || (current.userId !== userId && !user?.isAdmin)) {
     res.status(404).json({ error: "VIN lookup not found" });
     return;
   }
 
   const alreadyChanged =
-    current.status !== "pending_manual" || lookupMs(current) > since;
+    !isWaitingStatus(current.status) || lookupMs(current) > since;
 
   if (alreadyChanged) {
     res.setHeader("Cache-Control", "private, no-store");
@@ -1219,14 +1223,14 @@ router.get("/vin/wait-update/:vin", requireAuth, async (req, res) => {
   await waitForVinLookupPublish(vin, 55_000);
   if (closed) return;
 
-  current = await findCompleteUserLookup(userId, vin);
+  current = await findUserVinLookupForServe(userId, vin);
   if (!current) {
     res.setHeader("Cache-Control", "private, no-store");
     res.json({ changed: false });
     return;
   }
 
-  const changed = current.status !== "pending_manual" || lookupMs(current) > since;
+  const changed = !isWaitingStatus(current.status) || lookupMs(current) > since;
   res.setHeader("Cache-Control", "private, no-store");
   res.json({
     changed,
