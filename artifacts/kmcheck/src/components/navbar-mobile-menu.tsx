@@ -171,7 +171,7 @@ export function NavbarMobileMenu({
         speed="fast"
         overlayClassName="z-[110]"
         className={cn(
-          "z-[110] w-[min(300px,88vw)] gap-0 p-0 flex flex-col overflow-hidden",
+          "z-[110] w-[min(300px,88vw)] gap-0 p-0 flex flex-col overflow-hidden [&>button]:hidden",
           "h-[100dvh] max-h-[100dvh] border-l border-border/60 bg-background shadow-xl shadow-black/15",
         )}
         onOpenAutoFocus={(e) => e.preventDefault()}

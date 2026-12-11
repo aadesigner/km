@@ -188,6 +188,15 @@ function formatTxDate(iso: string): { day: string; time: string } {
   };
 }
 
+function kindLabel(kind: string | null | undefined): string {
+  switch (kind) {
+    case "credit_pack": return "Credit pack";
+    case "credit_redemption": return "Credit redeem";
+    case "vin_report": return "VIN report";
+    default: return kind ? kind.replace(/_/g, " ") : "Payment";
+  }
+}
+
 function netProfitFor(tx: AdminTransaction): number | null {
   if (!(tx.status === "completed" || tx.status === "revoked")) return null;
   if (!(Number(tx.amount) > 0)) return null;
@@ -504,7 +513,7 @@ function TransactionDetailSheet({
                   </DetailRow>
                 </>
               ) : null}
-              {tx.kind ? <DetailRow label="Kind"><span className="font-mono text-xs">{tx.kind}</span></DetailRow> : null}
+              {tx.kind ? <DetailRow label="Kind">{kindLabel(tx.kind)}</DetailRow> : null}
             </dl>
           </section>
 
@@ -570,14 +579,15 @@ function TransactionDetailSheet({
           </section>
 
           {fullAdmin ? (
-            <div className="flex gap-2 pt-1">
+            <div className="pt-1">
               <Button
                 variant="outline"
-                className="flex-1 gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/10"
+                size="sm"
+                className="h-8 gap-1.5 px-2.5 text-xs text-destructive border-destructive/30 hover:bg-destructive/10"
                 onClick={() => onVoid(tx)}
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                Void transaction
+                <Trash2 className="h-3 w-3" />
+                Void
               </Button>
             </div>
           ) : null}
