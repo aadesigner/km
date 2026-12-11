@@ -381,34 +381,65 @@ export function CarstatUsaPdfReport({
       )}
 
       {proxyPath ? (
-        <div
+        <aside
           className={cn(
-            "rounded-xl border border-amber-500/40 bg-amber-500/[0.10]",
-            "px-3.5 py-3 sm:px-4 sm:py-3.5",
-            "flex items-start gap-3 shadow-sm",
+            "relative overflow-hidden rounded-2xl border border-border/70 bg-card",
+            "shadow-sm dark:shadow-[0_4px_20px_-8px_rgba(0,0,0,0.35)]",
           )}
           role="status"
           aria-live="polite"
         >
-          <div className="mt-0.5 h-9 w-9 rounded-lg bg-amber-500/20 flex items-center justify-center shrink-0">
-            <Info className="h-4 w-4 text-amber-800 dark:text-amber-300" aria-hidden />
-          </div>
-          <div className="min-w-0 flex-1 space-y-2">
-            <p className="text-sm sm:text-[15px] font-semibold text-foreground leading-snug">
-              {t("usa_report_units_notice_title")}
-            </p>
-            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
-              <div className="inline-flex items-center gap-2 rounded-lg border border-amber-500/25 bg-background/80 dark:bg-background/50 px-2.5 py-1.5 text-xs sm:text-sm text-foreground">
-                <Gauge className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
-                <span className="leading-snug font-medium">{t("usa_report_units_notice_miles")}</span>
-              </div>
-              <div className="inline-flex items-center gap-2 rounded-lg border border-amber-500/25 bg-background/80 dark:bg-background/50 px-2.5 py-1.5 text-xs sm:text-sm text-foreground">
-                <CalendarDays className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
-                <span className="leading-snug font-medium">{t("usa_report_units_notice_dates")}</span>
+          <div
+            aria-hidden
+            className="absolute inset-x-0 top-0 z-10 h-[2px] bg-gradient-to-r from-primary/70 via-primary to-primary/35"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-primary/[0.08] blur-3xl"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -left-8 bottom-[-2rem] h-24 w-24 rounded-full bg-primary/[0.05] blur-2xl"
+          />
+          <div className="relative z-[1] flex items-start gap-3 px-3.5 py-3.5 sm:gap-3.5 sm:px-4 sm:py-4">
+            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/[0.09] text-primary shadow-sm shadow-primary/5">
+              <Info className="h-4 w-4" aria-hidden />
+            </div>
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <p className="text-sm sm:text-[15px] font-semibold tracking-tight text-foreground leading-snug">
+                {t("usa_report_units_notice_title")}
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-background/80 dark:bg-background/40 px-2.5 py-2 sm:px-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Gauge className="h-3.5 w-3.5" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs sm:text-[13px] font-medium leading-snug text-foreground">
+                      {t("usa_report_units_notice_miles")}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-md border border-primary/20 bg-primary/[0.08] px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wide text-primary">
+                    mi
+                  </span>
+                </div>
+                <div className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-background/80 dark:bg-background/40 px-2.5 py-2 sm:px-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <CalendarDays className="h-3.5 w-3.5" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs sm:text-[13px] font-medium leading-snug text-foreground">
+                      {t("usa_report_units_notice_dates")}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-md border border-primary/20 bg-primary/[0.08] px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wide text-primary">
+                    MM/DD
+                  </span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </aside>
       ) : null}
     </div>
   );
