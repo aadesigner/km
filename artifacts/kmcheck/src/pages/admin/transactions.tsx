@@ -168,16 +168,20 @@ function resolveProviderOrderId(tx: AdminTransaction): string | null {
   return tx.providerOrderId ?? tx.pokOrderId ?? tx.paypalOrderId ?? null;
 }
 
+function fmtAmount(n: number): string {
+  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 function fmtMoney(amount: number, currency = "EUR"): string {
   const code = (currency || "EUR").toUpperCase();
   const symbol = code === "EUR" ? "€" : code === "USD" ? "$" : `${code} `;
-  return `${symbol}${amount.toFixed(2)}`;
+  return `${symbol}${fmtAmount(amount)}`;
 }
 
 function fmtFee(n: number | undefined | null): string {
   const v = Number(n);
   if (!Number.isFinite(v) || v <= 0) return "€0.00";
-  return `€${v.toFixed(2)}`;
+  return `€${fmtAmount(v)}`;
 }
 
 function formatTxDate(iso: string): { day: string; time: string } {
@@ -269,7 +273,7 @@ function KpiStrip({
       label: "Bruto",
       value: summary ? fmtMoney(summary.totalRevenue) : "—",
       hint: summary
-        ? `Fees €${Number(summary.totalProcessorFees ?? 0).toFixed(2)} · API €${Number(summary.totalApiFees ?? 0).toFixed(2)}`
+        ? `Fees €${fmtAmount(Number(summary.totalProcessorFees ?? 0))} · API €${fmtAmount(Number(summary.totalApiFees ?? 0))}`
         : null,
       icon: <DollarSign className="h-4 w-4" />,
       tone: {
