@@ -7,7 +7,7 @@ import { createReadStream, unlink } from "fs";
 import { readFile } from "fs/promises";
 import { tmpdir } from "os";
 import { db, usersTable, vinLookupsTable, vinCatalogTable, paymentsTable, providersTable, pricingTable, systemSettingsTable, systemLogsTable, emailLogsTable, EMAIL_LOG_TYPES, couponsTable, passwordResetTokensTable, loginAttemptsTable, announcementsTable, pendingVinChecksTable, pendingVinCheckRequestsTable, DEFAULT_PRICING, normalizePricingAmounts } from "@workspace/db";
-import { eq, desc, count, sum, sql, gte, like, ilike, lte, and, inArray, gt, or, lt, exists, not, ne, isNull } from "drizzle-orm";
+import { eq, desc, count, sum, sql, gte, like, ilike, lte, and, inArray, gt, or, lt, exists, not, ne, isNull, isNotNull } from "drizzle-orm";
 import { requireAdmin, requireStaff, requireAdminAuth, hashPassword, clampSessionDays } from "../lib/auth";
 import {
   ADMIN_UNLOCK_DAYS,
@@ -3502,6 +3502,10 @@ router.get("/admin/transactions", requireStaff, async (req, res) => {
   const offset = (page - 1) * limit;
   const status = req.query.status ? String(req.query.status) : undefined;
   const search = req.query.search ? String(req.query.search).trim() : undefined;
+  const methodRaw = req.query.method ? String(req.query.method).trim().toLowerCase() : "";
+  const method = ["pok", "paypal", "credit", "free"].includes(methodRaw)
+    ? (methodRaw as "pok" | "paypal" | "credit" | "free")
+    : undefined;
 
   const conditions = [];
   if (status === "failed" || status === "pending" || status === "voided" || status === "revoked" || status === "refunded") {
@@ -3527,6 +3531,31 @@ router.get("/admin/transactions", requireStaff, async (req, res) => {
       ilike(paymentsTable.pokOrderId, q),
       ilike(usersTable.email, q),
       ilike(usersTable.name, q),
+    )!);
+  }
+  // Match client resolvePaymentMethod priority: pok → paypal → credit → free → legacy paypal.
+  if (method === "pok") {
+    conditions.push(isNotNull(paymentsTable.pokOrderId));
+  } else if (method === "paypal") {
+    conditions.push(isNull(paymentsTable.pokOrderId));
+    conditions.push(or(
+      isNotNull(paymentsTable.paypalOrderId),
+      and(
+        or(isNull(paymentsTable.kind), ne(paymentsTable.kind, "credit_redemption"))!,
+        sql`${paymentsTable.amount} > 0`,
+      ),
+    )!);
+  } else if (method === "credit") {
+    conditions.push(eq(paymentsTable.kind, "credit_redemption"));
+    conditions.push(isNull(paymentsTable.pokOrderId));
+    conditions.push(isNull(paymentsTable.paypalOrderId));
+  } else if (method === "free") {
+    conditions.push(sql`${paymentsTable.amount} = 0`);
+    conditions.push(isNull(paymentsTable.pokOrderId));
+    conditions.push(isNull(paymentsTable.paypalOrderId));
+    conditions.push(or(
+      isNull(paymentsTable.kind),
+      ne(paymentsTable.kind, "credit_redemption"),
     )!);
   }
 
