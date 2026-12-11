@@ -72,6 +72,10 @@ app.use(
           "https://*.cardinalcommerce.com",
           "https://songbird.cardinalcommerce.com",
           "https://songbirdstag.cardinalcommerce.com",
+          // Cybersource / Flex Microform used when POK wallet pays (Apple / Google / Samsung)
+          "https://*.cybersource.com",
+          "https://flex.cybersource.com",
+          "https://testflex.cybersource.com",
         ],
         styleSrc: [
           "'self'",
@@ -120,8 +124,14 @@ app.use(
           "https://geo.cardinalcommerce.com",
           "https://h.online-metrix.net",
           "https://*.online-metrix.net",
+          "https://*.cybersource.com",
+          "https://flex.cybersource.com",
+          "https://testflex.cybersource.com",
           "https://connect.facebook.net",
           "https://www.facebook.com",
+          // Apple Pay / Payment Request API may call Apple endpoints from the page
+          "https://apple-pay-gateway.apple.com",
+          "https://*.apple.com",
         ],
         frameSrc: [
           "'self'",
