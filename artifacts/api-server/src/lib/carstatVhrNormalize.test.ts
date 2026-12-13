@@ -1904,18 +1904,55 @@ describe("carstatVhrNormalize", () => {
     const jun = out.insuranceClaims?.find((c) => c.date === "2022-06-28");
     expect(jun?.lossAmount).toBe(759_249);
     expect(jun?.type).toBe("insurance_third_party_own_damage");
-    expect(jun?.laborCost).toBe(444);
-    expect(jun?.paintingCost).toBe(314);
+    // Sub-₩2,000 column crumbs are dropped (they render as $0/$1 noise).
+    expect(jun?.laborCost).toBeNull();
+    expect(jun?.paintingCost).toBeNull();
 
     const sep = out.insuranceClaims?.filter((c) => c.date === "2021-09-26") ?? [];
     expect(sep).toHaveLength(2);
     expect(sep.some((c) => c.type === "insurance_third_party_own_damage" && c.lossAmount === 1_174_000)).toBe(true);
-    expect(sep.some((c) => c.type === "insurance_third_party" && c.lossAmount === 599_869 && c.partCost === 407)).toBe(true);
+    expect(sep.some((c) => c.type === "insurance_third_party" && c.lossAmount === 599_869)).toBe(true);
     expect(sep.some((c) => /Door \(Rear/i.test(c.description ?? ""))).toBe(true);
+
+    // Same calendar day = one accident card (column legs stay on insuranceClaims).
+    const sepAccidents = (out.accidents ?? []).filter((a) => a.date === "2021-09-26");
+    expect(sepAccidents).toHaveLength(1);
+    expect(sepAccidents[0]?.lossAmount).toBe(1_174_000 + 599_869);
 
     const feb = out.insuranceClaims?.find((c) => c.date === "2015-02-08");
     expect(feb?.lossAmount).toBe(1_954_000);
     expect(feb?.type).toBe("insurance_own_damage");
+  });
+
+  it("never shows two Korean insurance accident cards on the same day", () => {
+    const out = normalizeCarstatVhrJsonPayloads([
+      {
+        schema_version: 2,
+        source: {
+          id: 68,
+          sections: [{
+            type: "korean_insurance",
+            items: [{
+              korea_section: "accidents_detail",
+              data: {
+                items: [{
+                  date: "2023-04-11",
+                  left: [{ type: "1", paid: 800_000, estimate: 0, parts: 400_000, labor: 200_000, paint: 200_000 }],
+                  center: [{ type: "2", paid: 500_000, estimate: 0, parts: 0, labor: 0, paint: 0 }],
+                  right: [{ type: "1", paid: 800_000, estimate: 0, parts: 400_000, labor: 200_000, paint: 200_000 }],
+                }],
+              },
+            }],
+          }],
+        },
+      },
+    ], { vin: "KNADN412BB6123456" });
+
+    const day = (out.accidents ?? []).filter((a) => a.date === "2023-04-11");
+    expect(day).toHaveLength(1);
+    // Duplicate left/right identical legs collapsed; distinct center still summed once.
+    expect(day[0]?.lossAmount).toBe(800_000 + 500_000);
+    expect(out.insuranceClaims?.filter((c) => c.date === "2023-04-11")).toHaveLength(2);
   });
 
   it("keeps KR as catalog country for EU WMI cars with real Korean insurance", () => {

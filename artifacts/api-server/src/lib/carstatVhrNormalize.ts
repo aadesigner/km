@@ -9,6 +9,7 @@ import {
   isCarstatIllustrativeDemoPayload,
   resolveCarstatReportPhotos,
 } from "./carstatDemoPhotos.js";
+import { dedupeAccidents } from "./history-dedupe.js";
 import {
   payloadContainsCyrillic,
   payloadContainsHangul,
@@ -1623,7 +1624,6 @@ export function normalizeCarstatVhrJsonPayloads(
   let lastAuctionDate: string | null = null;
   let marketCurrency: string | null = "USD";
   let ownerCount: number | null = null;
-  let accidentCountHint: number | null = null;
   let sawKoreanInsurance = false;
   /** Encar / KR inspection dossier (not just a stray listing stub). */
   let sawKoreanInspection = false;
@@ -2861,7 +2861,8 @@ export function normalizeCarstatVhrJsonPayloads(
               const partsCountDesc = partItems.length
                 ? `${partItems.length} repaired part${partItems.length === 1 ? "" : "s"}`
                 : null;
-              // One Carstat column row = one insurance event (do not merge same-day left/center/right).
+              // Columns (left/center/right) are claim *legs* of one incident — keep claim
+              // detail rows, but never emit multiple accident cards for the same day.
               type KrAccidentEntry = {
                 type: string;
                 paid: number | null;
@@ -2872,6 +2873,7 @@ export function normalizeCarstatVhrJsonPayloads(
                 paint: number;
               };
               const typedEntries: KrAccidentEntry[] = [];
+              const seenColKeys = new Set<string>();
               for (const col of cols) {
                 const list = Array.isArray(c[col]) ? c[col] : [];
                 for (const entry of list) {
@@ -2888,6 +2890,9 @@ export function normalizeCarstatVhrJsonPayloads(
                   const mappedType = mapKoreanClaimType(e.type);
                   const hasTypeCode = str(e.type) != null && str(e.type) !== "";
                   if (paid == null && estimate == null && !p && !l && !pt && !hasTypeCode) continue;
+                  const colKey = `${mappedType}|${paid ?? 0}|${estimate ?? 0}|${p}|${l}|${pt}`;
+                  if (seenColKeys.has(colKey)) continue;
+                  seenColKeys.add(colKey);
                   typedEntries.push({
                     type: mappedType,
                     paid,
@@ -2934,28 +2939,35 @@ export function normalizeCarstatVhrJsonPayloads(
                     paintingCost,
                     description: claimDesc,
                   });
-                  accidents.push({
-                    date: claimDate,
-                    description: claimDesc ?? "Korean insurance accident",
-                    type: "insurance",
-                    lossAmount: te.displayAmount
-                      ?? ((partCost || laborCost || paintingCost)
-                        ? (partCost ?? 0) + (laborCost ?? 0) + (paintingCost ?? 0)
-                        : null),
-                    partCost,
-                    laborCost,
-                    paintingCost,
-                    currency: "KRW",
-                    country: "KR",
-                    severity: severityFromKoreanLoss(
-                      te.displayAmount
-                      ?? ((partCost || laborCost || paintingCost)
-                        ? (partCost ?? 0) + (laborCost ?? 0) + (paintingCost ?? 0)
-                        : null),
-                    ),
-                  });
                 });
+                // One accident card per claim date (sum column legs).
                 const totalDisplay = typedEntries.reduce((sum, te) => sum + (te.displayAmount ?? 0), 0);
+                const partCostSum = typedEntries.reduce((sum, te) => sum + (meaningfulBreakdown(te.parts) ?? 0), 0);
+                const laborCostSum = typedEntries.reduce((sum, te) => sum + (meaningfulBreakdown(te.labor) ?? 0), 0);
+                const paintCostSum = typedEntries.reduce((sum, te) => sum + (meaningfulBreakdown(te.paint) ?? 0), 0);
+                const partCost = partCostSum > 0 ? partCostSum : null;
+                const laborCost = laborCostSum > 0 ? laborCostSum : null;
+                const paintingCost = paintCostSum > 0 ? paintCostSum : null;
+                const lossAmount = totalDisplay > 0
+                  ? totalDisplay
+                  : ((partCost || laborCost || paintingCost)
+                    ? (partCost ?? 0) + (laborCost ?? 0) + (paintingCost ?? 0)
+                    : null);
+                const claimDesc = buildEntryDesc(typedEntries[0]!, true)
+                  ?? partsCountDesc
+                  ?? "Korean insurance accident";
+                accidents.push({
+                  date: claimDate,
+                  description: claimDesc,
+                  type: "insurance",
+                  lossAmount,
+                  partCost,
+                  laborCost,
+                  paintingCost,
+                  currency: "KRW",
+                  country: "KR",
+                  severity: severityFromKoreanLoss(lossAmount),
+                });
                 const subtitle = typedEntries
                   .map((te) => buildEntryDesc(te, false))
                   .filter(Boolean)
@@ -3277,7 +3289,8 @@ export function normalizeCarstatVhrJsonPayloads(
             if (oc != null) ownerCount = ownerCount ?? oc;
             const myDmg = num(data.my_damage_count) ?? 0;
             const otherDmg = num(data.other_damage_count) ?? 0;
-            accidentCountHint = myDmg + otherDmg;
+            // Summary my/other are claim *legs*, not incident days — never use as accidentCount.
+            // Keep extras below for transparency; cards come from accidents_detail / history.
             isFlooded = isFlooded ?? ((num(data.flood) ?? 0) > 0);
             if ((num(data.total_loss) ?? 0) > 0) isSalvage = true;
             else if (isSalvage == null && data.total_loss != null) isSalvage = false;
@@ -3907,6 +3920,8 @@ export function normalizeCarstatVhrJsonPayloads(
 
   // One total-loss / flood row each (Carstat repeats flags across sections).
   cleanedAccidents = collapseFlagEventRows(cleanedAccidents, "total_loss", "flood");
+  // Collapse same-day insurance column legs / cross-section duplicates into one card.
+  cleanedAccidents = dedupeAccidents(cleanedAccidents, year);
   const cleanedRegistry = collapseFlagEventRows(registryHistory, "total_loss", "flood");
 
   const report = {
@@ -3940,9 +3955,7 @@ export function normalizeCarstatVhrJsonPayloads(
     auctionHistory: mergeUniqueByKey(cleanedAuctions as Array<Record<string, unknown>>, (r) =>
       `${r.date}|${r.finalPrice}|${r.city}|${r.lotStatus}`,
     ) as NormalizedVinData["auctionHistory"],
-    accidents: mergeUniqueByKey(cleanedAccidents as Array<Record<string, unknown>>, (r) =>
-      `${r.date}|${r.primaryDamage}|${r.odometerAtLoss}|${r.description ?? ""}`,
-    ) as NormalizedVinData["accidents"],
+    accidents: cleanedAccidents as NormalizedVinData["accidents"],
     insuranceClaims: mergeUniqueByKey(cleanedClaims as Array<Record<string, unknown>>, (r) =>
       `${r.date}|${r.type}|${r.lossAmount}`,
     ) as NormalizedVinData["insuranceClaims"],
@@ -3991,7 +4004,8 @@ export function normalizeCarstatVhrJsonPayloads(
       `${r.date}|${r.type}|${r.title}|${r.subtitle ?? ""}`,
     ) as NormalizedVinData["registryHistory"],
     vehicleExtras: cleanedExtras.slice(0, 160),
-    accidentCount: cleanedAccidents.length || accidentCountHint || null,
+    // Always match the deduped accident cards (one per incident day) — never claim-leg sums.
+    accidentCount: cleanedAccidents.length > 0 ? cleanedAccidents.length : null,
     marketData: {
       estimatedValue: bestEstimate?.value ?? null,
       currency: marketCurrency,

@@ -55,6 +55,16 @@ describe("same-day auction / total-loss / extra collapse", () => {
     expect(rows[0]?.description?.toLowerCase()).toContain("airbag");
   });
 
+  it("collapses same-day insurance claim legs into one accident", () => {
+    const rows = dedupeAccidents([
+      { date: "2021-09-26", type: "insurance", description: "Own damage", lossAmount: 1_174_000 },
+      { date: "2021-09-26", type: "insurance", description: "Third party", lossAmount: 599_869 },
+      { date: "2021-09-26", type: "insurance", description: "Own damage", lossAmount: 1_174_000 },
+    ], 2017);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.lossAmount).toBe(1_174_000);
+  });
+
   it("drops marketplace / provider-name extras", () => {
     const rows = dedupeVehicleExtras([
       { key: "marketplace", label: "Marketplace", value: "Carstat" },

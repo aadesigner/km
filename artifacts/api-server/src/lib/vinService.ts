@@ -2887,15 +2887,15 @@ function lotsHaveRegistryTimeline(lots: Array<Record<string, unknown>>): boolean
   return pickLotHistoryBlocks(lots).length > 0;
 }
 
+/**
+ * Owner timeline = Korean registry / insurance owner changes only.
+ * NA auction lots stay in auctionHistory — they are transactions, not owners.
+ */
 function resolveOwnerHistoryFromLots(
   lots: Array<Record<string, unknown>>,
   insurance: Record<string, unknown>,
-  auctionOwnerHistory: NonNullable<NormalizedVinData["ownerHistory"]>,
 ): NonNullable<NormalizedVinData["ownerHistory"]> {
-  const fromRegistryTimeline = extractKoreanOwnerHistory(lots, insurance);
-  if (fromRegistryTimeline.length === 0) return auctionOwnerHistory;
-  if (auctionOwnerHistory.length === 0) return fromRegistryTimeline;
-  return dedupeOwnerHistory([...fromRegistryTimeline, ...auctionOwnerHistory]);
+  return extractKoreanOwnerHistory(lots, insurance);
 }
 
 /** Marketplace relists (Encar, etc.) — not separate auction events. */
@@ -3370,15 +3370,8 @@ function parseInsuranceOwnerChangeDates(
     pushDate(raw);
   }
 
-  // Plate / car-number change dates often align with ownership transfers on Encar.
-  const carInfo = insurance.carInfoChanges ?? insurance.car_info_changes;
-  if (Array.isArray(carInfo)) {
-    for (const row of carInfo) {
-      if (row && typeof row === "object") {
-        pushDate((row as Record<string, unknown>).date);
-      }
-    }
-  }
+  // Do NOT fold carInfoChanges (plate / car-number changes) into owner dates.
+  // Those are not owners — they inflate ownerCount when max'd with timeline length.
 
   return dates;
 }
@@ -4373,7 +4366,6 @@ export function normalizeCarstatResponse(body: Record<string, unknown>): Normali
   let allSpinInterior: string[] = [];
   let photos360EmbedUrl: string | null = null;
   const mileageHistory: NormalizedVinData["mileageHistory"] = [];
-  const ownerHistory: NormalizedVinData["ownerHistory"] = [];
   const auctionHistory: NormalizedVinData["auctionHistory"] = [];
   const auctionAccidents: NonNullable<NormalizedVinData["accidents"]> = [];
   let titleStatus: string | null = null;
@@ -4477,17 +4469,8 @@ export function normalizeCarstatResponse(body: Record<string, unknown>): Normali
       );
     }
 
-    // Ownership event per auction lot only — Encar/marketplace listings are not owner changes.
-    if (!isMarketplaceListingLot(l)) {
-      ownerHistory.push({
-        date: saleD,
-        location: locName,
-        mileage: km,
-        auctionPrice,
-        lotStatus,
-        condition,
-      });
-    }
+    // Auction / marketplace lots are transactions — never count them as owners.
+    // They already feed auctionHistory (+ mileage). Owner count uses insurance/registry only.
 
     auctionHistory.push({
       date: saleD,
@@ -4536,11 +4519,10 @@ export function normalizeCarstatResponse(body: Record<string, unknown>): Normali
   const insurance = extractInsuranceV2FromLots(lotsForInsurance);
   const ownerChanges = Number(insurance.ownerChangeCnt ?? insurance.owner_change_cnt ?? 0);
   const resolvedOwnerHistory = dedupeOwnerHistory(
-    resolveOwnerHistoryFromLots(lotsForInsurance, insurance, ownerHistory),
+    resolveOwnerHistoryFromLots(lotsForInsurance, insurance),
   );
-  // Prefer the richer of insurance ownerChangeCnt and actual timeline rows we extracted.
-  // Do not invent ownerCount: 1 when we have no ownership signal — but never prefer a
-  // silent 0 when insurance reports ownerChangeCnt and we only failed to parse dates.
+  // Top-right owner badge: Carstat ownerChangeCnt (+1 for current owner) when present,
+  // else real ownership timeline rows. Never use auction lot count.
   const ownerCount = Math.max(
     ownerChanges > 0 ? ownerChanges + 1 : 0,
     resolvedOwnerHistory.length,

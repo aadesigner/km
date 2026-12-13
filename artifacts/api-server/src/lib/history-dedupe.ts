@@ -102,6 +102,8 @@ function accidentTypeFamily(entry: {
   if (/total[_\s-]?loss|전손|\bsalvage\b/.test(blob)) return "total_loss";
   if (/flood|침수|waterlog|water_flood/.test(blob)) return "flood";
   if (/theft|stolen|угон|도난/.test(blob)) return "theft";
+  // All Korean / provider insurance claim legs collapse to one same-day accident.
+  if (/insurance|claim/.test(blob)) return "insurance";
   return normalizeToken(entry.type) || "accident";
 }
 
@@ -571,6 +573,7 @@ function mergeAccidentEntries<T extends VinAccidentEntry>(a: T, b: T): T {
     type: pickLongerText(a.type, b.type) ?? merged.type,
     description: mergeStampLikeText(a.description, b.description) ?? merged.description,
     primaryDamage: mergeStampLikeText(a.primaryDamage, b.primaryDamage) ?? merged.primaryDamage,
+    // Prefer the richer amount — column-leg sums are done at VHR parse time (one card/day).
     lossAmount: pickPositiveNumber(a.lossAmount, b.lossAmount) ?? merged.lossAmount,
     odometerAtLoss: pickPositiveNumber(a.odometerAtLoss, b.odometerAtLoss) ?? merged.odometerAtLoss,
   };

@@ -635,7 +635,7 @@ describe("normalizeCarstatResponse", () => {
     expect(normalized.isFlooded).toBe(true);
     expect(normalized.floodCount).toBe(4);
     expect(normalized.floodLossAmount).toBe(4_060_218);
-    expect(normalized.ownerCount).toBeGreaterThanOrEqual(3);
+    expect(normalized.ownerCount).toBe(3);
     expect(normalized.ownerHistory?.map((o) => o.date)).toEqual(
       expect.arrayContaining(["2024-10-14", "2023-06-29"]),
     );
@@ -680,10 +680,62 @@ describe("normalizeCarstatResponse", () => {
 
     expect(normalized.insuranceClaims?.length).toBeGreaterThan(0);
     expect(normalized.isFlooded).toBe(false);
+    // Plate carInfoChanges must not become owners — only real ownerChanges dates.
     expect(normalized.ownerHistory?.map((o) => o.date)).toEqual(
-      expect.arrayContaining(["2024-10-14", "2023-06-29", "2019-07-31"]),
+      expect.arrayContaining(["2024-10-14", "2023-06-29"]),
     );
-    expect(normalized.ownerCount).toBeGreaterThanOrEqual(3);
+    expect(normalized.ownerHistory?.map((o) => o.date)).not.toContain("2019-07-31");
+    expect(normalized.ownerCount).toBe(3);
+  });
+
+  it("does not count Copart/IAAI lots as owners — ownerCount follows insurance only", () => {
+    const normalized = normalizeCarstatResponse({
+      year: 2018,
+      vin: "WBATESTOWNERCOUNT01",
+      manufacturer: { name: "BMW" },
+      model: { name: "X5" },
+      lots: [
+        {
+          domain: { name: "copart_com" },
+          sale_date: "2024-01-10",
+          odometer: { km: 80_000 },
+          location: { country: { iso: "us", name: "USA" }, city: { name: "Dallas" } },
+          final_bid: 5000,
+        },
+        {
+          domain: { name: "iaai_com" },
+          sale_date: "2024-03-12",
+          odometer: { km: 81_000 },
+          location: { country: { iso: "us", name: "USA" }, city: { name: "Houston" } },
+          final_bid: 5500,
+        },
+        {
+          domain: { name: "copart_com" },
+          sale_date: "2024-06-01",
+          odometer: { km: 82_000 },
+          location: { country: { iso: "us", name: "USA" }, city: { name: "Atlanta" } },
+          final_bid: 6000,
+        },
+        {
+          domain: { name: "encar_com" },
+          odometer: { km: 75_000 },
+          location: { country: { iso: "kr", name: "kr" } },
+          details: {
+            insurance_v2: {
+              ownerChangeCnt: 2,
+              ownerChanges: ["2023-06-29", "2021-03-22"],
+            },
+          },
+        },
+      ],
+    });
+
+    expect(normalized.auctionHistory?.length).toBeGreaterThanOrEqual(3);
+    expect(normalized.ownerCount).toBe(3);
+    expect(normalized.ownerHistory?.every((o) => !o.auctionPrice)).toBe(true);
+    expect(normalized.ownerHistory?.map((o) => o.date)).toEqual(
+      expect.arrayContaining(["2023-06-29", "2021-03-22"]),
+    );
   });
 
   it("does not treat otherAccidentCnt as flood (ImportMotor mistranslates that row)", () => {

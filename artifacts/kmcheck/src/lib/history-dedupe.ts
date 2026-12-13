@@ -121,6 +121,8 @@ function accidentTypeFamily(entry: {
   if (/total[_\s-]?loss|전손|\bsalvage\b/.test(blob)) return "total_loss";
   if (/flood|침수|waterlog|water_flood/.test(blob)) return "flood";
   if (/theft|stolen|угон|도난/.test(blob)) return "theft";
+  // All Korean / provider insurance claim legs collapse to one same-day accident.
+  if (/insurance|claim/.test(blob)) return "insurance";
   return normalizeToken(entry.type) || "accident";
 }
 
@@ -629,6 +631,7 @@ function mergeAccidentEntries<T extends AccidentLike>(a: T, b: T): T {
     description: description ?? merged.description,
     primaryDamage: mergeStampLikeText(a.primaryDamage, b.primaryDamage) ?? merged.primaryDamage,
     secondaryDamage: mergeStampLikeText(a.secondaryDamage, b.secondaryDamage) ?? merged.secondaryDamage,
+    // Prefer richer amount — VHR already sums same-day claim legs into one card.
     lossAmount: pickPositiveNumber(a.lossAmount, b.lossAmount) ?? merged.lossAmount,
     partCost: pickPositiveNumber(a.partCost, b.partCost) ?? merged.partCost,
     laborCost: pickPositiveNumber(a.laborCost, b.laborCost) ?? merged.laborCost,
