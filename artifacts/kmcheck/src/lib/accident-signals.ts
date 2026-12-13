@@ -45,21 +45,9 @@ import { inferAccidentSeverityFromLossAmount } from "@workspace/accident-severit
 
 function accidentScoringKey(accident: AccidentSignal): string {
   const date = (accident.date ?? "").trim().slice(0, 10);
-  const blob = [accident.type, accident.severity, accident.description]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-  // Match report cards: one incident per calendar day (insurance claim legs share a day).
-  if (date) {
-    if (/total[_\s-]?loss|전손|\bsalvage\b/.test(blob)) return `d:${date}|total_loss`;
-    if (/flood|침수|water_flood/.test(blob)) return `d:${date}|flood`;
-    if (/theft|stolen|도난/.test(blob)) return `d:${date}|theft`;
-    if (/insurance|claim/.test(blob)) return `d:${date}|insurance`;
-    return `d:${date}|accident`;
-  }
   const amount = accident.lossAmount ?? 0;
   const desc = (accident.description ?? "").toLowerCase().replace(/\s+/g, " ").slice(0, 48);
-  return `undated|${amount}|${desc}`;
+  return `${date}|${amount}|${desc}`;
 }
 
 function dedupeAccidentsForScoring(accidents: AccidentSignal[]): AccidentSignal[] {

@@ -1624,6 +1624,7 @@ export function normalizeCarstatVhrJsonPayloads(
   let lastAuctionDate: string | null = null;
   let marketCurrency: string | null = "USD";
   let ownerCount: number | null = null;
+  let accidentCountHint: number | null = null;
   let sawKoreanInsurance = false;
   /** Encar / KR inspection dossier (not just a stray listing stub). */
   let sawKoreanInspection = false;
@@ -3289,8 +3290,7 @@ export function normalizeCarstatVhrJsonPayloads(
             if (oc != null) ownerCount = ownerCount ?? oc;
             const myDmg = num(data.my_damage_count) ?? 0;
             const otherDmg = num(data.other_damage_count) ?? 0;
-            // Summary my/other are claim *legs*, not incident days — never use as accidentCount.
-            // Keep extras below for transparency; cards come from accidents_detail / history.
+            accidentCountHint = myDmg + otherDmg;
             isFlooded = isFlooded ?? ((num(data.flood) ?? 0) > 0);
             if ((num(data.total_loss) ?? 0) > 0) isSalvage = true;
             else if (isSalvage == null && data.total_loss != null) isSalvage = false;
@@ -4004,8 +4004,7 @@ export function normalizeCarstatVhrJsonPayloads(
       `${r.date}|${r.type}|${r.title}|${r.subtitle ?? ""}`,
     ) as NormalizedVinData["registryHistory"],
     vehicleExtras: cleanedExtras.slice(0, 160),
-    // Always match the deduped accident cards (one per incident day) — never claim-leg sums.
-    accidentCount: cleanedAccidents.length > 0 ? cleanedAccidents.length : null,
+    accidentCount: cleanedAccidents.length || accidentCountHint || null,
     marketData: {
       estimatedValue: bestEstimate?.value ?? null,
       currency: marketCurrency,
