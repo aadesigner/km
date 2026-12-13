@@ -75,7 +75,7 @@ const CATEGORY_ORDER: VehicleExtraCategoryId[] = [
   "equipment",
   "listing",
   "inspection",
-  "korean_repairs",
+  "repair_parts",
   "korean",
   "korean_export",
   "history",
@@ -88,7 +88,7 @@ const CATEGORY_ICON: Record<VehicleExtraCategoryId, LucideIcon> = {
   equipment: Package,
   listing: ClipboardList,
   inspection: Wrench,
-  korean_repairs: Hammer,
+  repair_parts: Hammer,
   korean: Shield,
   korean_export: Ship,
   history: ScrollText,
@@ -411,10 +411,10 @@ export function VehicleExtrasSection({
                 language={language}
                 krwPerUsd={krwPerUsd}
               />
-            ) : section.id === "korean_repairs" ? (
+            ) : section.id === "repair_parts" ? (
               <div className="space-y-1">
                 <div className="px-4 pt-3">
-                  <CarDamageDiagram extras={partitioned.korean_repairs} t={t} />
+                  <CarDamageDiagram extras={partitioned.repair_parts} t={t} />
                 </div>
                 <KoreanRepairPartsList rows={section.rows} t={t} />
               </div>

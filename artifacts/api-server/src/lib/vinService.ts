@@ -1506,8 +1506,9 @@ function writeExternalProbeCache(vin: string, result: VinExternalProbeResult): v
 }
 
 /**
- * Cascade (free checks only): GetCarAPI → Carstat local → Carstat VHR → Carstat USA.
- * Preference order is unchanged; early stages run in parallel, then VHR+USA.
+ * Cascade (free checks only): GetCarAPI → Carstat local → Carstat USA (Carfax/AutoCheck) → Carstat VHR.
+ * Free checks run in parallel; results are awaited in that preference order so Carfax
+ * wins over VHR when both exist. Carfax/AutoCheck are never merged with other sources.
  * In-flight singleflight + short TTL cache keep peek/pay/heavy traffic snappy.
  * Carstat local is skipped when admin disables carstatLocalApiEnabled.
  * Does not call paid report endpoints.
@@ -1552,8 +1553,8 @@ async function probeExternalVinAvailabilityUncached(normalized: string): Promise
   let usaDown = false;
 
   // Resolve toggles / credentials together, then fire all free checks in parallel.
-  // Preference order is unchanged (GetCar → local → VHR → USA); we only overlap
-  // latency so KR/VHR peeks no longer wait for GetCar+local to finish first.
+  // Preference: GetCar → local → USA (Carfax/AutoCheck) → VHR. Checks run in parallel;
+  // we await in that order so Carfax wins over VHR when both exist.
   const [getCarCfg, carstatLocalEnabled, providerRows, vhrCfg, usaCfg] = await Promise.all([
     resolveGetCarApiConfig(),
     resolveCarstatLocalApiEnabled(),
@@ -1615,21 +1616,7 @@ async function probeExternalVinAvailabilityUncached(normalized: string): Promise
     carstatMissed = true;
   }
 
-  const vhrResult = await vhrP;
-  if (vhrResult?.status === "exists") {
-    logger.info({ msg: "external_probe_done", vin: normalized, source: "carstat_vhr", elapsedMs: Date.now() - started });
-    return { status: "exists", source: "carstat_vhr" };
-  }
-  if (vhrResult) {
-    if (vhrResult.status === "not_found") {
-      vhrMissed = true;
-    } else {
-      vhrDown = true;
-      vhrMissed = false;
-      logger.warn({ msg: "carstat_vhr_probe_unavailable", vin: normalized, reason: vhrResult.reason });
-    }
-  }
-
+  // Carfax / AutoCheck before VHR — standalone PDF reports, never merged with VHR/local.
   const usaResult = await usaP;
   if (usaResult?.status === "exists") {
     logger.info({
@@ -1647,6 +1634,21 @@ async function probeExternalVinAvailabilityUncached(normalized: string): Promise
       usaDown = true;
       usaMissed = false;
       logger.warn({ msg: "carstat_usa_probe_unavailable", vin: normalized, reason: usaResult.reason });
+    }
+  }
+
+  const vhrResult = await vhrP;
+  if (vhrResult?.status === "exists") {
+    logger.info({ msg: "external_probe_done", vin: normalized, source: "carstat_vhr", elapsedMs: Date.now() - started });
+    return { status: "exists", source: "carstat_vhr" };
+  }
+  if (vhrResult) {
+    if (vhrResult.status === "not_found") {
+      vhrMissed = true;
+    } else {
+      vhrDown = true;
+      vhrMissed = false;
+      logger.warn({ msg: "carstat_vhr_probe_unavailable", vin: normalized, reason: vhrResult.reason });
     }
   }
 
@@ -1981,7 +1983,8 @@ export async function fetchFromProvider(
       );
     };
 
-    // Post-pay retrieve order: GetCarAPI → Carstat local → Carstat VHR → Carstat USA.
+    // Post-pay retrieve: GetCarAPI → Carstat local → USA (Carfax/AutoCheck) → VHR.
+    // Each source returns its own report — never merge Carfax/AutoCheck with VHR/local.
     // GetCarAPI hit → try retrieve; on rate-limit/credits/transient, fall through.
     if (source === "getcarapi" && getCarCfg) {
       try {
@@ -1991,7 +1994,7 @@ export async function fetchFromProvider(
         if (transientFallback(err)) {
           logger.warn(
             { err, vin: normalized },
-            "GetCarAPI retrieve failed — falling back to Carstat local / VHR / USA",
+            "GetCarAPI retrieve failed — falling back to Carstat local / USA / VHR",
           );
           source = null;
         } else if (opts?.strictSource) {
@@ -2010,7 +2013,7 @@ export async function fetchFromProvider(
       throw new Error("GetCarAPI refresh did not return data");
     }
 
-    // Carstat local JSON path (before VHR / USA). Skip when admin disabled listings.
+    // Carstat local JSON path (before USA / VHR). Skip when admin disabled listings.
     const { resolveCarstatLocalApiEnabled } = await import("./carstatLocalApiSettingsCache.js");
     const carstatLocalEnabled = await resolveCarstatLocalApiEnabled();
 
@@ -2028,7 +2031,7 @@ export async function fetchFromProvider(
           if (transientFallback(err) || source == null || source === "carstat") {
             logger.warn(
               { err, vin: normalized },
-              "Carstat local retrieve failed — falling back to Carstat VHR / USA",
+              "Carstat local retrieve failed — falling back to Carstat USA / VHR",
             );
             source = null;
           } else {
@@ -2053,38 +2056,7 @@ export async function fetchFromProvider(
       throw new Error("Carstat refresh did not return data");
     }
 
-    // Carstat VHR V2 path (after Carstat local, before USA).
-    if (source === "carstat_vhr" || source == null) {
-      const vhrCfg = await resolveCarstatVhrApiConfig();
-      if (vhrCfg) {
-        try {
-          return await fetchCarstatVhrReport(normalized);
-        } catch (err) {
-          if (opts?.strictSource && opts.preferredSource === "carstat_vhr") {
-            logger.error({ err, vin: normalized }, "Error fetching from Carstat VHR");
-            throw err;
-          }
-          if (source === "carstat_vhr" && !transientFallback(err)) {
-            logger.error({ err, vin: normalized }, "Error fetching from Carstat VHR");
-            throw err;
-          }
-          logger.warn({ err, vin: normalized }, "Carstat VHR retrieve failed — falling back to USA");
-          if (source === "carstat_vhr") {
-            source = null;
-          } else {
-            source = null;
-          }
-        }
-      } else if (source === "carstat_vhr") {
-        throw new Error("Carstat VHR API is not configured");
-      }
-    }
-
-    if (opts?.strictSource && opts.preferredSource === "carstat_vhr") {
-      throw new Error("Carstat VHR refresh did not return data");
-    }
-
-    // Carstat USA PDF path (after VHR miss / fallback).
+    // Carstat USA PDF (Carfax / AutoCheck) — standalone; priority over VHR.
     if (source === "carstat_usa" || source == null) {
       const usaCfg = await resolveCarstatUsaApiConfig();
       if (usaCfg) {
@@ -2107,12 +2079,12 @@ export async function fetchFromProvider(
             logger.error({ err, vin: normalized }, "Error fetching from Carstat USA");
             throw err;
           }
-          if (source === "carstat_usa" && !transientFallback(err)) {
+          // Selected Carfax/AutoCheck stays standalone — do not substitute a VHR report.
+          if (source === "carstat_usa") {
             logger.error({ err, vin: normalized }, "Error fetching from Carstat USA");
             throw err;
           }
-          logger.warn({ err, vin: normalized }, "Carstat USA retrieve failed");
-          if (source === "carstat_usa") throw err;
+          logger.warn({ err, vin: normalized }, "Carstat USA retrieve failed — trying VHR");
         }
       } else if (source === "carstat_usa") {
         throw new Error("Carstat USA API is not configured");
@@ -2121,6 +2093,33 @@ export async function fetchFromProvider(
 
     if (opts?.strictSource && opts.preferredSource === "carstat_usa") {
       throw new Error("Carstat USA refresh did not return data");
+    }
+
+    // Carstat VHR V2 (only when USA not selected / not available). Never merged into Carfax/AutoCheck.
+    if (source === "carstat_vhr" || source == null) {
+      const vhrCfg = await resolveCarstatVhrApiConfig();
+      if (vhrCfg) {
+        try {
+          return await fetchCarstatVhrReport(normalized);
+        } catch (err) {
+          if (opts?.strictSource && opts.preferredSource === "carstat_vhr") {
+            logger.error({ err, vin: normalized }, "Error fetching from Carstat VHR");
+            throw err;
+          }
+          if (source === "carstat_vhr" && !transientFallback(err)) {
+            logger.error({ err, vin: normalized }, "Error fetching from Carstat VHR");
+            throw err;
+          }
+          logger.warn({ err, vin: normalized }, "Carstat VHR retrieve failed");
+          if (source === "carstat_vhr") throw err;
+        }
+      } else if (source === "carstat_vhr") {
+        throw new Error("Carstat VHR API is not configured");
+      }
+    }
+
+    if (opts?.strictSource && opts.preferredSource === "carstat_vhr") {
+      throw new Error("Carstat VHR refresh did not return data");
     }
 
     throw new Error("No vehicle history data found for this VIN in our database.");

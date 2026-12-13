@@ -2,7 +2,7 @@ export type VehicleExtraCategoryId =
   | "equipment"
   | "listing"
   | "inspection"
-  | "korean_repairs"
+  | "repair_parts"
   | "korean"
   | "korean_export"
   | "history"
@@ -83,7 +83,7 @@ export function categorizeVehicleExtra(
     return "equipment";
   }
 
-  // Korea repair parts lists
+  // Repair / body-panel parts (any market — diagram + grouped list)
   if (
     matchesAny(blob, [
       /^kr_parts_/,
@@ -92,7 +92,7 @@ export function categorizeVehicleExtra(
       /\bparts ·/,
     ])
   ) {
-    return "korean_repairs";
+    return "repair_parts";
   }
 
   // Korea export declaration
@@ -294,7 +294,7 @@ export function partitionVehicleExtras(
     equipment: [],
     listing: [],
     inspection: [],
-    korean_repairs: [],
+    repair_parts: [],
     korean: [],
     korean_export: [],
     history: [],
@@ -347,9 +347,9 @@ export const VEHICLE_EXTRA_SECTION_META: Record<
     noteKey: "report_inspection_details_note",
     accent: "amber",
   },
-  korean_repairs: {
-    titleKey: "report_korean_repair_parts",
-    noteKey: "report_korean_repair_parts_note",
+  repair_parts: {
+    titleKey: "report_repair_body_diagram",
+    noteKey: "report_repair_body_diagram_note",
     accent: "orange",
   },
   korean: {

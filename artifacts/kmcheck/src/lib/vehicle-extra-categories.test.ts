@@ -13,7 +13,7 @@ describe("categorizeVehicleExtra", () => {
   it("splits Korea fields into focused buckets", () => {
     expect(categorizeVehicleExtra({ key: "kr_spec_abs", label: "Abs" })).toBe("equipment");
     expect(categorizeVehicleExtra({ key: "kr_trim_options", label: "Trim options" })).toBe("equipment");
-    expect(categorizeVehicleExtra({ key: "kr_parts_paint", label: "Repair parts · Paint" })).toBe("korean_repairs");
+    expect(categorizeVehicleExtra({ key: "kr_parts_paint", label: "Repair parts · Paint" })).toBe("repair_parts");
     expect(categorizeVehicleExtra({ key: "kr_export_date", label: "Export date" })).toBe("korean_export");
     expect(categorizeVehicleExtra({ key: "kr_usage_rent", label: "Rent" })).toBe("history");
     expect(categorizeVehicleExtra({ key: "kr_market_price", label: "Korean market price" })).toBe("skip");
@@ -43,8 +43,8 @@ describe("partitionVehicleExtras", () => {
     ]);
     expect(parts.equipment).toHaveLength(1);
     expect(parts.listing).toHaveLength(0);
-    expect(parts.korean_repairs).toHaveLength(1);
-    expect(parts.korean_repairs[0]?.key).toBe("kr_parts_paint");
+    expect(parts.repair_parts).toHaveLength(1);
+    expect(parts.repair_parts[0]?.key).toBe("kr_parts_paint");
     expect(parts.other).toHaveLength(0);
   });
 });

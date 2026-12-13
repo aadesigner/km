@@ -1504,7 +1504,7 @@ export default function VinResult({ params }: Props) {
             language={language}
             variant="report"
             delay={0.145}
-            onlyCategories={["korean_repairs"]}
+            onlyCategories={["repair_parts"]}
             krwPerUsd={krwPerUsd}
           />
         )}
@@ -1838,7 +1838,7 @@ export default function VinResult({ params }: Props) {
             language={language}
             variant="report"
             delay={0.098}
-            excludeCategories={["korean_repairs"]}
+            excludeCategories={["repair_parts"]}
             krwPerUsd={krwPerUsd}
           />
 
