@@ -1,38 +1,50 @@
 import { describe, expect, it } from "vitest";
 import {
   EDITOR_LOVE_GREETINGS,
-  EDITOR_MOOD_ECO,
   editorGreetingForToday,
-  moodIdToGreetingBucket,
+  greetingSlotForDate,
 } from "./editor-daily-greeting";
 
 describe("editor daily greeting", () => {
   it("never uses tung", () => {
-    const all = [...EDITOR_LOVE_GREETINGS, ...EDITOR_MOOD_ECO].join("\n").toLowerCase();
+    const all = EDITOR_LOVE_GREETINGS.join("\n").toLowerCase();
     expect(all.includes("tung")).toBe(false);
   });
 
-  it("maps revenue moods to greeting buckets", () => {
-    expect(moodIdToGreetingBucket("eco")).toBe("eco");
-    expect(moodIdToGreetingBucket("cruise")).toBe("cruise");
-    expect(moodIdToGreetingBucket("charge")).toBe("charge");
-    expect(moodIdToGreetingBucket("heat")).toBe("hot");
-    expect(moodIdToGreetingBucket("supercar")).toBe("hot");
+  it("returns a stable message for the same day + slot", () => {
+    const morning = new Date(2026, 2, 11, 9, 0, 0);
+    expect(editorGreetingForToday(undefined, morning)).toBe(
+      editorGreetingForToday(undefined, morning),
+    );
   });
 
-  it("returns a stable message for the same day + mood", () => {
-    const day = new Date(2026, 2, 11);
-    expect(editorGreetingForToday("eco", day)).toBe(editorGreetingForToday("eco", day));
+  it("uses only love greetings", () => {
+    const morning = new Date(2026, 2, 11, 9, 0, 0);
+    const evening = new Date(2026, 2, 11, 15, 0, 0);
+    expect(EDITOR_LOVE_GREETINGS).toContain(editorGreetingForToday(undefined, morning));
+    expect(EDITOR_LOVE_GREETINGS).toContain(editorGreetingForToday(undefined, evening));
   });
 
-  it("can change with mood on the same day", () => {
-    const day = new Date(2026, 2, 11);
-    // Not every day hash forces a mood line, but eco vs hot pools differ when mood wins.
-    const eco = editorGreetingForToday("eco", day);
-    const hot = editorGreetingForToday("supercar", day);
-    expect(typeof eco).toBe("string");
-    expect(typeof hot).toBe("string");
-    expect(eco.length).toBeGreaterThan(0);
-    expect(hot.length).toBeGreaterThan(0);
+  it("can change between morning and afternoon slots", () => {
+    const morning = new Date(2026, 2, 11, 9, 0, 0);
+    const afternoon = new Date(2026, 2, 11, 14, 0, 0);
+    expect(greetingSlotForDate(morning)).toBe(0);
+    expect(greetingSlotForDate(afternoon)).toBe(1);
+    // Different slots → different hash keys; message may or may not collide by chance,
+    // but indices are independently stable.
+    expect(editorGreetingForToday(undefined, morning)).toBe(
+      editorGreetingForToday(undefined, new Date(2026, 2, 11, 11, 59, 0)),
+    );
+    expect(editorGreetingForToday(undefined, afternoon)).toBe(
+      editorGreetingForToday(undefined, new Date(2026, 2, 11, 23, 0, 0)),
+    );
+  });
+
+  it("includes the requested copy edits", () => {
+    expect(EDITOR_LOVE_GREETINGS).toContain("Je e veçantë. Pik.");
+    expect(EDITOR_LOVE_GREETINGS).toContain("Pershendetje Nuse :)");
+    expect(EDITOR_LOVE_GREETINGS).toContain("Te hengsha cicat sa e mir je,");
+    expect(EDITOR_LOVE_GREETINGS).toContain("Ta haj buzen oj bukuroshe");
+    expect(EDITOR_LOVE_GREETINGS).toContain("Hajde ma jep nji perqafim.");
   });
 });

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { AdminRevenueMoodId } from "@/lib/admin-revenue-mood";
 import {
   dismissEditorGreetingForToday,
   editorGreetingForToday,
@@ -78,15 +77,7 @@ function Ring({ className }: { className?: string }) {
   );
 }
 
-export function EditorDailyGreeting({
-  enabled,
-  moodId,
-  moodReady,
-}: {
-  enabled: boolean;
-  moodId?: AdminRevenueMoodId | null;
-  moodReady?: boolean;
-}) {
+export function EditorDailyGreeting({ enabled }: { enabled: boolean }) {
   const [phase, setPhase] = useState<"hidden" | "in" | "out">("hidden");
   const [message, setMessage] = useState("");
 
@@ -99,13 +90,11 @@ export function EditorDailyGreeting({
       setPhase("hidden");
       return;
     }
-    // Wait for revenue mood so kmcheck lines match today's money.
-    if (!moodReady || !moodId) return;
 
-    setMessage(editorGreetingForToday(moodId));
+    setMessage(editorGreetingForToday());
     const id = window.setTimeout(() => setPhase("in"), 380);
     return () => window.clearTimeout(id);
-  }, [enabled, moodId, moodReady]);
+  }, [enabled]);
 
   const dismiss = () => {
     dismissEditorGreetingForToday();
