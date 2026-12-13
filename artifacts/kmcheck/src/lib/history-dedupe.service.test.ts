@@ -88,6 +88,26 @@ describe("same-day auction / total-loss / extra collapse", () => {
     expect(rows).toHaveLength(2);
   });
 
+  it("collapses same-day total_loss + insurance claim into one Total Loss card", () => {
+    const rows = dedupeAccidents([
+      {
+        date: "2014-01-14",
+        type: "total_loss",
+        description: "Total loss recorded in Korean insurance history",
+        lossAmount: 37_417_140,
+      },
+      {
+        date: "2014-01-14",
+        type: "insurance",
+        description: "Korean insurance accident",
+        lossAmount: 37_417_140,
+      },
+    ], 2012);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.type).toBe("total_loss");
+    expect(rows[0]?.lossAmount).toBe(37_417_140);
+  });
+
   it("drops marketplace / provider-name extras", () => {
     const rows = dedupeVehicleExtras([
       { key: "marketplace", label: "Marketplace", value: "Carstat" },

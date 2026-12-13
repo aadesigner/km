@@ -99,12 +99,28 @@ function accidentTypeFamily(entry: {
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
-  if (/total[_\s-]?loss|전손|\bsalvage\b/.test(blob)) return "total_loss";
+  // total_loss before flood/theft so "total loss · flood" stays one incident family.
+  // Same day: total_loss card + insurance claim share this family → one accident.
+  if (/total[_\s-]?loss|전손|\bsalvage\b|insurance|claim/.test(blob)) return "insurance";
   if (/flood|침수|waterlog|water_flood/.test(blob)) return "flood";
   if (/theft|stolen|угон|도난/.test(blob)) return "theft";
-  // All Korean / provider insurance claim legs collapse to one same-day accident.
-  if (/insurance|claim/.test(blob)) return "insurance";
   return normalizeToken(entry.type) || "accident";
+}
+
+/** Prefer total_loss / flood / theft labels over generic insurance when merging. */
+function preferAccidentType(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): string | null | undefined {
+  const rank = (value: string | null | undefined) => {
+    const token = normalizeToken(value);
+    if (/total[_\s-]?loss|전손/.test(token)) return 4;
+    if (/flood|침수/.test(token)) return 3;
+    if (/theft|stolen|угон|도난/.test(token)) return 2;
+    if (/insurance|claim/.test(token)) return 1;
+    return token ? 0 : -1;
+  };
+  return rank(a) >= rank(b) ? (a || b) : (b || a);
 }
 
 function mergeDefinedFields<T extends Record<string, unknown>>(a: T, b: T): T {
@@ -570,7 +586,7 @@ function mergeAccidentEntries<T extends VinAccidentEntry>(a: T, b: T): T {
   ) as T;
   return {
     ...merged,
-    type: pickLongerText(a.type, b.type) ?? merged.type,
+    type: preferAccidentType(a.type, b.type) ?? merged.type,
     description: mergeStampLikeText(a.description, b.description) ?? merged.description,
     primaryDamage: mergeStampLikeText(a.primaryDamage, b.primaryDamage) ?? merged.primaryDamage,
     // Prefer the richer amount — column-leg sums are done at VHR parse time (one card/day).
