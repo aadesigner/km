@@ -756,9 +756,12 @@ export function resolveFirstRegistrationDate(
     const blob = `${extra.key ?? ""} ${extra.label ?? ""}`.toLowerCase();
     if (!/first_registration|first\s*regist|initial\s*regist/.test(blob)) continue;
     const value = cleanDisplayText(extra.value);
-    if (value && looksLikeDateText(value) && isPlausibleFirstRegistrationDate(value, vehicleYear)) {
-      return value;
-    }
+    if (!value || !looksLikeDateText(value)) continue;
+    const ym = value.match(/^(\d{4})[-/](\d{1,2})$/);
+    const normalized = ym
+      ? `${ym[1]}-${String(Number(ym[2])).padStart(2, "0")}-01`
+      : value;
+    if (isPlausibleFirstRegistrationDate(normalized, vehicleYear)) return normalized.slice(0, 10);
   }
   return null;
 }
@@ -989,9 +992,10 @@ function firstRegOneKmWouldRollback<T extends MileageHistoryLike>(
 }
 
 /**
- * Keep a 1 km first/initial registration reading as the mileage timeline start
- * when other mileage history already exists — never invent a late 1 km point that
- * creates a false rollback (e.g. MY2016 car with "first registration" in 2019).
+ * Always keep a 1 km first/initial registration start when we know year (or a
+ * plausible first-registration year/month). Prefer provider first-reg date;
+ * fall back to YYYY-MM-01 / model-year-01-01. Never keep a late 1 km that
+ * would fake a rollback (e.g. MY2016 car labeled "first registration" in 2019).
  */
 export function ensureInitialRegistrationMileage<T extends MileageHistoryLike>(
   entries: T[],
@@ -1000,13 +1004,16 @@ export function ensureInitialRegistrationMileage<T extends MileageHistoryLike>(
     vehicleYear?: number | null;
   },
 ): T[] {
-  if (!entries.length) return entries;
-
   const year = opts?.vehicleYear;
   const rawFirst = cleanDisplayText(opts?.firstRegistrationDate);
+  const normalizedFirst = normalizeFirstRegistrationDateInput(rawFirst, year);
   const date =
-    (rawFirst && isPlausibleFirstRegistrationDate(rawFirst, year) ? rawFirst : null)
+    (normalizedFirst && isPlausibleFirstRegistrationDate(normalizedFirst, year)
+      ? normalizedFirst
+      : null)
     ?? (year != null && year >= 1980 && year <= 2100 ? `${year}-01-01` : null);
+
+  if (!date) return entries;
 
   const existingIdx = entries.findIndex((entry) => Number(entry.odometer) === 1);
   if (existingIdx >= 0) {
@@ -1014,7 +1021,9 @@ export function ensureInitialRegistrationMileage<T extends MileageHistoryLike>(
     const next = { ...existing } as T;
     const existingDate = cleanDisplayText(next.date);
     const useDate =
-      (existingDate && isPlausibleFirstRegistrationDate(existingDate, year) ? existingDate : null)
+      (existingDate && isPlausibleFirstRegistrationDate(existingDate, year)
+        ? normalizeFirstRegistrationDateInput(existingDate, year) ?? existingDate
+        : null)
       ?? date;
     if (useDate) next.date = useDate;
     else {
@@ -1022,7 +1031,18 @@ export function ensureInitialRegistrationMileage<T extends MileageHistoryLike>(
       return entries.filter((_, i) => i !== existingIdx);
     }
     if (firstRegOneKmWouldRollback(entries, next.date ?? null, year, existingIdx)) {
-      return entries.filter((_, i) => i !== existingIdx);
+      // Replace late/bad 1 km with a plausible model-year start when possible.
+      const without = entries.filter((_, i) => i !== existingIdx);
+      if (firstRegOneKmWouldRollback(without, date, year)) return without;
+      return [
+        ...without,
+        {
+          date,
+          odometer: 1,
+          unit: "km",
+          source: FIRST_REG_SOURCE,
+        } as T,
+      ];
     }
     if (!/(first|initial)\s*regist/i.test(next.source ?? "")) {
       next.source = FIRST_REG_SOURCE;
@@ -1033,8 +1053,39 @@ export function ensureInitialRegistrationMileage<T extends MileageHistoryLike>(
     return copy;
   }
 
-  // Never invent a synthetic 1 km row — only annotate provider readings above.
-  return entries;
+  if (firstRegOneKmWouldRollback(entries, date, year)) {
+    return entries;
+  }
+
+  return [
+    ...entries,
+    {
+      date,
+      odometer: 1,
+      unit: "km",
+      source: FIRST_REG_SOURCE,
+    } as T,
+  ];
+}
+
+/** Accept YYYY-MM / YYYY-MM-DD (and ISO) → YYYY-MM-01 or YYYY-MM-DD. */
+function normalizeFirstRegistrationDateInput(
+  raw: string | null | undefined,
+  vehicleYear?: number | null,
+): string | null {
+  const cleaned = cleanDisplayText(raw);
+  if (!cleaned) return null;
+  const iso = sanitizeReportIsoDate(cleaned, vehicleYear ?? null);
+  if (iso && iso.length >= 10) return iso.slice(0, 10);
+  const ym = cleaned.match(/^(\d{4})[-/](\d{1,2})$/);
+  if (ym) {
+    const y = Number(ym[1]);
+    const m = Number(ym[2]);
+    if (y >= 1980 && y <= 2100 && m >= 1 && m <= 12) {
+      return `${y}-${String(m).padStart(2, "0")}-01`;
+    }
+  }
+  return iso && iso.length >= 7 ? `${iso.slice(0, 7)}-01` : null;
 }
 
 /** Localized label for mileage timeline source chips. */

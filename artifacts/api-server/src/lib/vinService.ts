@@ -46,6 +46,7 @@ import {
   applyCarstatNotStolenForServe,
 } from "./carstatStolenUntrigger.js";
 import { isKoreaVehicleCountry, parseKmFromText, resolveLatestOdometerKm } from "@workspace/odometer-resolve";
+import { extractLocalRepairPartExtras } from "./carstatLocalRepairParts.js";
 import {
   normalizeKrwAmountText,
   parseKrwAmountFromText,
@@ -4612,6 +4613,9 @@ export function normalizeCarstatResponse(body: Record<string, unknown>): Normali
   );
   const repairedAuction = applyEncarDateRepairs(sortedAuctionHistory, vehicleYear) ?? sortedAuctionHistory;
 
+  // Body diagram: same kr_parts_* extras as VHR when local-report has panel inspections.
+  const repairPartExtras = extractLocalRepairPartExtras(raw, lots);
+
   const normalizedLocal: NormalizedVinData = {
     make: str(mfr.name),
     model: str(mdl.name),
@@ -4652,6 +4656,9 @@ export function normalizeCarstatResponse(body: Record<string, unknown>): Normali
     ...(repairedOwners.length > 0 ? { ownerHistory: repairedOwners } : {}),
     auctionHistory: repairedAuction,
     marketData: buildMarketDataFromLots(lots, repairedAuction, vehicleYear),
+    ...(repairPartExtras && repairPartExtras.length > 0
+      ? { vehicleExtras: repairPartExtras }
+      : {}),
   };
   return translateNormalizedReportRuToEn(normalizedLocal as Record<string, unknown>) as NormalizedVinData;
 }

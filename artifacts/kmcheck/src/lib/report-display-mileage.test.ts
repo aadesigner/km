@@ -13,17 +13,37 @@ import {
 import { hasMileageRollback } from "./vin-condition-score";
 
 describe("ensureInitialRegistrationMileage", () => {
-  it("does not invent a synthetic 1 km first-registration row", () => {
+  it("adds a 1 km first-registration start when year/month is known", () => {
     const out = ensureInitialRegistrationMileage(
       [{ date: "2024-06-01", odometer: 22000, unit: "km", source: "inspection" }],
       { firstRegistrationDate: "2020-03-15", vehicleYear: 2020 },
     );
-    expect(out).toHaveLength(1);
-    expect(out.every((e) => Number(e.odometer) !== 1)).toBe(true);
+    expect(out).toHaveLength(2);
+    expect(out.some((e) => e.odometer === 1 && e.source === "First registration")).toBe(true);
+    expect(out.find((e) => e.odometer === 1)?.date).toBe("2020-03-15");
   });
 
-  it("does not invent history when empty", () => {
-    expect(ensureInitialRegistrationMileage([], { vehicleYear: 2020 })).toEqual([]);
+  it("falls back to model-year-01-01 when only year is known", () => {
+    const out = ensureInitialRegistrationMileage(
+      [{ date: "2024-06-01", odometer: 22000, unit: "km", source: "inspection" }],
+      { vehicleYear: 2020 },
+    );
+    expect(out.find((e) => e.odometer === 1)?.date).toBe("2020-01-01");
+  });
+
+  it("accepts year-month first registration (YYYY-MM)", () => {
+    const out = ensureInitialRegistrationMileage(
+      [{ date: "2024-06-01", odometer: 22000, unit: "km", source: "inspection" }],
+      { firstRegistrationDate: "2019-07", vehicleYear: 2019 },
+    );
+    expect(out.find((e) => e.odometer === 1)?.date).toBe("2019-07-01");
+  });
+
+  it("still invents a sole 1 km row when history is empty but year is known", () => {
+    const out = ensureInitialRegistrationMileage([], { vehicleYear: 2020 });
+    expect(out).toEqual([
+      { date: "2020-01-01", odometer: 1, unit: "km", source: "First registration" },
+    ]);
   });
 
   it("relabels an existing 1 km reading", () => {
@@ -35,7 +55,7 @@ describe("ensureInitialRegistrationMileage", () => {
     expect(out[0]?.source).toBe("First registration");
   });
 
-  it("neutralizes late KR first-registration 1 km that would fake a rollback (MY2016 → 2019)", () => {
+  it("replaces late KR first-registration 1 km with model-year start (MY2016 → 2019)", () => {
     const out = ensureInitialRegistrationMileage(
       [
         { date: "2017-06-01", odometer: 20_000, unit: "km", source: "Korean inspection" },
@@ -44,6 +64,7 @@ describe("ensureInitialRegistrationMileage", () => {
       { firstRegistrationDate: "2019-04-01", vehicleYear: 2016 },
     );
     expect(out.some((e) => Number(e.odometer) === 1 && e.date?.startsWith("2019"))).toBe(false);
+    expect(out.some((e) => Number(e.odometer) === 1 && e.date === "2016-01-01")).toBe(true);
     expect(hasMileageRollback(out)).toBe(false);
   });
 });

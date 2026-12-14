@@ -161,8 +161,8 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
     ?? hits[0]?.zone
     ?? null;
   const activeHit = focusZone ? byZone.get(focusZone) ?? null : null;
-  // Dim siblings only while actively hovering / previewing another zone.
-  const fading = hoverZone != null && byZone.has(hoverZone);
+  // Dim other panels while a damaged zone is focused (hover or click/pin) — same as desktop hover.
+  const fading = focusZone != null && byZone.has(focusZone);
 
   // Load the multi-view body map once
   useEffect(() => {
