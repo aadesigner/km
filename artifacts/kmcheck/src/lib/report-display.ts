@@ -345,7 +345,10 @@ export function sanitizeRegistryHistoryEvent<T extends RegistryHistoryLike>(
     /recall/i.test(String(event.type ?? ""))
     || /recall/i.test(title ?? "")
     || isRecallRegistryEvent(event as RegistryHistoryLike);
-  const titleIsRecallGeneric = !title || /^(recall|recall campaign|manufacturer recall)$/i.test(title);
+  const titleIsRecallGeneric =
+    !title
+    || /^(recall|recall campaign|manufacturer recall)$/i.test(title)
+    || isDateOnlyRegistryTitle(title);
   const nonDateDetails = cleanedDetails.filter(
     (row) => !/date|일자|일시|post\s*date/i.test(row.label),
   );

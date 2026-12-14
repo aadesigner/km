@@ -230,6 +230,9 @@ export function localizeRegistrySubtitle(
   krwPerUsd?: number | null,
 ): string | null {
   const scrubbed = sanitizeHistoryEventSubtitle(subtitle) ?? subtitle;
+  if (!scrubbed) return null;
+  // Never show a date echo under "Recall" — the card already has the date.
+  if (isDateOnlyRegistryTitle(scrubbed)) return null;
   return translateProviderMultiline(t, language, scrubbed, { country, krwPerUsd });
 }
 

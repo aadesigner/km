@@ -6,7 +6,8 @@ import { translateBodyRepairExtrasText } from "@/lib/translate-damage-label";
 import { isRegistryRepairCostLabel, sanitizeKoreanRepairAmountText } from "@workspace/korean-registry";
 
 const LOCALE_BY_LANG: Record<Language, string> = {
-  en: "en-US",
+  // Day-month-year for report dates ("27 December 2021", not "December 27, 2021").
+  en: "en-GB",
   de: "de-DE",
   es: "es-ES",
   fr: "fr-FR",
@@ -87,6 +88,12 @@ function formatLocalizedDate(
     if (manual) return manual;
   }
   const date = new Date(parts.year ?? 2000, parts.month, parts.day);
+  // English reports always use day-month(-year): "27 December 2021" / "5 June".
+  if (locale === "en-GB" || locale === "en" || locale.startsWith("en-")) {
+    const monthName = new Intl.DateTimeFormat("en-GB", { month: "long" }).format(date);
+    if (parts.year != null) return `${parts.day} ${monthName} ${parts.year}`;
+    return `${parts.day} ${monthName}`;
+  }
   if (parts.year != null) {
     return new Intl.DateTimeFormat(locale, { year: "numeric", month: "long", day: "numeric" }).format(date);
   }
@@ -965,8 +972,9 @@ export function translateProviderDate(
     );
   }
 
+  // Month+day (and month+day+year) after Encar month+yy headers above.
   const parsed = parseEnglishMonthDate(trimmed);
-  if (parsed?.year != null) {
+  if (parsed) {
     return formatLocalizedDate(locale, parsed);
   }
 
@@ -979,14 +987,6 @@ export function translateProviderDate(
         day: parseInt(embedded[2]!, 10),
         year: parseInt(embedded[3]!, 10),
       });
-    }
-  }
-
-  const embeddedShort = trimmed.match(/([A-Za-z]{3,12})\s+(\d{1,2})(?!\d)/);
-  if (embeddedShort) {
-    const encar = parseEncarMonthYearLabel(trimmed);
-    if (encar) {
-      return formatLocalizedMonthYear(locale, encar.year, encar.month);
     }
   }
 
@@ -1115,6 +1115,12 @@ export function localizeProviderDate(
     if (repairedIso) {
       const fromIso = formatIsoForLocale(LOCALE_BY_LANG[language], repairedIso);
       if (fromIso && !containsEnglishMonth(fromIso)) return fromIso;
+      // de/fr share spellings like "August"/"Mars" with English — keep repaired year as DD/MM/YYYY.
+      const parts = parseNumericDayMonthYear(repairedIso);
+      if (parts) {
+        if (parts.day === 1) return `${pad2(parts.month)}/${parts.year}`;
+        return formatDayMonthYearNumeric(parts.day, parts.month, parts.year);
+      }
     }
 
     const isoPrefix = normalized.match(/^(\d{4}-\d{2}-\d{2})/)?.[1];
@@ -1250,6 +1256,13 @@ function formatChartMonthDay(
   }
 
   try {
+    if (language === "en") {
+      const mon = new Intl.DateTimeFormat("en-GB", { month: "short" }).format(
+        new Date(year ?? 2000, month, day),
+      );
+      if (year != null) return `${day} ${mon} ${String(year).slice(-2)}`;
+      return `${day} ${mon}`;
+    }
     const opts: Intl.DateTimeFormatOptions =
       year != null
         ? { month: "short", day: "numeric", year: "2-digit" }
@@ -1257,7 +1270,7 @@ function formatChartMonthDay(
     const formatted = new Intl.DateTimeFormat(locale, opts).format(
       new Date(year ?? 2000, month, day),
     );
-    if (language === "en" || !containsEnglishMonth(formatted)) return formatted;
+    if (!containsEnglishMonth(formatted)) return formatted;
   } catch {
     // fall through
   }

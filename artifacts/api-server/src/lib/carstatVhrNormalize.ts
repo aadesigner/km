@@ -341,6 +341,42 @@ function isPlausibleFirstRegistrationDate(
   return y >= vehicleYear - 1 && y <= vehicleYear + 1;
 }
 
+/** True when text is only a calendar date (no defect narrative). */
+function isDateOnlyProviderText(value: string | null | undefined): boolean {
+  if (!value?.trim()) return false;
+  const trimmed = value.replace(/\n/g, " ").trim();
+  if (/^\d{4}([-/]\d{1,2}([-/]\d{1,2})?)?$/.test(trimmed)) return true;
+  if (/^\d{1,2}[./-]\d{1,2}[./-]\d{4}$/.test(trimmed)) return true;
+  if (/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2},?\s*\d{4}$/i.test(trimmed)) {
+    return true;
+  }
+  if (/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4}$/i.test(trimmed)) {
+    return true;
+  }
+  if (/^\d{4}\s*년\s*\d{1,2}\s*월(\s*\d{1,2}\s*일)?\s*$/.test(trimmed)) return true;
+  return false;
+}
+
+/** Status / empty tokens that must not become a recall Description. */
+function isRecallStatusToken(value: string | null | undefined): boolean {
+  if (!value?.trim()) return true;
+  return /^(done|none|unknown|ok|n\/a|na|-|recorded|completed|success)$/i.test(value.trim());
+}
+
+/** Prefer real defect text; never echo the campaign date or API status as Description. */
+function meaningfulRecallDescription(
+  ...candidates: Array<string | null | undefined>
+): string | null {
+  for (const raw of candidates) {
+    const text = str(raw);
+    if (!text) continue;
+    if (isDateOnlyProviderText(text)) continue;
+    if (isRecallStatusToken(text)) continue;
+    return text;
+  }
+  return null;
+}
+
 function dateOnly(raw: unknown): string | null {
   if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) {
     // Unix seconds or milliseconds
@@ -2521,17 +2557,20 @@ export function normalizeCarstatVhrJsonPayloads(
               pushExtra(vehicleExtras, str(row.id) ?? str(row.part_key) ?? label, label, desc, inspDate);
             }
             if (issueTypes.some((t) => /recall/i.test(t ?? "")) || /recall/i.test(label)) {
+              const recallDesc = meaningfulRecallDescription(desc);
+              // Skip date-only shells (provider often echoes the inspection date as description).
+              if (!recallDesc && (!label || isDateOnlyProviderText(label) || /^recall$/i.test(label))) {
+                continue;
+              }
               recallHistory.push({
                 date: inspDate,
                 type: "recall",
-                title: label,
-                subtitle: desc,
-                details: desc
-                  ? [
-                      ...(inspDate ? [{ label: "Date", value: inspDate }] : []),
-                      { label: "Description", value: desc },
-                    ]
-                  : undefined,
+                title: label && !isDateOnlyProviderText(label) ? label : "Recall",
+                subtitle: recallDesc,
+                details: [
+                  ...(inspDate ? [{ label: "Date", value: inspDate }] : []),
+                  ...(recallDesc ? [{ label: "Description", value: recallDesc }] : []),
+                ],
               });
             }
           }
@@ -3145,8 +3184,20 @@ export function normalizeCarstatVhrJsonPayloads(
                 if (!row || typeof row !== "object" || Array.isArray(row)) continue;
                 const r = row as Record<string, unknown>;
                 const recallDate = dateOnly(r.date ?? r.recall_date ?? r.announced_at);
-                const recallTitle = str(r.title) ?? str(r.name) ?? "Recall campaign";
-                const recallDesc = str(r.description) ?? str(r.detail) ?? status;
+                const rawTitle = str(r.title) ?? str(r.name);
+                const recallTitle =
+                  rawTitle && !isDateOnlyProviderText(rawTitle) ? rawTitle : "Recall campaign";
+                // Never fall back to API status ("done") or a date echo as Description.
+                const recallDesc = meaningfulRecallDescription(
+                  str(r.description),
+                  str(r.detail),
+                  str(r.defect),
+                  str(r.summary),
+                  status,
+                );
+                // Empty shells (date + "Recall" + Description repeating the date) are not useful —
+                // a sibling campaign row usually carries the defect narrative.
+                if (!recallDesc) continue;
                 recallHistory.push({
                   date: recallDate,
                   type: "recall",
@@ -3155,7 +3206,7 @@ export function normalizeCarstatVhrJsonPayloads(
                   mileage: parseKmish(r.mileage ?? r.km),
                   details: [
                     ...(recallDate ? [{ label: "Recall date", value: recallDate }] : []),
-                    ...(recallDesc ? [{ label: "Description", value: recallDesc }] : []),
+                    { label: "Description", value: recallDesc },
                   ],
                 });
               }
@@ -3965,8 +4016,30 @@ export function normalizeCarstatVhrJsonPayloads(
     serviceHistory: mergeUniqueByKey(cleanedService as Array<Record<string, unknown>>, (r) =>
       `${r.date}|${r.mileage}|${r.title ?? ""}`,
     ) as NormalizedVinData["serviceHistory"],
-    recallHistory: mergeUniqueByKey(recallHistory as Array<Record<string, unknown>>, (r) =>
-      `${r.date}|${r.title}|${r.subtitle ?? ""}`,
+    recallHistory: mergeUniqueByKey(
+      (recallHistory as Array<Record<string, unknown>>).filter((r) => {
+        const subtitle = typeof r.subtitle === "string" ? r.subtitle : null;
+        const title = typeof r.title === "string" ? r.title : null;
+        // Final guard: never persist date-echo recall shells from any VHR path.
+        if (subtitle && !isDateOnlyProviderText(subtitle) && !isRecallStatusToken(subtitle)) {
+          return true;
+        }
+        const details = Array.isArray(r.details) ? r.details : [];
+        const hasNarrative = details.some((row) => {
+          if (!row || typeof row !== "object") return false;
+          const d = row as { label?: unknown; value?: unknown };
+          const value = typeof d.value === "string" ? d.value : null;
+          if (!value || isDateOnlyProviderText(value) || isRecallStatusToken(value)) return false;
+          const label = typeof d.label === "string" ? d.label : "";
+          return !/date|일자|일시|post\s*date/i.test(label);
+        });
+        if (hasNarrative) return true;
+        if (title && !isDateOnlyProviderText(title) && !/^(recall|recall campaign|manufacturer recall)$/i.test(title)) {
+          return true;
+        }
+        return false;
+      }),
+      (r) => `${r.date}|${r.title}|${r.subtitle ?? ""}`,
     ) as NormalizedVinData["recallHistory"],
     registryHistory: mergeUniqueByKey((() => {
       // Single pass: drop theft rows (never shown for Carstat) without an extra copy first.

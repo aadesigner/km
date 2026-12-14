@@ -43,7 +43,7 @@ export type LangMeta = {
 
 /** Picker order = SUPPORTED_LANGS order */
 export const LANG_META: Record<Language, LangMeta> = {
-  en: { code: "en", label: "English", short: "EN", flag: "gb", hreflang: "en", ogLocale: "en_US", intl: "en-US" },
+  en: { code: "en", label: "English", short: "EN", flag: "gb", hreflang: "en", ogLocale: "en_US", intl: "en-GB" },
   de: { code: "de", label: "Deutsch", short: "DE", flag: "de", hreflang: "de", ogLocale: "de_DE", intl: "de-DE" },
   es: { code: "es", label: "Español", short: "ES", flag: "es", hreflang: "es", ogLocale: "es_ES", intl: "es-ES" },
   fr: { code: "fr", label: "Français", short: "FR", flag: "fr", hreflang: "fr", ogLocale: "fr_FR", intl: "fr-FR" },

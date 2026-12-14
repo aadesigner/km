@@ -2076,6 +2076,38 @@ describe("extractRegistryHistoryFromLots — WBA3V7106FJ995387 shape", () => {
     expect(recalls[0]?.details?.some((d) => /correction/i.test(d.label))).toBe(true);
   });
 
+  it("drops recall shells that only echo the campaign date", () => {
+    const defect =
+      "Recall due to the possibility of coolant leakage inside the exhaust gas recirculation cooler.";
+    const recalls = extractRecallHistoryFromLots([{
+      domain: { name: "encar_com" },
+      details: {
+        history: [{
+          date: "November 2021",
+          content: [
+            {
+              title: "Recall",
+              sub: "November 29, 2021",
+              flag: "Recall",
+              "Recall date": "November 29, 2021",
+              Description: "November 29, 2021",
+            },
+            {
+              title: "Recall",
+              sub: defect,
+              flag: "Recall",
+              "Recall date": "November 2021",
+              Description: defect,
+            },
+          ],
+        }],
+      },
+    }]);
+
+    expect(recalls).toHaveLength(1);
+    expect(recalls[0]?.subtitle).toContain("coolant leakage");
+  });
+
   it("deduplicates identical registry rows across relisted Encar lots", () => {
     const lot = {
       details: {

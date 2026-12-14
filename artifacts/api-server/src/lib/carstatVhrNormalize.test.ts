@@ -2356,6 +2356,57 @@ describe("carstatVhrNormalize", () => {
     expect(out.bodyType).not.toMatch(/세단/);
   });
 
+  it("drops VHR recall campaigns that only echo the date as Description", () => {
+    const defect =
+      "Recall due to the possibility of coolant leakage inside the exhaust gas recirculation cooler, which may result in limited engine output.";
+    const out = normalizeCarstatVhrJsonPayloads([
+      {
+        schema_version: 2,
+        vin: "WBAXXXXXXXX000001",
+        language: "en",
+        source: {
+          id: 2,
+          sections: [
+            {
+              type: "vehicles",
+              items: [{ year: 2018, title: "2018 BMW 520d", make: "BMW", model: "520d" }],
+            },
+            {
+              type: "korean_insurance",
+              items: [{
+                korea_section: "recall_campaigns",
+                data: {
+                  status: "done",
+                  data: [
+                    {
+                      date: "2021-11-29",
+                      title: "Recall",
+                      description: "November 29, 2021",
+                    },
+                    {
+                      date: "2021-11-01",
+                      title: "Recall",
+                      description: defect,
+                    },
+                    {
+                      date: "2020-05-10",
+                      title: "Recall campaign",
+                      // status-only fallback must not create a card
+                    },
+                  ],
+                },
+              }],
+            },
+          ],
+        },
+      },
+    ], { vin: "WBAXXXXXXXX000001" });
+
+    expect(out.recallHistory).toHaveLength(1);
+    expect(out.recallHistory?.[0]?.subtitle).toContain("coolant leakage");
+    expect(out.recallHistory?.[0]?.details?.some((d) => /November 29, 2021/.test(d.value))).toBe(false);
+  });
+
   it("extracts only explicit registry km — not dates, years, or won amounts", () => {
     expect(extractExplicitRegistryMileageKm("종합검사(경과) · 주행거리 66,075km")).toBe(66_075);
     expect(extractExplicitRegistryMileageKm("정기검사 · 주행거리 49,837km")).toBe(49_837);

@@ -3933,7 +3933,8 @@ function sanitizeRegistryHistoryEvent(event: RegistryHistoryEvent): RegistryHist
     || /recall/i.test(cleaned.title ?? "")
     || (cleaned.details ?? []).some((row) => /recall/i.test(row.label));
   const titleIsRecallGeneric = !cleaned.title
-    || /^(recall|recall campaign|manufacturer recall)$/i.test(cleaned.title);
+    || /^(recall|recall campaign|manufacturer recall)$/i.test(cleaned.title)
+    || isDateOnlyProviderText(cleaned.title);
   const nonDateDetails = (cleaned.details ?? []).filter(
     (row) => !/date|일자|일시|post\s*date/i.test(row.label),
   );

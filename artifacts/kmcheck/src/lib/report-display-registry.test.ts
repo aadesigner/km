@@ -186,6 +186,15 @@ describe("Korean registry date / label cleanup", () => {
     });
     expect(shell).toBeNull();
 
+    // Title itself is the date — still a useless shell.
+    expect(sanitizeRegistryHistoryEvent({
+      type: "recall",
+      title: "November 29, 2021",
+      subtitle: null,
+      date: "2021-11-29",
+      details: [{ label: "Recall date", value: "November 29, 2021" }],
+    })).toBeNull();
+
     const defect =
       "Recall due to the possibility of coolant leakage inside the exhaust gas recirculation cooler.";
     const real = sanitizeRecallHistory([

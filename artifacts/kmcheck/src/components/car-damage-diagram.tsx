@@ -144,12 +144,15 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
   const [pinned, setPinned] = useState<CarDamageZoneId | null>(null);
   /** Hover / pointer focus for fade emphasis (temporary over sticky pin). */
   const [hoverZone, setHoverZone] = useState<CarDamageZoneId | null>(null);
+  /** After clicking a damaged zone, keep siblings dimmed until click-outside / empty map. */
+  const [emphasize, setEmphasize] = useState(false);
 
   // Keep pin on a valid hit; default to the first zone so the detail panel is never empty.
   useEffect(() => {
     if (!hits.length) {
       setPinned(null);
       setHoverZone(null);
+      setEmphasize(false);
       return;
     }
     setPinned((prev) => (prev && hits.some((h) => h.zone === prev) ? prev : hits[0]!.zone));
@@ -161,8 +164,10 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
     ?? hits[0]?.zone
     ?? null;
   const activeHit = focusZone ? byZone.get(focusZone) ?? null : null;
-  // Dim other panels while a damaged zone is focused (hover or click/pin) — same as desktop hover.
-  const fading = focusZone != null && byZone.has(focusZone);
+  // Dim siblings while hovering a damaged zone, or after clicking one (until click-outside).
+  const fading =
+    (hoverZone != null && byZone.has(hoverZone))
+    || (emphasize && focusZone != null && byZone.has(focusZone));
 
   // Load the multi-view body map once
   useEffect(() => {
@@ -282,11 +287,15 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
     const damaged = byZone;
     const onClick = (e: Event) => {
       const zone = zoneFromTarget(e.target as Element | null);
-      // Only change selection on a damaged panel — empty clicks must not blank the detail.
       if (zone && damaged.has(zone)) {
         setPinned(zone);
+        setEmphasize(true);
         setHoverZone(null);
+        return;
       }
+      // Empty / undamaged area — brighten all damage marks again; keep detail on last pin.
+      setEmphasize(false);
+      setHoverZone(null);
     };
     const onMove = (e: Event) => {
       const zone = zoneFromTarget(e.target as Element | null);
@@ -320,7 +329,7 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
       for (const id of ids) {
         const el = svg.querySelector(`#${CSS.escape(id)}`);
         if (!el) continue;
-        toggleFocusClass(el, "active", Boolean(hit) && isFocus);
+        toggleFocusClass(el, "active", fading && Boolean(hit) && isFocus);
         toggleFocusClass(el, "dim", fading && (!hit || !isFocus));
       }
     }
@@ -331,7 +340,7 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
 
     svg.querySelectorAll("#km-damage-markers > [data-zone]").forEach((g) => {
       const zone = g.getAttribute("data-zone") as CarDamageZoneId | null;
-      const selected = zone != null && focusZone === zone;
+      const selected = fading && zone != null && focusZone === zone;
       const dimmed = fading && !selected;
       g.setAttribute(
         "class",
@@ -342,13 +351,14 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
     });
   }, [svgLoaded, byZone, focusZone, fading]);
 
-  // Outside the card: clear hover preview only — keep sticky selection.
+  // Outside the card: clear hover + dim emphasis — all damaged parts bright again.
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
       const root = rootRef.current;
       if (!root) return;
       if (e.target instanceof Node && !root.contains(e.target)) {
         setHoverZone(null);
+        setEmphasize(false);
       }
     };
     document.addEventListener("pointerdown", onDoc);
@@ -449,6 +459,7 @@ export function CarDamageDiagram({ extras, t, className, compact = false }: Prop
                         type="button"
                         onClick={() => {
                           setPinned(hit.zone);
+                          setEmphasize(true);
                           setHoverZone(null);
                         }}
                         onMouseEnter={() => setHoverZone(hit.zone)}

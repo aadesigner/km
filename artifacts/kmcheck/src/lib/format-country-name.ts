@@ -160,7 +160,7 @@ const ENGLISH_NAME_TO_ISO: Record<string, string> = {
 };
 
 const LOCALE_MAP: Record<string, string> = {
-  en: "en-US",
+  en: "en-GB",
   de: "de-DE",
   es: "es-ES",
   fr: "fr-FR",

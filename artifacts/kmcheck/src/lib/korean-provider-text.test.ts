@@ -44,14 +44,19 @@ const t = (key: string) => {
 
 describe("translateProviderDate", () => {
   it("localizes English month-day", () => {
-    expect(translateProviderDate("June 22", "en")).toMatch(/June\s+22/);
-    expect(translateProviderDate("June 22", "uk")).toMatch(/22/);
+    // Day 5 cannot be an Encar 2-digit year (19–99), so this stays month+day.
+    expect(translateProviderDate("June 5", "en")).toMatch(/5\s+June/);
+    expect(translateProviderDate("June 5", "uk")).toMatch(/5/);
+  });
+
+  it("formats English full dates as day month year", () => {
+    expect(translateProviderDate("December 27, 2021", "en")).toMatch(/27\s+December\s+2021/);
+    expect(localizeProviderDate("2021-12-27", "en")).toMatch(/27\s+December\s+2021/);
   });
 
   it("localizes ISO dates", () => {
     const result = translateProviderDate("2025-04-24", "en");
-    expect(result).toMatch(/April/);
-    expect(result).toMatch(/24/);
+    expect(result).toMatch(/24\s+April\s+2025/);
   });
 
   it("does not treat bare part codes as dates", () => {
@@ -72,13 +77,13 @@ describe("translateProviderDate", () => {
   });
 
   it("localizes ownership history English month dates", () => {
-    expect(translateProviderDate("April 16, 2019", "en")).toMatch(/April.*16.*2019/);
+    expect(translateProviderDate("April 16, 2019", "en")).toMatch(/16\s+April\s+2019/);
     expect(translateProviderDate("April 16, 2019", "sq")).not.toMatch(/^April/);
     expect(translateProviderDate("May 18, 2021", "uk")).not.toMatch(/^May/);
   });
 
   it("localizes insurance claim style dates including September", () => {
-    expect(translateProviderDate("September 12, 2024", "en")).toMatch(/September.*12.*2024/);
+    expect(translateProviderDate("September 12, 2024", "en")).toMatch(/12\s+September\s+2024/);
     expect(translateProviderDate("September 12, 2024", "sq")).not.toMatch(/^September/);
     expect(translateProviderDate("September 12,2024", "sq")).not.toMatch(/^September/);
     expect(translateProviderDate("2024-09-12", "sq")).not.toMatch(/^2024-09-12/);
