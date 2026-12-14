@@ -4111,10 +4111,10 @@ export function extractInsuranceV2FromLots(lots: Array<Record<string, unknown>>)
     const flood = readKoreanFloodFlags(insurance);
     const ownerDates = parseInsuranceOwnerChangeDates(insurance);
     for (const d of ownerDates) mergedOwnerDates.add(d);
+    // Use Carstat's raw ownerChangeCnt only — never inflate from date-array length.
     maxOwnerChangeCnt = Math.max(
       maxOwnerChangeCnt,
       Number(insurance.ownerChangeCnt ?? insurance.owner_change_cnt ?? 0) || 0,
-      ownerDates.length,
     );
     if (accidents.length > richestAccidents.length) richestAccidents = accidents;
 
@@ -4153,7 +4153,6 @@ export function extractInsuranceV2FromLots(lots: Array<Record<string, unknown>>)
     ownerChangeCnt: Math.max(
       maxOwnerChangeCnt,
       Number(best.ownerChangeCnt ?? best.owner_change_cnt ?? 0) || 0,
-      mergedOwnerChanges.length,
     ),
   };
 
@@ -4516,15 +4515,15 @@ export function normalizeCarstatResponse(body: Record<string, unknown>): Normali
 
   const lotDetails = pickLotDetailsWithInspect(lots);
   const insurance = extractInsuranceV2FromLots(lotsForInsurance);
-  const ownerChanges = Number(insurance.ownerChangeCnt ?? insurance.owner_change_cnt ?? 0);
+  const ownerChanges = Number(insurance.ownerChangeCnt ?? insurance.owner_change_cnt ?? 0) || 0;
   const resolvedOwnerHistory = dedupeOwnerHistory(
     resolveOwnerHistoryFromLots(lotsForInsurance, insurance),
   );
-  // Top-right owner badge: Carstat ownerChangeCnt (+1 for current owner) when present,
-  // else real ownership timeline rows. Never use auction lot count.
+  // Top-right owner badge = Carstat insurance ownerChangeCnt + 1 (current owner).
+  // Always at least 1 — a vehicle has an owner even with 0 changes / no insurance block.
   const ownerCount = Math.max(
-    ownerChanges > 0 ? ownerChanges + 1 : 0,
-    resolvedOwnerHistory.length,
+    1,
+    Object.keys(insurance).length > 0 ? ownerChanges + 1 : 1,
   );
   const totalLoss = Number(insurance.totalLossCnt ?? 0);
 
@@ -4626,7 +4625,7 @@ export function normalizeCarstatResponse(body: Record<string, unknown>): Normali
     country,
     odometer: resolvedOdometer,
     accidentCount: resolvedAccidentCount,
-    ...(ownerCount > 0 ? { ownerCount } : {}),
+    ownerCount,
     hp,
     cylinders,
     isSalvage,

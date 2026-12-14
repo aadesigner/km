@@ -738,6 +738,124 @@ describe("normalizeCarstatResponse", () => {
     );
   });
 
+  it("ownerCount is at least 1 when insurance is missing", () => {
+    const normalized = normalizeCarstatResponse({
+      year: 2018,
+      vin: "1G1YY22G655100001",
+      manufacturer: { name: "Chevrolet" },
+      model: { name: "Corvette" },
+      lots: [{
+        domain: { name: "copart_com" },
+        odometer: { mi: 40_000 },
+        location: { country: { iso: "us", name: "USA" } },
+      }],
+    });
+    expect(normalized.ownerCount).toBe(1);
+  });
+
+  it("ownerChangeCnt 0 means one owner (not zero / not timeline length)", () => {
+    const normalized = normalizeCarstatResponse({
+      year: 2020,
+      vin: "KMHXXOWNERCOUNT0001",
+      manufacturer: { name: "Hyundai" },
+      model: { name: "Avante" },
+      lots: [{
+        domain: { name: "encar_com" },
+        odometer: { km: 12_000 },
+        location: { country: { iso: "kr", name: "kr" } },
+        details: {
+          history: [{
+            date: "March 2020",
+            content: [{
+              title: "First vehicle number",
+              "Initial registration date": "March 1, 2020",
+            }],
+          }],
+          insurance_v2: {
+            ownerChangeCnt: 0,
+            floodTotalLossCnt: 0,
+            accidents: [],
+          },
+        },
+      }],
+    });
+
+    expect(normalized.ownerCount).toBe(1);
+  });
+
+  it("ownerCount follows Carstat ownerChangeCnt+1 even when ownerHistory is longer", () => {
+    const normalized = normalizeCarstatResponse({
+      year: 2014,
+      vin: "KMHXXOWNERCOUNT0401",
+      manufacturer: { name: "Hyundai" },
+      model: { name: "Sonata" },
+      lots: [{
+        domain: { name: "encar_com" },
+        odometer: { km: 120_000 },
+        location: { country: { iso: "kr", name: "kr" } },
+        details: {
+          history: [
+            {
+              date: "July 2019",
+              content: [{
+                title: "First vehicle number",
+                "Initial registration date": "July 31, 2014",
+              }],
+            },
+            {
+              date: "April 2016",
+              content: [{
+                title: "Ownership",
+                "Change date": "April 10, 2016",
+                "Drown distance when changing": "30,000 km",
+              }],
+            },
+            {
+              date: "May 2018",
+              content: [{
+                title: "Ownership",
+                "Change date": "May 12, 2018",
+                "Drown distance when changing": "55,000 km",
+              }],
+            },
+            {
+              date: "June 2020",
+              content: [{
+                title: "Ownership",
+                "Change date": "June 1, 2020",
+                "Drown distance when changing": "80,000 km",
+              }],
+            },
+            {
+              date: "August 2022",
+              content: [{
+                title: "Owner change",
+                "Change date": "August 15, 2022",
+                "Drown distance when changing": "95,000 km",
+              }],
+            },
+            {
+              date: "January 2024",
+              content: [{
+                title: "Ownership",
+                "Change date": "January 8, 2024",
+                "Drown distance when changing": "110,000 km",
+              }],
+            },
+          ],
+          insurance_v2: {
+            // Carstat UI: 3 changes → 4 owners. Timeline rows must not push badge to 6+.
+            ownerChangeCnt: 3,
+            ownerChanges: ["2024-01-08", "2022-08-15", "2020-06-01"],
+          },
+        },
+      }],
+    });
+
+    expect(normalized.ownerCount).toBe(4);
+    expect((normalized.ownerHistory?.length ?? 0)).toBeGreaterThan(4);
+  });
+
   it("does not treat otherAccidentCnt as flood (ImportMotor mistranslates that row)", () => {
     const normalized = normalizeCarstatResponse({
       year: 2019,

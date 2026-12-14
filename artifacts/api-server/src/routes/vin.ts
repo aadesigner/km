@@ -1034,7 +1034,12 @@ router.get("/vin/public/:vin", publicVinLimiter, optionalAuth, async (req, res) 
       accidentCount:
         (d.accidentCount as number | null) ??
         accidents.length,
-      ownerCount: (d.owners as number | null) ?? (d.ownerCount as number | null) ?? null,
+      // Prefer normalized ownerCount (Carstat ownerChangeCnt+1). Never serve 0 — at least 1 owner.
+      ownerCount: (() => {
+        const raw = (d.ownerCount as number | null) ?? (d.owners as number | null) ?? null;
+        const n = raw == null ? NaN : Number(raw);
+        return Number.isFinite(n) && n > 0 ? Math.floor(n) : 1;
+      })(),
       salvage: (d.isSalvage as boolean | null) ?? (d.salvage as boolean | null) ?? null,
       stolen: (d.isStolen as boolean | null) ?? (d.stolen as boolean | null) ?? null,
       taxi: (d.isTaxi as boolean | null) ?? (d.taxi as boolean | null) ?? null,

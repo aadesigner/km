@@ -60,10 +60,11 @@ export function extractLockedPreviewSignals(
   const mileageRecordCount =
     mileageHistoryLen > 0 ? mileageHistoryLen : hasScalarOdo ? 1 : 0;
 
-  const ownerFromField =
-    positiveInt(d.ownerCount) ?? positiveInt(d.owners);
-  const ownerHistoryLen = arrayLen(d.ownerHistory);
-  const ownerCount = ownerFromField ?? ownerHistoryLen;
+  // Prefer Carstat-derived ownerCount; never 0 (at least one owner). Do not use timeline length.
+  const ownerCount = Math.max(
+    1,
+    positiveInt(d.ownerCount) ?? positiveInt(d.owners) ?? 1,
+  );
 
   const floodFlagged = d.isFlooded === true || d.flooded === true;
   const floodFromCount = positiveInt(d.floodCount);

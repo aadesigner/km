@@ -13,14 +13,13 @@ import {
 import { hasMileageRollback } from "./vin-condition-score";
 
 describe("ensureInitialRegistrationMileage", () => {
-  it("adds a 1 km first-registration start when history exists", () => {
+  it("does not invent a synthetic 1 km first-registration row", () => {
     const out = ensureInitialRegistrationMileage(
       [{ date: "2024-06-01", odometer: 22000, unit: "km", source: "inspection" }],
       { firstRegistrationDate: "2020-03-15", vehicleYear: 2020 },
     );
-    expect(out).toHaveLength(2);
-    expect(out.some((e) => e.odometer === 1 && e.source === "First registration")).toBe(true);
-    expect(out.find((e) => e.odometer === 1)?.date).toBe("2020-03-15");
+    expect(out).toHaveLength(1);
+    expect(out.every((e) => Number(e.odometer) !== 1)).toBe(true);
   });
 
   it("does not invent history when empty", () => {

@@ -36,6 +36,26 @@ describe("extractLockedPreviewSignals", () => {
     expect(extractLockedPreviewSignals({ odometer: 50000 }).mileageRecordCount).toBe(1);
   });
 
+  it("never reports 0 owners; does not invent from ownerHistory length", () => {
+    expect(
+      extractLockedPreviewSignals({
+        ownerHistory: [
+          { date: "2020-01-01" },
+          { date: "2021-01-01" },
+          { date: "2022-01-01" },
+          { date: "2023-01-01" },
+        ],
+      }).ownerCount,
+    ).toBe(1);
+    expect(extractLockedPreviewSignals({ ownerCount: 0 }).ownerCount).toBe(1);
+    expect(
+      extractLockedPreviewSignals({
+        ownerCount: 4,
+        ownerHistory: Array.from({ length: 8 }, (_, i) => ({ date: `202${i}-01-01` })),
+      }).ownerCount,
+    ).toBe(4);
+  });
+
   it("counts flood records from floodCount when flooded", () => {
     expect(
       extractLockedPreviewSignals({

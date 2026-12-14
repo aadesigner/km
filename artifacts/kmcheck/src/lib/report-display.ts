@@ -1033,19 +1033,8 @@ export function ensureInitialRegistrationMileage<T extends MileageHistoryLike>(
     return copy;
   }
 
-  if (!date || firstRegOneKmWouldRollback(entries, date, year)) {
-    return entries;
-  }
-
-  return [
-    ...entries,
-    {
-      date,
-      odometer: 1,
-      unit: "km",
-      source: FIRST_REG_SOURCE,
-    } as T,
-  ];
+  // Never invent a synthetic 1 km row — only annotate provider readings above.
+  return entries;
 }
 
 /** Localized label for mileage timeline source chips. */
