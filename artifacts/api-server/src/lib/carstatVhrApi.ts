@@ -1080,19 +1080,23 @@ async function purchaseOneVhrSource(
     );
   }
 
-  const finalStatus = str(finalBody.status);
-  if (finalStatus && !isSuccessStatus(finalStatus)) {
-    throw Object.assign(new Error(`VHR report failed (${finalStatus})`), {
-      code: "VIN_NO_DATA",
-    });
-  }
-
   const files =
     finalBody.files && typeof finalBody.files === "object" && !Array.isArray(finalBody.files)
       ? (finalBody.files as Record<string, unknown>)
       : {};
   const htmlUrl = str(files.html);
   const jsonUrl = str(files.json);
+
+  const finalStatus = str(finalBody.status);
+  // "partial" is a finished provider status and can still include the purchased files.
+  const partialWithFiles =
+    (finalStatus ?? "").toLowerCase() === "partial" && !!(htmlUrl || jsonUrl);
+  if (finalStatus && !isSuccessStatus(finalStatus) && !partialWithFiles) {
+    throw Object.assign(new Error(`VHR report failed (${finalStatus})`), {
+      code: "VIN_NO_DATA",
+    });
+  }
+
   if (!jsonUrl && !htmlUrl) {
     throw Object.assign(new Error("No vehicle history data found for this VIN in our database."), {
       code: "VIN_NO_DATA",
@@ -1266,7 +1270,10 @@ export async function fetchCarstatVhrReport(
         }
         let jsonPayload: unknown = null;
         if (report.jsonUrl) {
-          const payload = await fetchVhrJsonPayload(report.jsonUrl);
+          // CDN read only — retrying does not purchase the report again.
+          const payload =
+            (await fetchVhrJsonPayload(report.jsonUrl))
+            ?? (await fetchVhrJsonPayload(report.jsonUrl));
           if (payload) {
             // RU / Hangul string leaves → English before normalize.
             // Carstat often ships RU option labels and Korean inspection notes even when language=en.
@@ -1345,8 +1352,17 @@ export async function fetchCarstatVhrReport(
     vhrReport: CarstatVhrReport;
   };
 
+  // Purchased Korean Insurance HTML can be shown by the client report viewer
+  // even when its JSON could not be loaded. Leave make/year unset so that viewer is used.
+  const koreanInsuranceHtml =
+    koreanBuyOk
+    && reports.some(
+      (r) => r.sourceId === VHR_KOREAN_INSURANCE_ID && typeof r.htmlUrl === "string" && r.htmlUrl.trim().length > 0,
+    )
+    && isCarstatVhrPayload(result);
+
   // Hollow buy (URLs but no usable report fields) → pending, not an empty "complete".
-  if (!hasStructuredVhrReport(result)) {
+  if (!hasStructuredVhrReport(result) && !koreanInsuranceHtml) {
     logger.info({
       msg: "carstat_vhr_report_no_structured_data",
       vin: normalized,
