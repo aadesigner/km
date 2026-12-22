@@ -126,7 +126,7 @@ import type { VehicleExtraEntry } from "@/components/vehicle-extras-section";
 import {
   cleanDisplayStr,
   hasMileageData,
-  hasOwnershipData,
+  displayOwnerCount,
   hasSafetyData,
   sanitizeAccidents,
   sanitizeAuctionHistory,
@@ -987,7 +987,8 @@ export default function VinResult({ params }: Props) {
     && accidents.length === 0
     && (isEventsLayout || data?.accidentCount === 0);
   const showMileageSection = hasMileageData(odometer, mileageHistory);
-  const showOwnershipSection = hasOwnershipData(ownerHistory, data?.ownerCount);
+  const showOwnershipSection = true;
+  const shownOwnerCount = displayOwnerCount(data?.ownerCount);
   const showAuctionSection = auctionHistory.length > 0;
   const showSafetySection = hasSafetyData(data?.isSalvage, data?.isStolen);
   const showRecallSection = recallHistory.length > 0;
@@ -1098,7 +1099,7 @@ export default function VinResult({ params }: Props) {
         ownerRows={ownerPrintRows}
         registryRows={registryPrintRows}
         auctionRows={auctionPrintRows}
-        ownerCount={data?.ownerCount}
+        ownerCount={shownOwnerCount}
         isSalvage={data?.isSalvage}
         isStolen={data?.isStolen}
         isTaxi={taxiOrRentalUse}
@@ -1666,57 +1667,55 @@ export default function VinResult({ params }: Props) {
               title={t("ownership_history")}
               subtitle={t("owner_privacy_note")}
               trailing={
-                data?.ownerCount != null ? (
                   <div className="flex items-center gap-1.5 shrink-0">
                     {showHighOwnerHint ? <HighOwnerCountHint /> : null}
                     <Badge variant="secondary" className="text-xs">
-                      {data.ownerCount} {data.ownerCount === 1 ? t("owner_single") : t("owner_many_suffix")}
+                      {shownOwnerCount} {shownOwnerCount === 1 ? t("owner_single") : t("owner_many_suffix")}
                     </Badge>
                   </div>
-                ) : null
               }
             />
           <div className="px-6 py-5">
             {ownerHistory && ownerHistory.length > 0 ? (
               <OwnerHistoryTimeline history={ownerHistory} t={t} language={language} vehicleYear={data?.year} vehicleCountry={data?.country} />
-            ) : data?.ownerCount != null ? (
+            ) : (
               <div className="flex items-center gap-4">
                 <div className={cn(
                   "h-14 w-14 rounded-2xl border-2 flex items-center justify-center shrink-0",
-                  data.ownerCount > 8
+                  shownOwnerCount > 8
                     ? "bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-800/40"
-                    : data.ownerCount > 5
+                    : shownOwnerCount > 5
                       ? "bg-orange-50 dark:bg-orange-950/30 border-orange-200 dark:border-orange-800/40"
-                      : data.ownerCount <= 2
+                      : shownOwnerCount <= 2
                         ? "bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-800/40"
                         : "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/40"
                 )}>
                   <span className={cn(
                     "text-2xl font-black",
-                    data.ownerCount > 8
+                    shownOwnerCount > 8
                       ? "text-red-700 dark:text-red-400"
-                      : data.ownerCount > 5
+                      : shownOwnerCount > 5
                         ? "text-orange-600 dark:text-orange-400"
-                        : data.ownerCount <= 2
+                        : shownOwnerCount <= 2
                           ? "text-green-600 dark:text-green-400"
                           : "text-amber-600 dark:text-amber-400"
                   )}>
-                    {data.ownerCount}
+                    {shownOwnerCount}
                   </span>
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <p className="font-bold text-sm">
-                      {data.ownerCount === 1 ? t("owner_single") : `${data.ownerCount} ${t("owner_many_suffix")}`}
+                      {shownOwnerCount === 1 ? t("owner_single") : `${shownOwnerCount} ${t("owner_many_suffix")}`}
                     </p>
                     {showHighOwnerHint ? <HighOwnerCountHint /> : null}
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    {data.ownerCount <= 2 ? t("owner_low") : t("owner_many_suffix")}
+                    {shownOwnerCount <= 2 ? t("owner_low") : t("owner_many_suffix")}
                   </p>
                 </div>
               </div>
-            ) : null}
+            )}
           </div>
           </VinReportSection>
         </ReportReveal>
@@ -1871,7 +1870,7 @@ export default function VinResult({ params }: Props) {
           thumbnailUrl: photos[0] ?? null,
           odometer,
           accidentCount: accidentSignals,
-          ownerCount: data?.ownerCount ?? null,
+          ownerCount: shownOwnerCount,
         }}
         basePath={basePath}
       />

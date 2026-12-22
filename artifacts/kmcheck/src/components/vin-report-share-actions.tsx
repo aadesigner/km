@@ -345,10 +345,11 @@ export function VinReportPdfPreview({
       value: accidentCount === 0 ? t("demo_none_found") : String(accidentCount),
     });
   }
-  if (ownerCount != null && ownerCount > 0) {
+  {
+    const shownOwnerCount = ownerCount != null && ownerCount > 0 ? Math.floor(ownerCount) : 1;
     statCells.push({
       label: t("mock_label_owners"),
-      value: ownerCount === 1 ? t("owner_single") : String(ownerCount),
+      value: shownOwnerCount === 1 ? t("owner_single") : String(shownOwnerCount),
     });
   }
 

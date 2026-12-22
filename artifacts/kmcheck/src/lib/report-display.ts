@@ -1394,6 +1394,12 @@ export function hasOwnershipData(
   return ownerHistory.length > 0 || ownerCount != null;
 }
 
+/** Display-only owner count. A vehicle always has at least one owner, so missing or 0 shows as 1. */
+export function displayOwnerCount(ownerCount: number | null | undefined): number {
+  const n = ownerCount == null ? NaN : Number(ownerCount);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
+}
+
 export function hasSafetyData(
   isSalvage: boolean | null | undefined,
   isStolen: boolean | null | undefined,

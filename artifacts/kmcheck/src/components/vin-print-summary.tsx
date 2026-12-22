@@ -8,6 +8,7 @@ import type { PrintAuctionRow, PrintMileageRow, PrintOwnerRow, PrintRegistryRow 
 import { PRINT_GALLERY_PHOTO_LIMIT } from "@/lib/build-print-summary";
 import { reportLinkQrDataUrl } from "@/lib/report-qr";
 import { cn } from "@/lib/utils";
+import { displayOwnerCount } from "@/lib/report-display";
 import { LANG_META } from "@/lib/languages";
 
 export type PrintSummaryHighlight = {
@@ -266,11 +267,10 @@ export function VinPrintSummary({
   const galleryPhotos = filteredPhotos.slice(1, 1 + PRINT_GALLERY_PHOTO_LIMIT);
   const titleStatusLabel = translateTitleStatus(t, titleStatus);
 
-  const ownerDisplay = ownerCount != null
-    ? ownerCount === 1
-      ? t("owner_single")
-      : `${ownerCount} ${t("owner_many_suffix")}`
-    : null;
+  const shownOwnerCount = displayOwnerCount(ownerCount);
+  const ownerDisplay = shownOwnerCount === 1
+    ? t("owner_single")
+    : `${shownOwnerCount} ${t("owner_many_suffix")}`;
 
   const printLocale: Record<string, string> = Object.fromEntries(
     Object.values(LANG_META).map((m) => [m.code, m.intl]),
@@ -487,7 +487,7 @@ export function VinPrintSummary({
 
           <PrintSection
             title={t("print_summary_ownership")}
-            count={ownerRows.length || ownerCount}
+            count={ownerRows.length || shownOwnerCount}
             empty={t("print_summary_no_owners")}
           >
             {ownerRows.length > 0 ? (

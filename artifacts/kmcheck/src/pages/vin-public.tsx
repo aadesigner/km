@@ -129,7 +129,7 @@ import {
 import {
   cleanDisplayStr,
   hasMileageData,
-  hasOwnershipData,
+  displayOwnerCount,
   hasSafetyData,
   sanitizeAccidents,
   sanitizeAuctionHistory,
@@ -936,7 +936,8 @@ export default function VinPublic({ params }: Props) {
     && accidents.length === 0
     && (isEventsLayout || data.accidentCount === 0);
   const showMileageSection = data.isUnlocked && hasMileageData(odometer, mileageHistory);
-  const showOwnershipSection = data.isUnlocked && hasOwnershipData(ownerHistory, data.ownerCount);
+  const showOwnershipSection = data.isUnlocked;
+  const shownOwnerCount = displayOwnerCount(data.ownerCount);
   const showAuctionSection = data.isUnlocked && auctionHistory.length > 0;
   const showSafetySection = data.isUnlocked && hasSafetyData(data.salvage, data.stolen);
   const showRecallSection = data.isUnlocked && recallHistory.length > 0;
@@ -1101,7 +1102,7 @@ export default function VinPublic({ params }: Props) {
             ownerRows={ownerPrintRows}
             registryRows={registryPrintRows}
             auctionRows={auctionPrintRows}
-            ownerCount={data.ownerCount}
+            ownerCount={shownOwnerCount}
             isSalvage={data.salvage}
             isStolen={data.stolen}
             isTaxi={taxiOrRentalUse}
@@ -1694,16 +1695,16 @@ export default function VinPublic({ params }: Props) {
                 <div className="px-6 py-5">
                   <OwnerHistoryTimeline history={ownerHistory} t={t} language={language} vehicleYear={data.year} vehicleCountry={data.country} />
                 </div>
-              ) : data.ownerCount != null ? (
+              ) : (
                 <div className="px-6 py-5">
                   <div className="flex items-center gap-1.5">
                     <p className="text-sm font-semibold">
-                      {data.ownerCount === 1 ? t("owner_single") : `${data.ownerCount} ${t("owner_many_suffix")}`}
+                      {shownOwnerCount === 1 ? t("owner_single") : `${shownOwnerCount} ${t("owner_many_suffix")}`}
                     </p>
                     {showHighOwnerHint ? <HighOwnerCountHint /> : null}
                   </div>
                 </div>
-              ) : null}
+              )}
               </VinReportSection>
             </ReportReveal>
             )}
@@ -1898,7 +1899,7 @@ export default function VinPublic({ params }: Props) {
               thumbnailUrl: photos[0] ?? data.thumbnailUrl ?? null,
               odometer,
               accidentCount: accidentSignals,
-              ownerCount: data.ownerCount ?? null,
+              ownerCount: shownOwnerCount,
             }}
             basePath={basePath}
           />
